@@ -1,0 +1,9 @@
+<resources>
+    <style name="Station" parent="android:style/Theme.Material.NoActionBar">
+        <item name="android:windowBackground">#08111C</item>
+        <item name="android:colorAccent">#8FE3FF</item>
+        <item name="android:fontFamily">sans</item>
+        <item name="android:navigationBarColor">#08111C</item>
+        <item name="android:statusBarColor">#08111C</item>
+    </style>
+</resources>

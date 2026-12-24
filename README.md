@@ -1,0 +1,31 @@
+# Launcher Station
+
+Central de jogos para Android 8 ou posterior. Uma interface independente para organizar jogos instalados, com navegação por controle, teclado, mouse e toque. Funciona sem conta no launcher e sem servidor próprio.
+
+**Versão 0.1.0-alpha em desenvolvimento.** Este repositório contém o projeto Android nativo. Ainda não há lançamento oficial nem compatibilidade certificada com aparelhos ou controles. O app abre os jogos Android do usuário. Não emula consoles, não fornece jogos de console e não injeta comandos em outros aplicativos.
+
+## Recursos
+
+- Consulta atividades iniciáveis, filtra jogos classificados pelo sistema ou reconhecidos pelo catálogo e permite incluir manualmente apps visíveis.
+- Atualiza a lista ao voltar para o app. Favoritos, jogos ocultos, perfis e preferências são privados do aplicativo.
+- A seção Explorar leva às páginas oficiais de SuperTuxKart, Shattered Pixel Dungeon e Unciv no Google Play. Não inclui os jogos ou instaladores.
+- Navegação pelo direcional, analógico e teclas de seta. A e B confirmam e voltam. L1 e R1 alternam abas. Em Ajustes, é possível trocar A e B, mudar a zona morta, inverter a roda do mouse, habilitar A/D e silenciar efeitos.
+- O perfil por jogo registra o acessório de preferência. A configuração dos comandos durante a partida depende de cada jogo.
+
+## Compilar
+
+Use JDK 17, Android SDK 36, Build Tools 35.0.0 e Gradle 8.13. Defina ANDROID_HOME ou configure o Android SDK no Android Studio. Abra a raiz deste repositório como projeto Gradle. A versão inicial requer Gradle instalado localmente.
+
+```sh
+gradle :app:assembleDebug :app:lintDebug
+```
+
+O APK de desenvolvimento fica em `app/build/outputs/apk/debug/app-debug.apk`. Para verificar as regras da biblioteca e o manifesto, execute `bash checks/check.sh` com JDK 17 ou 21 e Python 3. O fluxo de integração usa essas verificações e solicita a compilação e o Android Lint.
+
+## Privacidade e colaboração
+
+O manifesto não solicita permissões. A lista local não é transmitida. O acesso ao Google Play é uma ação explícita e abre outro aplicativo. Os serviços e jogos externos têm políticas próprias.
+
+Ao relatar bugs, inclua o modelo do aparelho, a versão do Android, o acessório e os passos para reproduzir. Oculte nomes de apps e outras informações particulares nas capturas. Não envie credenciais, chaves, registros pessoais ou relatos de vulnerabilidades em issues públicas.
+
+Projeto independente sem vínculo com fabricantes de consoles ou desenvolvedores dos jogos. A licença de distribuição do código ainda será definida pelo titular.

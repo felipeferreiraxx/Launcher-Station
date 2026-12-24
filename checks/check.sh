@@ -1,0 +1,21 @@
+#!/usr/bin/env bash
+set -eu
+cd "$(dirname "$0")/.."
+out=$(mktemp -d)
+trap 'rm -rf "$out"' EXIT
+java com.sun.tools.javac.Main -source 17 -target 17 -Xlint:-options -d "$out" app/src/main/java/app/launcherstation/mobile/LibraryRules.java checks/RulesTest.java
+java -cp "$out" RulesTest
+python3 - <<'PY'
+import xml.etree.ElementTree as xml
+from pathlib import Path
+for f in Path('app/src/main').rglob('*.xml'): xml.parse(f)
+root=xml.parse('app/src/main/AndroidManifest.xml')
+a='{http://schemas.android.com/apk/res/android}'
+assert not any(el.tag.startswith('uses-permission') for el in root.getroot())
+assert root.find('queries/intent/action').get(a+'name')=='android.intent.action.MAIN'
+assert root.find('queries/intent/category').get(a+'name')=='android.intent.category.LAUNCHER'
+assert root.find('application').get(a+'allowBackup')=='false'
+assert root.find('application').get(a+'usesCleartextTraffic')=='false'
+assert len(root.findall('application/activity'))==1
+print('6 verificações do manifesto aprovadas')
+PY
