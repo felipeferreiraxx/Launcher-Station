@@ -32,18 +32,21 @@ final class ConsoleMenu {
         a.tone(a.openSound);
         a.dialog=dialog;
         FrameLayout frame=new FrameLayout(a);
-        frame.setBackgroundColor(bottom?0x48020a16:0x89020a16);
+        if(bottom){
+            frame.setBackground(new GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM,
+                new int[]{0x47010408,0x94020509,0xf306080d,0xff07080d}));
+        }else frame.setBackgroundColor(0x9903060b);
         frame.setOnClickListener(v->back());
         body.setClickable(true);
         GradientDrawable surface=new GradientDrawable(GradientDrawable.Orientation.TL_BR,
-            new int[]{0xf420354e,0xfa0f1e33,0xfc081321});
-        surface.setStroke(dp(1),0x35d3e7ff);surface.setCornerRadius(dp(19));
-        body.setBackground(surface);
+            new int[]{0xfc262831,0xfc191b21,0xff111318});
+        surface.setStroke(dp(1),0x35d3e7ff);surface.setCornerRadius(dp(9));
+        if(!bottom)body.setBackground(surface);
         int max=a.getResources().getConfiguration().screenWidthDp;
-        int width=bottom?Math.min(760,max-44):Math.min(466,max-38);
+        int width=bottom?Math.min(1010,max-42):Math.min(466,max-38);
         FrameLayout.LayoutParams params=new FrameLayout.LayoutParams(dp(width),-2,
             bottom?Gravity.BOTTOM|Gravity.CENTER_HORIZONTAL:Gravity.CENTER);
-        params.bottomMargin=bottom?dp(14):0;
+        params.bottomMargin=bottom?dp(5):0;
         frame.addView(body,params);
         dialog.setContentView(frame);
         Window w=dialog.getWindow();
@@ -108,32 +111,86 @@ final class ConsoleMenu {
             b.setCompoundDrawablePadding(dp(14));
             b.setCompoundDrawablesWithIntrinsicBounds(icons[i],0,R.drawable.ic_chevron,0);
             b.setMinHeight(dp(44));b.getLayoutParams().width=-1;
-            a.focusStyle(b,0x0cffffff,0,9);
+            a.focusStyle(b,0x09ffffff,0,4);
         }
         show(false);
     }
+    private void quickCard(LinearLayout group,int icon,String title,String value,int start,Runnable action){
+        FrameLayout card=new FrameLayout(a);
+        card.setFocusable(true);card.setContentDescription(title+". "+value);
+        card.setSoundEffectsEnabled(false);
+        card.setOnClickListener(v->{dialog.dismiss();a.tone(a.click);action.run();});
+        GradientDrawable shade=new GradientDrawable(GradientDrawable.Orientation.BL_TR,new int[]{0xff10131a,start});
+        shade.setCornerRadius(dp(10));shade.setStroke(dp(1),0x32ffffff);
+        card.setBackground(shade);card.setClipToOutline(true);
+        StateListDrawable focus=new StateListDrawable();
+        focus.addState(new int[]{android.R.attr.state_focused},a.capsule(0x10ffffff,Color.WHITE,10));
+        focus.addState(new int[]{android.R.attr.state_pressed},a.capsule(0x22ffffff,Color.WHITE,10));
+        focus.addState(new int[]{android.R.attr.state_hovered},a.capsule(0x0dffffff,0xb0ffffff,10));
+        card.setForeground(focus);
+        boolean small=a.getResources().getConfiguration().screenHeightDp<375;
+        ImageView glyph=new ImageView(a);glyph.setImageResource(icon);
+        glyph.setScaleType(ImageView.ScaleType.FIT_CENTER);
+        FrameLayout.LayoutParams corner=new FrameLayout.LayoutParams(dp(28),dp(28),Gravity.TOP|Gravity.START);
+        corner.leftMargin=dp(16);corner.topMargin=dp(13);card.addView(glyph,corner);
+        LinearLayout content=new LinearLayout(a);content.setOrientation(LinearLayout.VERTICAL);content.setPadding(dp(11),0,dp(10),dp(10));
+        TextView primary=a.label(content,title,small?15:18,Color.WHITE);
+        TextView detail=a.label(content,value,small?12:13,0xffd5dbe4);
+        for(TextView text:new TextView[]{primary,detail}){
+            text.setSingleLine();text.setEllipsize(TextUtils.TruncateAt.END);text.setPadding(dp(5),dp(2),0,dp(1));
+        }
+        card.addView(content,new FrameLayout.LayoutParams(-1,-2,Gravity.BOTTOM));
+        LinearLayout.LayoutParams slot=new LinearLayout.LayoutParams(0,dp(small?104:133),1);
+        slot.setMargins(dp(5),dp(4),dp(5),dp(6));group.addView(card,slot);
+    }
     void quick(){
-        String[] names={"Jogos","Biblioteca","Explorar","Acessórios","Som","Atualizar"};
-        int[] symbols={R.drawable.ic_home,R.drawable.ic_library,R.drawable.ic_bag,R.drawable.ic_pad,R.drawable.ic_volume,R.drawable.ic_refresh};
-        heading("Menu rápido");
+        body.setPadding(dp(8),0,dp(8),dp(2));
+        heading("Central de controle");
+        LinearLayout actions=new LinearLayout(a);
+        body.addView(actions,new LinearLayout.LayoutParams(-1,-2));
+        int n=a.games.size(),installed=a.installedCount(),stars=0;
+        for(Entry e:a.games)if(a.flag("star.",e.id))stars++;
+        String count=installed==1?"1 instalado":installed+" instalados";
+        quickCard(actions,R.drawable.ic_library,"Biblioteca de jogos",count+"   ·   "+(n-installed)+" "+(n-installed==1?"arquivo":"arquivos"),0xff294774,
+            ()->{a.libraryFilter=0;a.tab(1);});
+        if(a.getResources().getConfiguration().screenWidthDp>=580){
+            quickCard(actions,R.drawable.ic_heart,"Favoritos",stars==1?"1 jogo salvo":stars+" jogos salvos",0xff523343,
+                ()->{a.libraryFilter=1;a.tab(1);});
+        }
+        quickCard(actions,R.drawable.ic_pad,"Acessórios","Controle, teclado e mouse",0xff344056,a::settings);
+        View rule=new View(a);rule.setBackgroundColor(0x42ffffff);
+        LinearLayout.LayoutParams hr=new LinearLayout.LayoutParams(-1,Math.max(1,dp(1)));
+        hr.setMargins(dp(6),dp(9),dp(6),dp(5));body.addView(rule,hr);
+        boolean mute=a.option(MUTE)==1||a.option(LEVEL)==0;
+        String[] names={"Início","Explorar","Adicionar","Pesquisar",mute?"Ativar som":"Silenciar","Som","Atualizar","Perfil"};
+        int[] symbols={R.drawable.ic_home,R.drawable.ic_bag,R.drawable.ic_add,R.drawable.ic_search,
+            mute?R.drawable.ic_muted:R.drawable.ic_volume,R.drawable.ic_tune,R.drawable.ic_refresh,R.drawable.ic_phone};
         HorizontalScrollView sc=new HorizontalScrollView(a);sc.setFillViewport(true);sc.setHorizontalScrollBarEnabled(false);
         LinearLayout row=new LinearLayout(a);row.setGravity(Gravity.CENTER);
-        sc.addView(row);body.addView(sc);
+        sc.addView(row);body.addView(sc,new LinearLayout.LayoutParams(-1,-2));
         for(int i=0;i<names.length;i++){
-            int n=i;
+            int index=i;
             Button b=a.action(row,names[i],false,()->{
                 dialog.dismiss();
-                if(n<3)a.tab(n);
-                else if(n==3)a.settings();
-                else if(n==4)a.openSettings("","",3);
-                else{a.scan();a.tip("Atualizando a biblioteca");}
+                switch(index){
+                    case 0:a.tab(0);break;
+                    case 1:a.tab(2);break;
+                    case 2:a.choose();break;
+                    case 3:a.lookup(false);break;
+                    case 4:a.toggleSound();break;
+                    case 5:a.openSettings("","",3);break;
+                    case 6:a.scan();a.tip("Atualizando a biblioteca");break;
+                    default:a.profileMenu();
+                }
             });
-            b.setTextSize(13);b.setPadding(dp(5),dp(13),dp(5),dp(12));
-            b.setGravity(Gravity.CENTER);b.setCompoundDrawablePadding(dp(8));
-            b.setCompoundDrawablesWithIntrinsicBounds(0,symbols[i],0,0);
-            LinearLayout.LayoutParams p=(LinearLayout.LayoutParams)b.getLayoutParams();
-            p.width=dp(87);p.weight=1;
-            a.focusStyle(b,i==a.page?0x375d9fcc:0x0bffffff,0,13);
+            b.setTextSize(11);b.setSingleLine(true);b.setPadding(0,dp(9),0,dp(8));
+            b.setGravity(Gravity.CENTER);b.setCompoundDrawablePadding(dp(5));
+            Drawable mark=a.getDrawable(symbols[i]);mark.setBounds(0,0,dp(21),dp(21));
+            b.setCompoundDrawables(null,mark,null,null);
+            LinearLayout.LayoutParams slot=(LinearLayout.LayoutParams)b.getLayoutParams();
+            slot.width=dp(66);slot.weight=1;
+            a.focusStyle(b,0,0,8);
+            if(i==0)b.post(()->{if(dialog.isShowing())b.requestFocus();});
         }
         show(true);
     }

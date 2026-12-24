@@ -8,6 +8,7 @@ public interface SharedPreferences {
     java.util.Map<String,?> getAll();
     Editor edit();
     interface Editor {
+        Editor putString(String k,String v);
         Editor putInt(String k,int v);
         Editor putBoolean(String k,boolean v);
         Editor remove(String k);

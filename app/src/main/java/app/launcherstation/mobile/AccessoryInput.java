@@ -71,7 +71,7 @@ final class AccessoryInput implements InputManager.InputDeviceListener {
         }else h.tab(h.page+d);
     }
     private void shift(int d,int action){
-        if(action==2||dialogOpen())return;
+        if(h.userScreen!=null||action==2||dialogOpen())return;
         if(h.panel!=null||h.page!=0||action==1)tab(d);
         else h.step(d);
     }
@@ -85,7 +85,7 @@ final class AccessoryInput implements InputManager.InputDeviceListener {
     }
     private void mapped(Option binding){
         if(h.panel!=null||dialogOpen())return;
-        MainActivity.Entry e=h.atHome()?h.current():null;
+        MainActivity.Entry e=h.atHome()&&!h.home.onTool()?h.current():null;
         switch(h.option(binding)){
             case 0:if(e!=null)h.gameOptions(e);break;
             case 1:if(e!=null)h.favorite(e);break;
@@ -116,7 +116,8 @@ final class AccessoryInput implements InputManager.InputDeviceListener {
     private void confirm(){
         View v=h.getCurrentFocus();
         if(v!=null&&v.isClickable()&&v.isEnabled()){v.performClick();return;}
-        if(h.atHome()&&h.current()!=null){h.tone(h.openSound);h.launch(h.current());}
+        if(h.home.activateTool())return;
+        if(h.atHome()&&!h.home.onTool()&&h.current()!=null){h.tone(h.openSound);h.launch(h.current());}
         else h.sendDirection(KEYCODE_DPAD_CENTER);
     }
     boolean key(KeyEvent k){
@@ -160,7 +161,7 @@ final class AccessoryInput implements InputManager.InputDeviceListener {
         if(plain&&first&&h.panel==null){
             if(ch==h.option(MENU)){h.quick();return true;}
             if(ch==h.option(ADD)){h.choose();return true;}
-            if(h.atHome()&&h.current()!=null){
+            if(h.atHome()&&!h.home.onTool()&&h.current()!=null){
                 if(ch==h.option(PLAY)){h.tone(h.openSound);h.launch(h.current());return true;}
                 if(ch==h.option(FAVORITE)){h.favorite(h.current());return true;}
             }
@@ -213,7 +214,7 @@ final class AccessoryInput implements InputManager.InputDeviceListener {
             for(int side=0;side<2;side++)trigger(side,true,InputRules.pressed(pressure(m,side),axes[side]));
             return true;
         }
-        if(!m.isFromSource(InputDevice.SOURCE_MOUSE)||dialogOpen())return false;
+        if(h.userScreen!=null||!m.isFromSource(InputDevice.SOURCE_MOUSE)||dialogOpen())return false;
         if(m.getActionMasked()==ACTION_BUTTON_PRESS){
             int button=m.getActionButton();
             if(button==BUTTON_TERTIARY&&h.panel==null){mapped(MIDDLE);return true;}

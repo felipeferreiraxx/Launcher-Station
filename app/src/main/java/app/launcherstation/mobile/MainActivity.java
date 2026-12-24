@@ -19,7 +19,7 @@ import static app.launcherstation.mobile.InputRules.Option.*;
 
 /** Local, single-user application. All package discovery stays on the device. */
 public final class MainActivity extends Activity {
-    private static final int WHITE=0xfff6faff, MUTED=0xffc6d8eb, ICE=0xff98e6ff;
+    private static final int WHITE=0xfff6faff, MUTED=0xffc6d8eb, ICE=0xfff5f7fb;
     private static final String[] profiles={"Toque", "Controle", "Teclado", "Mouse"};
     static final class Entry {
         final String id, title;
@@ -35,6 +35,9 @@ public final class MainActivity extends Activity {
     int bootSound,tabSound,catalogFilter;
     View dim;
     SharedPreferences prefs;
+    Players players;
+    UserScreen userScreen;
+    boolean switching;
     SoundPool sounds;
     int click,move,page,revision,openSound,backSound,starSound;
     final AccessoryInput input=new AccessoryInput(this);
@@ -59,7 +62,7 @@ public final class MainActivity extends Activity {
     }
     void updateBack(){
         if(Build.VERSION.SDK_INT<33)return;
-        if(panel!=null||page!=0){
+        if(userScreen!=null||panel!=null||page!=0){
             if(releaseBack==null)releaseBack=NewBack.listen(this);
         }else if(releaseBack!=null){releaseBack.run();releaseBack=null;}
     }
@@ -73,7 +76,10 @@ public final class MainActivity extends Activity {
 
     @Override public void onCreate(Bundle state) {
         super.onCreate(state);
-        prefs=getSharedPreferences("library", MODE_PRIVATE);
+        players=new Players(getSharedPreferences("players",MODE_PRIVATE));
+        prefs=getSharedPreferences(Players.library(players.active),MODE_PRIVATE);
+        boolean changed=state!=null&&state.getInt("player",0)!=players.active;
+        if(changed)state=new Bundle();
         controls=new ControlPrefs(prefs);
         controls.retireBuiltins();
         selected=prefs.getString("last","");
@@ -117,13 +123,15 @@ public final class MainActivity extends Activity {
         setContentView(window);
         watch=new LibraryWatch(this);
         immersive();
-        backdrop.setImageResource(R.drawable.wave);
+        backdrop.setImageResource(R.drawable.horizon);
         if(state!=null){imports.target=state.getString("target","");imports.mode=state.getInt("mode");}
         if(state!=null){
             if(state.containsKey("panel"))openSettings(state.getString("panel",""),
                 state.getString("title",""),state.getInt("section"));
         }
         render();
+        if(state==null&&!players.auto())showUsers(false,false,null);
+        else if(state!=null&&state.getBoolean("picker")&&panel==null)showUsers(state.getBoolean("canReturn"),false,state);
         if(splash){
             intro=new StationIntro(this);
             window.addView(intro,new FrameLayout.LayoutParams(-1,-1));intro.start();
@@ -154,12 +162,12 @@ public final class MainActivity extends Activity {
     }
     @Override protected void onStop(){watch.stop();input.stop();super.onStop();}
     @Override protected void onResume(){super.onResume();input.release();immersive();scan();}
-    boolean atHome(){return panel==null&&page==0&&(dialog==null||!dialog.isShowing());}
+    boolean atHome(){return userScreen==null&&!switching&&panel==null&&page==0&&(dialog==null||!dialog.isShowing());}
     void changeScene(Entry item,boolean animate){
         if(item==null){
             if(!lastScene.isEmpty()){
                 sceneTicket++;lastScene="";fade.animate().cancel();fade.setImageDrawable(null);
-                backdrop.setImageResource(R.drawable.wave);
+                backdrop.setImageResource(R.drawable.horizon);
             }
             return;
         }
@@ -197,6 +205,8 @@ public final class MainActivity extends Activity {
         if(level>=TRIM_MEMORY_RUNNING_LOW){scenery.evictAll();art.covers.evictAll();}
     }
     @Override protected void onSaveInstanceState(Bundle out){
+        out.putInt("player",players.active);
+        if(userScreen!=null&&!switching)userScreen.save(out);
         out.putString("target",imports.target);out.putInt("mode",imports.mode);
         out.putString("selected",selected); out.putInt("page",page);
         out.putInt("libraryFilter",libraryFilter);out.putInt("catalogFilter",catalogFilter);
@@ -295,6 +305,7 @@ public final class MainActivity extends Activity {
         StateListDrawable bg=new StateListDrawable();
         bg.addState(new int[]{android.R.attr.state_focused},capsule(fill,ICE,radius));
         bg.addState(new int[]{android.R.attr.state_pressed},capsule(fill,WHITE,radius));
+        bg.addState(new int[]{android.R.attr.state_hovered},capsule(0x19ffffff,0x96ffffff,radius));
         bg.addState(new int[]{},capsule(fill,border,radius));b.setBackground(bg);
     }
     Button action(LinearLayout parent,String name,boolean active,Runnable onClick){
@@ -314,7 +325,7 @@ public final class MainActivity extends Activity {
     }
     void select(Entry e){
         if(!games.contains(e))return;
-        boolean changed=!selected.equals(e.id);
+        boolean changed=!selected.equals(e.id)||home.onTool();
         if(changed){tone(move);prefs.edit().putString("last",e.id).apply();}
         selected=e.id;
         home.updateSelection(changed);
@@ -344,13 +355,41 @@ public final class MainActivity extends Activity {
                     else{prefs.edit().putBoolean("hide."+e.id,true).apply();filter();render();tip("Restaure em Adicionar jogo");}
                 });
     }
+    boolean usedByAnotherPlayer(String id,String uri){
+        for(int i=0;i<players.count();i++)if(i!=players.active&&
+                uri.equals(getSharedPreferences(Players.library(i),MODE_PRIVATE).getString("doc."+id,"")))return true;
+        return false;
+    }
+    void showUsers(boolean back,boolean edit,Bundle state){
+        if(userScreen!=null||panel!=null)return;
+        input.release();
+        home.setVisibility(View.GONE);
+        userScreen=new UserScreen(this,back,edit,state);
+        window.addView(userScreen,new FrameLayout.LayoutParams(-1,-1));
+        updateBack();
+    }
+    void enter(int id){
+        if(switching||userScreen==null||!players.activate(id))return;
+        input.release();
+        if(id!=players.active){
+            switching=true;
+            recreate();return;
+        }
+        window.removeView(userScreen);userScreen=null;
+        home.setVisibility(View.VISIBLE);render();
+        if(option(REDUCE)==0){
+            home.setAlpha(.18f);home.setTranslationY(dp(7));
+            home.animate().alpha(1).translationY(0).setDuration(225).start();
+        }
+    }
     void profileMenu(){
-        int stars=0,installed=0;
-        for(Entry e:games){if(flag("star.",e.id))stars++;if(e.component!=null)installed++;}
-        new ConsoleMenu(this).options("Perfil local",new String[]{"Jogos do aparelho  ·  "+installed,
-            "Favoritos  ·  "+stars,"Arquivos importados","Configurações"},
-            new int[]{R.drawable.ic_phone,R.drawable.ic_heart,R.drawable.ic_library,R.drawable.ic_gear},i->{
-                if(i<2){libraryFilter=i==0?2:1;tab(1);}else if(i==2){libraryFilter=3;tab(1);}else settings();
+        new ConsoleMenu(this).options(players.name(players.active),new String[]{"Trocar usuário","Editar perfil",
+            players.auto()?"Desativar entrada automática":"Ativar entrada automática","Favoritos","Arquivos importados","Configurações"},
+            new int[]{R.drawable.ic_home,R.drawable.ic_tune,R.drawable.ic_power,R.drawable.ic_heart,R.drawable.ic_library,R.drawable.ic_gear},i->{
+                if(i<2)showUsers(true,i==1,null);
+                else if(i==2){players.auto(!players.auto());tip(players.auto()?"Entrada automática ativada":"Escolha o usuário ao iniciar");}
+                else if(i<5){libraryFilter=i==3?1:3;tab(1);}
+                else settings();
             });
     }
     void quick(){new ConsoleMenu(this).quick();}
@@ -391,7 +430,8 @@ public final class MainActivity extends Activity {
     @android.annotation.SuppressLint("GestureBackNavigation")
     @Override public void onBackPressed(){navigateBack();}
     void navigateBack(){
-        if(panel!=null)panel.previous();
+        if(userScreen!=null)userScreen.back();
+        else if(panel!=null)panel.previous();
         else if(page!=0)tab(0);
         else super.onBackPressed();
     }
@@ -413,8 +453,8 @@ public final class MainActivity extends Activity {
         }
     }
     boolean step(int delta){
-        if(!atHome()||games.isEmpty())return false;
-        select(games.get(next(games.indexOf(current()),delta,games.size())));return true;
+        if(!atHome())return false;
+        return home.advance(delta);
     }
     boolean arrows(int code){
         if(atHome()&&home.focusedOnGames()){
@@ -429,12 +469,15 @@ public final class MainActivity extends Activity {
             d.dispatchKeyEvent(new KeyEvent(KeyEvent.ACTION_DOWN,code));
             d.dispatchKeyEvent(new KeyEvent(KeyEvent.ACTION_UP,code));return;
         }
+        if(userScreen!=null&&userScreen.key(new KeyEvent(KeyEvent.ACTION_DOWN,code)))return;
         if(arrows(code))return;
         super.dispatchKeyEvent(new KeyEvent(KeyEvent.ACTION_DOWN,code));
         super.dispatchKeyEvent(new KeyEvent(KeyEvent.ACTION_UP,code));
     }
     @Override public boolean dispatchKeyEvent(KeyEvent k){
         if(intro!=null&&intro.isAttachedToWindow()&&k.getAction()==KeyEvent.ACTION_DOWN)intro.finish();
+        if(switching)return true;
+        if(userScreen!=null)return userScreen.key(k)||super.dispatchKeyEvent(k);
         return input.key(k)||super.dispatchKeyEvent(k);
     }
     @Override public boolean dispatchTouchEvent(MotionEvent e){

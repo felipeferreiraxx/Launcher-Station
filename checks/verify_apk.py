@@ -56,10 +56,10 @@ def main():
         for cls in ('PairPanel','PairRound','ArcadePanel','ArcadeRules'):
             expect(('Lapp/launcherstation/mobile/'+cls).encode() not in dex,'classe descontinuada '+cls)
         expect(not any(f.lower().endswith(('.gba','.rom','.iso','.chd','.nes','.bin.game')) for f in files),'jogo incorporado')
-        for name in ['card8','wave','mouse','pad','keyboard']:
+        for name in ['card8','wave','horizon','ambient','portraits','mouse','pad','keyboard']:
             key=next(f for f in files if f.endswith('/'+name+'.webp'))
             expect(pkg.read(key)[8:12]==b'WEBP','arte inválida')
-        print('Assinatura, integridade, alinhamento, permissões, 7 efeitos e 5 imagens e ausência dos minijogos verificados.')
+        print('Assinatura, integridade, alinhamento, permissões, 7 efeitos e 8 imagens e ausência dos minijogos verificados.')
         print('SHA-256',hashlib.sha256(args.apk.read_bytes()).hexdigest())
 
 if __name__=='__main__': main()

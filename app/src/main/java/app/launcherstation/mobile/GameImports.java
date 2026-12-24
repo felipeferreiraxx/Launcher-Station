@@ -100,7 +100,7 @@ final class GameImports {
     }
     void remove(Entry e){
         String path=a.prefs.getString("doc."+e.id,"");
-        if(!path.isEmpty())try{a.getContentResolver().releasePersistableUriPermission(Uri.parse(path),READ);}
+        if(!path.isEmpty()&&!a.usedByAnotherPlayer(e.id,path))try{a.getContentResolver().releasePersistableUriPermission(Uri.parse(path),READ);}
         catch(RuntimeException ignored){}
         SharedPreferences.Editor edit=a.prefs.edit();
         for(String prefix:new String[]{"doc.","label.","add.","star.","hide.","input.","own."})edit.remove(prefix+e.id);

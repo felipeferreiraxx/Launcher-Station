@@ -15,6 +15,7 @@ class ProfileTest {
             return new Editor(){
                 Map<String,Object> pending=new HashMap<>();
                 public Editor putBoolean(String k,boolean v){pending.put(k,v);return this;}
+                public Editor putString(String k,String v){pending.put(k,v);return this;}
                 public Editor putInt(String k,int v){pending.put(k,v);return this;}
                 public Editor remove(String k){pending.put(k,null);return this;}
                 public void apply(){pending.forEach((k,v)->{if(v==null)data.remove(k);else data.put(k,v);});}

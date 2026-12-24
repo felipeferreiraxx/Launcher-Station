@@ -26,7 +26,7 @@ final class AccessoryPanel extends FrameLayout {
         if(connected!=null&&section<3)connected.setText(host.input.devices(section));
     }
     private void status(){
-        connected=host.label(content,"",12,0xff9fe6ff);
+        connected=host.label(content,"",12,0xffc7dfff);
         connected.setSingleLine(true);connected.setEllipsize(android.text.TextUtils.TruncateAt.END);
         devices();
     }
@@ -42,36 +42,36 @@ final class AccessoryPanel extends FrameLayout {
         this.game=game;this.title=title;
         prefs=host.controls;
         narrow=getResources().getConfiguration().screenWidthDp<540;
-        setBackgroundColor(0xff06111e);
+        setBackgroundColor(0xff0a0b0e);
         ImageView sky=new ImageView(host);
         sky.setScaleType(ImageView.ScaleType.CENTER_CROP);
-        sky.setImageResource(R.drawable.wave);
-        sky.setAlpha(.40f);
+        sky.setImageResource(R.drawable.ambient);
+        sky.setAlpha(.33f);
         addView(sky,new LayoutParams(-1,-1));
         View mist=new View(host);
-        mist.setBackground(new GradientDrawable(GradientDrawable.Orientation.LEFT_RIGHT,
-            new int[]{0xcc010917,0x77051b37,0x33030a18}));
+        mist.setBackground(new GradientDrawable(GradientDrawable.Orientation.TL_BR,
+            new int[]{0x92403b3b,0xd012131b,0xe408090c}));
         addView(mist,new LayoutParams(-1,-1));
         LinearLayout main=column();
-        int side=px(narrow?12:30);
-        main.setPadding(side,px(4),side,px(5));
+        int side=px(narrow?12:37);
+        main.setPadding(side,px(9),side,px(7));
         addView(main,new LayoutParams(-1,-1));
         LinearLayout top=new LinearLayout(host);
-        top.setGravity(Gravity.CENTER_VERTICAL);main.addView(top,new LinearLayout.LayoutParams(-1,px(58)));
+        top.setGravity(Gravity.CENTER_VERTICAL);main.addView(top,new LinearLayout.LayoutParams(-1,px(64)));
         ImageButton close=new ImageButton(host);
         close.setImageResource(R.drawable.ic_arrow);close.setContentDescription("Voltar");
         close.setSoundEffectsEnabled(false);
         close.setOnClickListener(v->{host.tone(host.click);previous();});
-        host.focusStyle(close,0x1dffffff,0,24);
+        host.focusStyle(close,0x0affffff,0,24);
         top.addView(close,new LinearLayout.LayoutParams(px(37),px(37)));
-        TextView name=host.label(top,"Configurações",narrow?19:24,Color.WHITE);
+        TextView name=host.label(top,"Configurações",narrow?20:26,Color.WHITE);
         name.setPadding(px(13),0,0,0);
         name.setLayoutParams(new LinearLayout.LayoutParams(0,-2,1));
-        TextView note=host.label(top,game.isEmpty()?"Perfil geral":title,13,0xffd7e4f5);
+        TextView note=host.label(top,game.isEmpty()?host.players.name(host.players.active):title,13,0xffd7e4f5);
         note.setPadding(px(12),0,px(12),0);note.setMaxWidth(px(narrow?110:225));note.setSingleLine();
         ImageView avatar=new ImageView(host);
         avatar.setBackground(host.capsule(0xff0c192f,0,20));avatar.setClipToOutline(true);
-        avatar.setImageResource(R.drawable.card8);
+        Portrait.show(avatar,host.players.icon(host.players.active));
         top.addView(avatar,new LinearLayout.LayoutParams(px(30),px(30)));
         LinearLayout row=new LinearLayout(host);
         row.setOrientation(narrow?LinearLayout.VERTICAL:LinearLayout.HORIZONTAL);
@@ -86,8 +86,8 @@ final class AccessoryPanel extends FrameLayout {
         body=new ScrollView(host);
         body.setClipToOutline(true);
         GradientDrawable panel=new GradientDrawable(GradientDrawable.Orientation.TL_BR,
-            new int[]{0xaf102942,0xab091831,0xaf071223});
-        panel.setCornerRadius(px(18));panel.setStroke(px(1),0x32c5e5ff);
+            new int[]{0x0dffffff,0x09ffffff,0x03ffffff});
+        panel.setCornerRadius(px(4));
         body.setBackground(panel);
         body.setVerticalScrollBarEnabled(true);body.setScrollbarFadingEnabled(true);
         content=column();content.setPadding(px(narrow?5:13),px(6),px(12),px(5));body.addView(content);
@@ -96,14 +96,14 @@ final class AccessoryPanel extends FrameLayout {
         for(int i=0;i<(game.isEmpty()?5:3);i++){
             int index=i;
             if(!narrow&&(i==0||i==3)&&getResources().getConfiguration().screenHeightDp>=384){
-                TextView sectionTitle=host.label(tabs,i==0?"ACESSÓRIOS":"PREFERÊNCIAS",10,0xffa6c6e9);
+                TextView sectionTitle=host.label(tabs,i==0?"ACESSÓRIOS":"PREFERÊNCIAS",10,0xffbfbfc8);
                 sectionTitle.setLetterSpacing(.16f);sectionTitle.setTypeface(host.bold);
-                sectionTitle.setPadding(px(13),px(i==0?6:14),0,px(5));
+                sectionTitle.setPadding(px(13),px(i==0?9:16),0,px(5));
             }
             entries[i]=host.action(tabs,SECTIONS[i],false,()->show(index));
             if(!narrow)entries[i].getLayoutParams().width=LayoutParams.MATCH_PARENT;
             entries[i].setGravity(Gravity.CENTER_VERTICAL|Gravity.START);
-            entries[i].setTextSize(narrow?12:14);entries[i].setMaxLines(2);
+            entries[i].setTextSize(narrow?12:15);entries[i].setMaxLines(2);
             entries[i].setMinHeight(px(44));entries[i].setMinimumHeight(px(44));
             entries[i].setPadding(px(14),0,px(8),0);
             entries[i].setCompoundDrawablesWithIntrinsicBounds(icons[i],0,0,0);
@@ -112,7 +112,7 @@ final class AccessoryPanel extends FrameLayout {
                 if(focused&&section!=index){host.tone(host.move);show(index);}
             });
         }
-        TextView saved=host.label(main,"Alterações salvas neste aparelho",11,0xffcfe2f6);
+        TextView saved=host.label(main,"Alterações salvas neste aparelho",11,0xffb6b9c1);
         saved.setCompoundDrawablePadding(px(5));saved.setGravity(Gravity.CENTER_VERTICAL);
         android.graphics.drawable.Drawable mark=host.getDrawable(R.drawable.ic_check);
         mark.setBounds(0,0,px(15),px(15));saved.setCompoundDrawables(mark,null,null,null);
@@ -125,14 +125,14 @@ final class AccessoryPanel extends FrameLayout {
         layout.setOrientation(LinearLayout.VERTICAL);
         return layout;
     }
-    private TextView text(String value){return host.label(content,value,13,0xffceddea);}
+    private TextView text(String value){return host.label(content,value,13,0xffc9cbd0);}
     private Button line(String value,Runnable click){
         Button b=host.action(content,value,false,click);
         b.getLayoutParams().width=LayoutParams.MATCH_PARENT;
         b.setGravity(Gravity.CENTER_VERTICAL|Gravity.START);
         b.setPadding(px(14),px(10),px(14),px(10));
         b.setTextSize(14);b.setMinimumHeight(px(41));b.setMinHeight(px(41));
-        host.focusStyle(b,0x18d3e7ff,0,22);
+        host.focusStyle(b,0x17ffffff,0,5);
         return b;
     }
     void show(int group){
@@ -142,23 +142,23 @@ final class AccessoryPanel extends FrameLayout {
         for(int i=0;i<entries.length;i++)if(entries[i]!=null){
             boolean selected=i==group;
             Button tab=entries[i];
-            int color=selected?0xff0c2035:0xffe9f1ff;
+            int color=selected?0xffffffff:0xffd2d3db;
             android.graphics.drawable.Drawable symbol=host.getDrawable(icons[i]).mutate();symbol.setTint(color);
             symbol.setBounds(0,0,px(21),px(21));tab.setCompoundDrawables(symbol,null,null,null);
-            tab.setTextColor(color);tab.setTypeface(selected?host.bold:host.regular);
-            host.focusStyle(tab,selected?0xffe6f4ff:0x080f375b,selected?0xfff8fcff:0,13);
+            tab.setTextColor(color);tab.setTypeface(host.regular);
+            host.focusStyle(tab,selected?0x1dffffff:0,selected?0xefffffff:0,4);
         }
         LinearLayout heading=new LinearLayout(host);
         heading.setGravity(Gravity.CENTER_VERTICAL);content.addView(heading);
         LinearLayout words=column();heading.addView(words,new LinearLayout.LayoutParams(0,-2,1));
-        TextView head=host.label(words,SECTIONS[group],21,Color.WHITE);head.setTypeface(host.bold);
+        TextView head=host.label(words,SECTIONS[group],22,Color.WHITE);head.setTypeface(host.regular);
         head.setPadding(px(7),px(5),0,0);
         String[] desc={"Aumente a zona morta se o cursor se mover sozinho.",
             "Toque em um atalho e pressione a nova tecla.",
             "Escolha como navegar entre as capas.",
             "Ajuste os sons do menu e da abertura.",
             "Personalize o início e os jogos visíveis."};
-        TextView help=host.label(words,desc[group],12,0xffb5d4f1);
+        TextView help=host.label(words,desc[group],12,0xffc6c7ce);
         help.setPadding(px(7),px(3),0,px(8));
         if(host.option(REDUCE)==0&&isAttachedToWindow()){
             content.animate().cancel();content.setAlpha(.5f);content.setTranslationX(px(8));
@@ -217,7 +217,7 @@ final class AccessoryPanel extends FrameLayout {
         android.graphics.drawable.Drawable symbol=host.getDrawable(icon);
         symbol.setBounds(0,0,px(17),px(17));
         button.setCompoundDrawables(symbol,null,null,null);button.setCompoundDrawablePadding(px(7));
-        host.focusStyle(button,0x18d3e7ff,0,22);
+        host.focusStyle(button,0x17ffffff,0,5);
     }
     void beginTest(){
         host.input.release();cancelBinding();testing=true;content.removeAllViews();status();
@@ -230,19 +230,23 @@ final class AccessoryPanel extends FrameLayout {
         LinearLayout line=new LinearLayout(host);
         line.setGravity(Gravity.CENTER_VERTICAL);line.setPadding(px(8),0,px(9),0);
         int current=prefs.get(game,o);
-        line.setMinimumHeight(px(40));
-        TextView title=host.label(line,o.label,13,0xffedf4ff);
+        View separator=new View(host);separator.setBackgroundColor(0x20ffffff);
+        content.addView(separator,new LinearLayout.LayoutParams(-1,Math.max(1,px(1))));
+        line.setMinimumHeight(px(43));
+        TextView title=host.label(line,o.label,14,0xfff3f3f6);
         title.setLayoutParams(new LinearLayout.LayoutParams(0,-2,1));
         title.setPadding(0,px(6),0,px(6));
         title.setMaxLines(2);
         line.setSoundEffectsEnabled(false);
-        host.focusStyle(line,0,0,7);
+        host.focusStyle(line,0,0,4);
         content.addView(line,new LinearLayout.LayoutParams(-1,-2));
         if(o.range()){
             SeekBar range=new SeekBar(host);range.setContentDescription(o.label);
+            range.setThumbTintList(android.content.res.ColorStateList.valueOf(0xfff3f5f9));
+            range.setProgressTintList(android.content.res.ColorStateList.valueOf(0xffe7e8eb));
             range.setMax((o.max()-o.min())/5);range.setProgress((current-o.min())/5);range.setKeyProgressIncrement(1);
             line.addView(range,new LinearLayout.LayoutParams(px(narrow?95:142),px(39)));
-            TextView value=host.label(line,o.display(current),14,0xffd6ebff);
+            TextView value=host.label(line,o.display(current),14,0xffe4e7f2);
             value.setGravity(Gravity.END);value.setMinWidth(px(55));
             range.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener(){
                 public void onProgressChanged(SeekBar bar,int position,boolean byUser){
@@ -256,14 +260,14 @@ final class AccessoryPanel extends FrameLayout {
             line.setFocusable(true);
             boolean flag=o.names.length==2;
             Switch toggle=new Switch(host);
-            TextView value=host.label(line,o.display(current),14,0xffd3e3f5);
+            TextView value=host.label(line,o.display(current),14,0xffc9cbd5);
             if(flag){
                 value.setVisibility(GONE);
                 toggle.setChecked(current==1);toggle.setClickable(false);toggle.setFocusable(false);
                 toggle.setSoundEffectsEnabled(false);toggle.setImportantForAccessibility(IMPORTANT_FOR_ACCESSIBILITY_NO);
-                toggle.setThumbTintList(new android.content.res.ColorStateList(new int[][]{{android.R.attr.state_checked},{}},new int[]{0xff75dbff,0xffc3d0da}));
+                toggle.setThumbTintList(new android.content.res.ColorStateList(new int[][]{{android.R.attr.state_checked},{}},new int[]{0xfff4f7ff,0xffa5a8b2}));
                 toggle.setTrackTintList(new android.content.res.ColorStateList(new int[][]{
-                    {android.R.attr.state_checked},{}},new int[]{0xff69daff,0x9993a2bc}));
+                    {android.R.attr.state_checked},{}},new int[]{0xff527eca,0x99676a75}));
                 line.addView(toggle);
             }else if(o.isKey()){
                 value.setBackground(host.capsule(0x103c556e,0x719cb9d3,7));value.setMinWidth(px(34));

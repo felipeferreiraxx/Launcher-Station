@@ -17,7 +17,7 @@ final class StationIntro extends View {
     float phase;
     StationIntro(MainActivity a){
         super(a);badge=a.getDrawable(R.drawable.ic_brand);font=a.bold;
-        setBackgroundColor(0xff040b18);setContentDescription("Launcher Station. Toque para pular.");
+        setBackgroundColor(0xff08090e);setContentDescription("Launcher Station. Toque para pular.");
         setOnClickListener(v->finish());
         animator.setDuration(1350);
         animator.setInterpolator(new android.view.animation.LinearInterpolator());
@@ -29,7 +29,7 @@ final class StationIntro extends View {
         });
     }
     @Override protected void onSizeChanged(int w,int h,int oldW,int oldH){
-        if(w*h>0)glow=new RadialGradient(w*.5f,h*.47f,h*.96f,new int[]{0xff194b79,0xff081d3c,0xff040916},null,Shader.TileMode.CLAMP);
+        if(w*h>0)glow=new RadialGradient(w*.5f,h*.47f,h*.96f,new int[]{0xff3b3b46,0xff15161f,0xff08090e},null,Shader.TileMode.CLAMP);
     }
     @Override protected void onDraw(Canvas c){
         int w=getWidth(),h=getHeight();float u=h/450f;
@@ -39,10 +39,10 @@ final class StationIntro extends View {
         for(int i=1;i<=72;i++){
             double angle=i*2.39996;
             float radius=(32+(i*31)%442)*(.45f+phase*.9f);
-            ink.setColor(i%3==0?0xfffafcff:0xff8ad7ff);ink.setAlpha((int)(160*(1-phase)));
+            ink.setColor(i%3==0?0xfffafcff:0xffffd5a0);ink.setAlpha((int)(160*(1-phase)));
             c.drawCircle((float)Math.cos(angle)*radius*1.5f,(float)Math.sin(angle)*radius,(.55f+i%3*.43f),ink);
         }
-        ink.setColor(0xffb1e4ff);ink.setStrokeWidth(1.2f);ink.setAlpha((int)(180*ease));
+        ink.setColor(0xffe3dcd1);ink.setStrokeWidth(1.2f);ink.setAlpha((int)(180*ease));
         c.drawLine(-120*ease,43,120*ease,43,ink);
         c.save();c.scale(.68f+.32f*ease,.68f+.32f*ease);
         badge.setBounds(-51,-65,51,37);badge.setAlpha((int)(155+100*ease));badge.draw(c);c.restore();

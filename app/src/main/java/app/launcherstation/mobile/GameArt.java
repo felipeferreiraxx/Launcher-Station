@@ -18,7 +18,7 @@ final class GameArt {
         @Override protected int sizeOf(String key,Bitmap value){return value.getAllocationByteCount();}
     };
     private File path(String id,boolean wide){
-        String key=UUID.nameUUIDFromBytes(id.getBytes(StandardCharsets.UTF_8)).toString();
+        String key=UUID.nameUUIDFromBytes(Players.artKey(host.players.active,id).getBytes(StandardCharsets.UTF_8)).toString();
         return new File(host.getFilesDir(),key+(wide?"-wall.webp":"-cover.webp"));
     }
     void erase(String id){

@@ -1,12 +1,23 @@
 # Launcher Station
 
-Central de jogos para Android 8 ou posterior. Uma interface independente para organizar jogos instalados, com navegação por controle, teclado, mouse e toque. Funciona sem conta no launcher e sem servidor próprio.
+Central de jogos para Android 8 ou posterior. Uma interface independente para organizar jogos instalados, com navegação por controle, teclado, mouse e toque. Funciona offline com perfis locais, sem cadastro online.
 
-**Versão 0.6.0-alpha para testes.** Este repositório contém o projeto Android nativo. Ainda não há lançamento oficial nem compatibilidade certificada com aparelhos ou controles. O app abre os jogos Android do usuário. Não emula consoles, não fornece jogos de console e não injeta comandos em outros aplicativos.
+**Versão 0.7.0-alpha para testes.** Este repositório contém o projeto Android nativo. Ainda não há lançamento oficial nem compatibilidade certificada com aparelhos ou controles. O app abre os jogos Android do usuário. Não emula consoles, não fornece jogos de console e não injeta comandos em outros aplicativos.
 
 ## Comece no celular
 
-Abra **Launcher Station** na horizontal. Toque em uma capa para selecionar o jogo e em **Jogar** para abrir. Também é possível deslizar pela fileira, usar o direcional ou girar a roda do mouse. Toque na animação inicial para pular.
+Abra **Launcher Station** na horizontal. Em **Quem está jogando?**, escolha **Jogador 1** ou **Adicionar usuário**. Escolha um avatar, digite o nome e toque em **Criar usuário**. Use o avatar no canto superior direito para **Trocar usuário**, **Editar perfil** ou ativar a entrada automática no último perfil. Para fechar a tela inicial de seleção, use o botão de energia. Esse botão só fecha o launcher.
+
+### Perfis locais
+
+- Há cinco vagas no total, incluindo o **Jogador 1**. Esse perfil preserva os dados da versão 0.6. A edição do nome e do avatar mantém a biblioteca.
+- Cada usuário tem sua própria seleção, favoritos, atalhos importados, artes personalizadas e preferências do launcher. O aplicativo conserva o acesso a um documento enquanto outro perfil usar o mesmo atalho.
+- Os perfis funcionam dentro do mesmo usuário do Android. Qualquer pessoa com acesso ao launcher pode trocar de perfil. O armazenamento, o login e o progresso de um jogo externo continuam sob controle desse jogo.
+
+### Início e central de controle
+
+A fileira reúne atalhos e capas. Os cartões inferiores dão acesso à **Central de controle** pelo **Menu rápido**, à personalização e aos acessórios. A central também permite pesquisar, adicionar um jogo, silenciar o menu e atualizar a biblioteca.
+ Toque em uma capa para selecionar o jogo e em **Jogar** para abrir. Também é possível deslizar pela fileira, usar o direcional ou girar a roda do mouse. Toque na animação inicial para pular.
 
 ### Adicionar jogos
 
@@ -34,7 +45,7 @@ Toque na engrenagem para testar controle, teclado e mouse. Em **Som** é possív
 - Consulta atividades iniciáveis, filtra jogos classificados pelo sistema ou reconhecidos pelo catálogo e permite incluir manualmente apps visíveis.
 - Busca jogos em segundo plano enquanto a interface está aberta. Favoritos, jogos ocultos, perfis e preferências são privados do aplicativo.
 - A seção Explorar reúne 15 links para o Google Play, incluindo SuperTuxKart, Shattered Pixel Dungeon e Unciv. A instalação fica a cargo da loja.
-- Navegação pelo direcional, analógico e teclas de seta. A e B confirmam e voltam. L1 e R1 alternam abas. Start abre o menu rápido. O padrão dos gatilhos L2 e R2 troca jogos. É possível inverter cada eixo e atribuir ações de menu a X, Y, Start, Select, L3 e R3. O mapeamento real dos botões depende do Android.
+- Navegação pelo direcional, analógico e teclas de seta. A e B confirmam e voltam. L1 e R1 alternam abas. Start abre o menu rápido. O padrão dos gatilhos L2 e R2 navega entre capas e atalhos. É possível inverter cada eixo e atribuir ações de menu a X, Y, Start, Select, L3 e R3. O mapeamento real dos botões depende do Android.
 - Em Configurações, escolha Controle, Teclado, Mouse, Som ou Tela e biblioteca. O launcher permite escolher o analógico, regular a zona morta entre 10% e 80%, ajustar a velocidade de repetição e trocar confirmação e retorno.
 - As teclas J, F, P e M abrem o jogo, alternam o favorito, adicionam um aplicativo e abrem o menu rápido. Use Enter, espaço ou Enter numérico para confirmar, Esc para voltar e Tab ou Shift + Tab para alternar abas. Escolha um atalho para atribuir outra letra ou dígito. As teclas W, A, S e D ficam reservadas para navegação opcional.
 - No mouse, ajuste a velocidade e o sentido da roda, os botões direito (sobre uma capa), central e laterais e o tempo para seleção pelo ponteiro. Há uma área de teste em cada categoria de acessórios.
@@ -59,7 +70,7 @@ O APK de desenvolvimento fica em `app/build/outputs/apk/debug/app-debug.apk`. Pa
 
 ## Validação
 
-O comando de testes cobre 72 mil cenários gerados com uma semente fixa e também casos de regressão individuais. As seis famílias são biblioteca, navegação, acessórios, imagens, importação e migração de perfis. Em caso de falha, o teste informa o grupo, o índice e a semente. A verificação do APK rejeita recursos dos jogos retirados. Testes locais das regras complementam os testes de uso no Android. A compatibilidade física de periféricos e a fluidez em cada aparelho precisam de validação própria.
+O comando de testes cobre 96 mil cenários gerados com sementes fixas e casos de regressão individuais. Há 24 mil cenários específicos para a fileira e os usuários locais. Os outros 72 mil cobrem biblioteca, navegação, acessórios, imagens, importação e migração de perfis. A verificação do APK rejeita recursos dos jogos retirados. Testes locais das regras complementam os testes de uso no Android. A compatibilidade física de periféricos e a fluidez em cada aparelho precisam de validação própria.
 
 ## Privacidade e colaboração
 
