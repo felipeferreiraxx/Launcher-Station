@@ -2,15 +2,19 @@
 
 Central de jogos para Android 8 ou posterior. Uma interface independente para organizar jogos instalados, com navegação por controle, teclado, mouse e toque. Funciona sem conta no launcher e sem servidor próprio.
 
-**Versão 0.1.0-alpha em desenvolvimento.** Este repositório contém o projeto Android nativo. Ainda não há lançamento oficial nem compatibilidade certificada com aparelhos ou controles. O app abre os jogos Android do usuário. Não emula consoles, não fornece jogos de console e não injeta comandos em outros aplicativos.
+**Versão 0.2.0-alpha em desenvolvimento.** Este repositório contém o projeto Android nativo. Ainda não há lançamento oficial nem compatibilidade certificada com aparelhos ou controles. O app abre os jogos Android do usuário. Não emula consoles, não fornece jogos de console e não injeta comandos em outros aplicativos.
 
 ## Recursos
 
 - Consulta atividades iniciáveis, filtra jogos classificados pelo sistema ou reconhecidos pelo catálogo e permite incluir manualmente apps visíveis.
 - Atualiza a lista ao voltar para o app. Favoritos, jogos ocultos, perfis e preferências são privados do aplicativo.
 - A seção Explorar leva às páginas oficiais de SuperTuxKart, Shattered Pixel Dungeon e Unciv no Google Play. Não inclui os jogos ou instaladores.
-- Navegação pelo direcional, analógico e teclas de seta. A e B confirmam e voltam. L1 e R1 alternam abas. Em Ajustes, é possível trocar A e B, mudar a zona morta, inverter a roda do mouse, habilitar A/D e silenciar efeitos.
-- O perfil por jogo registra o acessório de preferência. A configuração dos comandos durante a partida depende de cada jogo.
+- Navegação pelo direcional, analógico e teclas de seta. A e B confirmam e voltam. L1 e R1 alternam abas. O botão de início abre o menu rápido.
+- Em Ajustes, escolha Controle, Teclado, Mouse, Som ou Tela. O launcher permite escolher o analógico, regular a zona morta entre 10% e 80%, ajustar a velocidade de repetição e trocar confirmação e retorno.
+- As teclas J, F, P e M abrem o jogo, alternam o favorito, adicionam um aplicativo e abrem o menu rápido. Escolha um atalho para remapeá-lo. As teclas W, A, S e D ficam reservadas para navegação opcional.
+- No mouse, ajuste a velocidade e o sentido da roda, o comportamento do botão direito e a seleção por permanência do ponteiro. Há uma área de teste em cada categoria de acessórios.
+- O volume dos cinco efeitos, o som de navegação e a redução de animações são ajustes gerais.
+- Em um jogo, abra os três pontos e escolha **Configurar acessórios** para criar um perfil com uma cópia dos controles gerais. Os ajustes são independentes até escolher **Usar ajustes gerais**. É possível salvar também o acessório preferido. A configuração dos comandos durante a partida depende de cada jogo.
 
 ## Compilar
 

@@ -15,6 +15,7 @@ import android.widget.*;
 import java.util.*;
 import java.util.concurrent.*;
 import static app.launcherstation.mobile.LibraryRules.*;
+import static app.launcherstation.mobile.InputRules.Option.*;
 
 /** Local, single-user application. All package discovery stays on the device. */
 public final class MainActivity extends Activity {
@@ -30,9 +31,14 @@ public final class MainActivity extends Activity {
     final Map<String,Drawable> icons=new HashMap<>();
     SharedPreferences prefs;
     SoundPool sounds;
-    int click,move,page,revision;
+    int click,move,page,revision,openSound,backSound,starSound;
+    long lastWheel,lastArrow,lastAxis;
+    int heldDirection;
+    AccessoryPanel panel;
+    ControlPrefs controls;
+    ScrollView scroll;
     volatile int screen;
-    boolean loaded, axisActive, scanFailed;
+    boolean loaded,scanFailed;
     String selected="";
     LinearLayout root;
     FrameLayout window;
@@ -41,17 +47,21 @@ public final class MainActivity extends Activity {
     @Override public void onCreate(Bundle state) {
         super.onCreate(state);
         prefs=getSharedPreferences("library", MODE_PRIVATE);
+        controls=new ControlPrefs(prefs);
         selected=prefs.getString("last","");
         if(state!=null){selected=state.getString("selected",""); page=state.getInt("page");}
         sounds=new SoundPool.Builder().setMaxStreams(3).setAudioAttributes(new AudioAttributes.Builder()
             .setUsage(AudioAttributes.USAGE_ASSISTANCE_SONIFICATION).build()).build();
         click=sounds.load(this,R.raw.confirm,1); move=sounds.load(this,R.raw.move,1);
+        openSound=sounds.load(this,R.raw.panel,1);
+        backSound=sounds.load(this,R.raw.back,1);
+        starSound=sounds.load(this,R.raw.favorite,1);
         window=new FrameLayout(this);
         ImageView art=new ImageView(this);
         art.setImageResource(R.drawable.cosmos);
         art.setScaleType(ImageView.ScaleType.CENTER_CROP);
         window.addView(art,new FrameLayout.LayoutParams(-1,-1));
-        ScrollView scroll=new ScrollView(this);
+        scroll=new ScrollView(this);
         scroll.setFillViewport(true);
         scroll.setBackground(new GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM,
                 new int[]{0xbb020910,0x55031323,0xf5020913}));
@@ -67,11 +77,12 @@ public final class MainActivity extends Activity {
         setContentView(window);
         render();
     }
-    @Override protected void onResume(){ super.onResume(); axisActive=false; scan(); }
+    @Override protected void onResume(){ super.onResume(); heldDirection=0; scan(); }
     @Override protected void onSaveInstanceState(Bundle out){
         out.putString("selected",selected); out.putInt("page",page); super.onSaveInstanceState(out);
     }
     @Override protected void onDestroy(){
+        if(dialog!=null)dialog.dismiss();
         revision++; screen++; worker.shutdownNow(); sounds.release(); super.onDestroy();
     }
     void scan(){
@@ -116,7 +127,14 @@ public final class MainActivity extends Activity {
     }
     Entry current(){for(Entry e:games)if(e.id.equals(selected))return e;return null;}
     boolean flag(String prefix,String id){return prefs.getBoolean(prefix+id,false);}
-    void tone(int id){ if(!prefs.getBoolean("mute",false))sounds.play(id,.38f,.38f,1,0,1); }
+    int option(InputRules.Option key){
+        return controls.get(panel!=null?panel.game:page!=2&&!games.isEmpty()?selected:"",key);
+    }
+    void tone(int id){
+        if(option(MUTE)==1 || (id==move && option(NAV)==0))return;
+        float v=option(LEVEL)*(id==move?.0056f:.0076f);
+        if(v>0)sounds.play(id,v,v,1,0,1);
+    }
     void tip(String text){Toast.makeText(this,text,Toast.LENGTH_SHORT).show();}
     int dp(int n){return Math.round(n*getResources().getDisplayMetrics().density);}
     TextView label(LinearLayout parent,String text,int size,int color){
@@ -156,16 +174,19 @@ public final class MainActivity extends Activity {
         int frame=++screen;
         root.removeAllViews();
         int width=getResources().getConfiguration().screenWidthDp;
-        int pad=dp(width<500?14:32); root.setPadding(pad,dp(14),pad,dp(18));
+        int pad=dp(width<500?14:32); root.setPadding(pad,dp(8),pad,dp(14));
         LinearLayout top=row();
         TextView brand=label(top,"STATION   ",20,WHITE);
         brand.setLetterSpacing(.12f);brand.setTypeface(Typeface.DEFAULT_BOLD);
         action(top,"Ajustes",false,this::settings);
         action(top,"Adicionar",false,this::choose);
-        LinearLayout nav=row();
+        LinearLayout nav=width>=730?top:row();
         String[] tabs={"Jogos","Favoritos","Explorar"};
         for(int i=0;i<tabs.length;i++){
-            int tab=i;action(nav,tabs[i],page==i,()->tab(tab));
+            int tab=i;Button tabBtn=action(nav,tabs[i],false,()->tab(tab));
+            tabBtn.setTextSize(width<500?16:19);tabBtn.setTextColor(tab==page?WHITE:MUTED);
+            tabBtn.setTypeface(Typeface.DEFAULT,tab==page?Typeface.BOLD:Typeface.NORMAL);
+            focusStyle(tabBtn,tab==page?0x25d9f3ff:0,0,12);
         }
         if(page==2){
             label(root,"Jogos para Android",24,WHITE);
@@ -192,12 +213,25 @@ public final class MainActivity extends Activity {
         LinearLayout rail=row();
         for(Entry e:games){
             ImageButton tile=new ImageButton(this); boolean chosen=e.id.equals(selected);
-            int side=dp(width<500?78:94);
+            int side=dp((width<500?60:72)+(chosen?26:0));
+            tile.setSoundEffectsEnabled(false);
             LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(side,side);
             p.setMargins(dp(5),dp(14),dp(5),dp(10));rail.addView(tile,p);
             tile.setContentDescription(e.title);tile.setScaleType(ImageView.ScaleType.FIT_CENTER);
             tile.setPadding(dp(9),dp(9),dp(9),dp(9));
-            focusStyle(tile,0xca101c2f,chosen?WHITE:0,18);
+            focusStyle(tile,0xca101c2f,chosen?WHITE:0,15);
+            tile.setElevation(dp(chosen?9:3));
+            if(chosen&&option(REDUCE)==0){
+                tile.setScaleX(.88f);tile.setScaleY(.88f);
+                tile.animate().scaleX(1f).scaleY(1f).setDuration(160).start();
+            }
+            tile.setOnHoverListener((v,event)->{
+                if(event.getAction()==MotionEvent.ACTION_HOVER_ENTER&&event.isFromSource(InputDevice.SOURCE_MOUSE)
+                   &&option(HOVER)==1&&!chosen) v.postDelayed(()->{
+                       if(frame==screen&&panel==null&&v.isHovered())select(e);
+                   },240);
+                return false;
+            });
             if(icons.containsKey(e.id))tile.setImageDrawable(icons.get(e.id));
             else worker.execute(()->{
                 if(frame!=screen)return;
@@ -206,27 +240,58 @@ public final class MainActivity extends Activity {
                     runOnUiThread(()->{if(frame==screen){icons.put(e.id,icon);tile.setImageDrawable(icon);}});
                 }catch(PackageManager.NameNotFoundException|RuntimeException ignored){}
             });
-            tile.setOnClickListener(v->{if(chosen)launch(e);else select(e);});
+            tile.setOnClickListener(v->{if(chosen){tone(openSound);launch(e);}else select(e);});
+            tile.setOnLongClickListener(v->{gameOptions(e);return true;});
+            tile.setOnContextClickListener(v->{
+                if(option(RIGHT)==2)return false;
+                if(option(RIGHT)==0)gameOptions(e);else quick();
+                return true;
+            });
             if(chosen)tile.post(()->{
-                if(frame!=screen)return;
+                if(frame!=screen||panel!=null)return;
                 ((HorizontalScrollView)rail.getParent()).scrollTo(Math.max(0,tile.getLeft()-dp(10)),0);
                 tile.requestFocus();
             });
         }
         Entry e=current(); if(e==null)return;
-        label(root,"ANDROID    /    "+profiles[profile(e)],13,ICE);
+        Space gap=new Space(this);
+        root.addView(gap,new LinearLayout.LayoutParams(-1,0,1f));
+        label(root,"ANDROID    /    "+profiles[profile(e)]+(controls.custom(e.id)?"    /    Personalizado":""),13,ICE);
         TextView title=label(root,e.title,width<500?30:40,WHITE);
         title.setMaxLines(2);title.setEllipsize(TextUtils.TruncateAt.END);
         title.setTypeface(Typeface.DEFAULT_BOLD);
         LinearLayout actions=row();
-        action(actions,"Jogar",true,()->launch(e));
-        action(actions,flag("star.",e.id)?"Desfavoritar":"Favoritar",false,()->{
-            prefs.edit().putBoolean("star."+e.id,!flag("star.",e.id)).apply();filter();render();
-        });
-        action(actions,"Perfil",false,()->profileDialog(e));
-        action(actions,"Ocultar",false,()->{
-            prefs.edit().putBoolean("hide."+e.id,true).apply();filter();render();tip("Restaure em Adicionar");
-        });
+        action(actions,"▶    Jogar",true,()->launch(e)).setMinWidth(dp(140));
+        action(actions,"•••",false,()->gameOptions(e)).setContentDescription("Opções do jogo");
+        action(actions,flag("star.",e.id)?"Desfavoritar":"Favoritar",false,()->favorite(e));
+        action(actions,"Menu rápido",false,this::quick);
+        if(option(TIPS)==1)label(root,"Setas para navegar    ·    Enter para jogar    ·    "+
+            (char)option(MENU)+" para o menu rápido",13,MUTED);
+    }
+    void favorite(Entry e){
+        tone(starSound);
+        prefs.edit().putBoolean("star."+e.id,!flag("star.",e.id)).apply();filter();render();
+    }
+    void gameOptions(Entry e){
+        tone(openSound);
+        dialog=new AlertDialog.Builder(this).setTitle(e.title)
+            .setItems(new String[]{"Configurar acessórios","Acessório preferido","Ocultar da biblioteca"},(d,n)->{
+                if(n==0)showSettings(e.id,e.title);
+                if(n==1)profileDialog(e);
+                if(n==2){
+                    prefs.edit().putBoolean("hide."+e.id,true).apply();
+                    filter();render();tip("Restaure em Adicionar");
+                }
+            }).setNegativeButton("Voltar",null).show();
+    }
+    void quick(){
+        tone(openSound);
+        dialog=new AlertDialog.Builder(this).setTitle("Menu rápido")
+            .setItems(new String[]{"Jogos","Favoritos","Explorar","Acessórios","Som","Atualizar jogos"},(d,n)->{
+                if(n<3)tab(n);
+                else if(n==5)scan();
+                else{settings();if(n==4)panel.show(3);}
+            }).setNegativeButton("Voltar",null).show();
     }
     int profile(Entry e){return Math.max(0,Math.min(3,prefs.getInt("input."+e.id,0)));}
     void profileDialog(Entry e){
@@ -239,7 +304,7 @@ public final class MainActivity extends Activity {
     void tab(int target){page=Math.floorMod(target,3);filter();render();}
     void select(Entry e){
         tone(move);selected=e.id;render();
-        if(!prefs.getBoolean("reduce",false)){root.setAlpha(.84f);root.animate().alpha(1f).setDuration(150).start();}
+        if(option(REDUCE)==0){root.setAlpha(.84f);root.animate().alpha(1f).setDuration(150).start();}
     }
     void choose(){
         if(all.isEmpty()){tip("Nenhum aplicativo visível. Atualize em Ajustes.");return;}
@@ -252,15 +317,24 @@ public final class MainActivity extends Activity {
                 prefs.edit().putBoolean("add."+selected,true).remove("hide."+selected).apply();tab(0);
             }).setNegativeButton("Cancelar",null).show();
     }
-    void settings(){
-        String[] keys={"mute","reduce","swap","dead","reverse","wasd"};
-        boolean[] checked=new boolean[keys.length];
-        for(int i=0;i<keys.length;i++)checked[i]=prefs.getBoolean(keys[i],false);
-        dialog=new AlertDialog.Builder(this).setTitle("Ajustes do launcher")
-            .setMultiChoiceItems(new String[]{"Silenciar efeitos","Reduzir animações","Trocar A e B",
-                "Maior zona morta do analógico","Inverter roda do mouse","Teclas A e D para navegar"},
-                checked,(d,i,val)->prefs.edit().putBoolean(keys[i],val).apply())
-            .setPositiveButton("Pronto",null).setNeutralButton("Atualizar jogos",(d,i)->scan()).show();
+    void settings(){showSettings("","");}
+    void showSettings(String game,String title){
+        if(panel!=null)return;
+        tone(openSound);
+        panel=new AccessoryPanel(this,game,title);
+        scroll.setVisibility(View.GONE);
+        window.addView(panel,new FrameLayout.LayoutParams(-1,-1));
+    }
+    void closeSettings(){
+        if(panel==null)return;
+        window.removeView(panel);panel=null;heldDirection=0;
+        scroll.setVisibility(View.VISIBLE);
+        tone(backSound);render();
+    }
+    @Override public void onBackPressed(){
+        if(panel!=null)panel.previous();
+        else if(page!=0)tab(0);
+        else super.onBackPressed();
     }
     void launch(Entry e){
         try{
@@ -281,50 +355,94 @@ public final class MainActivity extends Activity {
         if(page==2||games.isEmpty())return false;
         select(games.get(next(games.indexOf(current()),delta,games.size())));return true;
     }
+    boolean arrows(int code){
+        if(panel==null&&(getCurrentFocus() instanceof ImageButton||getCurrentFocus()==null)){
+            if(code==KeyEvent.KEYCODE_DPAD_LEFT&&step(-1))return true;
+            if(code==KeyEvent.KEYCODE_DPAD_RIGHT&&step(1))return true;
+        }
+        return false;
+    }
+    void sendDirection(int code){
+        if(arrows(code))return;
+        super.dispatchKeyEvent(new KeyEvent(KeyEvent.ACTION_DOWN,code));
+        super.dispatchKeyEvent(new KeyEvent(KeyEvent.ACTION_UP,code));
+    }
     @Override public boolean dispatchKeyEvent(KeyEvent k){
+        if(panel!=null&&panel.handle(k))return true;
         int code=k.getKeyCode();
         if(code==KeyEvent.KEYCODE_BUTTON_A||code==KeyEvent.KEYCODE_BUTTON_B){
-            boolean accept=(code==KeyEvent.KEYCODE_BUTTON_A)!=prefs.getBoolean("swap",false);
-            if(k.getAction()==KeyEvent.ACTION_DOWN && k.getRepeatCount()==0){
-                if(accept){View v=getCurrentFocus();if(v!=null)v.performClick();else if(page!=2 && current()!=null)launch(current());}
-                else if(page!=0)tab(0);else finish();
+            if(k.getAction()==KeyEvent.ACTION_DOWN&&k.getRepeatCount()==0){
+                if((code==KeyEvent.KEYCODE_BUTTON_A)!=(option(SWAP)==1)){
+                    View v=getCurrentFocus();
+                    if(v!=null)v.performClick();
+                    else if(panel==null&&page!=2&&current()!=null)launch(current());
+                }else if(panel!=null)panel.previous();
+                else if(page!=0)tab(0);
+                else finish();
             }
             return true;
         }
-        if(k.getAction()==KeyEvent.ACTION_DOWN){
-            if(code==KeyEvent.KEYCODE_BUTTON_L1||code==KeyEvent.KEYCODE_BUTTON_R1){
-                tab(page+(code==KeyEvent.KEYCODE_BUTTON_L1?-1:1));return true;
+        if(k.getAction()!=KeyEvent.ACTION_DOWN)return super.dispatchKeyEvent(k);
+        if(code==KeyEvent.KEYCODE_BUTTON_L1||code==KeyEvent.KEYCODE_BUTTON_R1){
+            if(option(SHOULDERS)==1&&k.getRepeatCount()==0){
+                int delta=code==KeyEvent.KEYCODE_BUTTON_L1?-1:1;
+                if(panel!=null)panel.show(Math.floorMod(panel.section+delta,panel.game.isEmpty()?5:3));
+                else tab(page+delta);
             }
-            boolean letters=prefs.getBoolean("wasd",false);
-            if(getCurrentFocus() instanceof ImageButton || getCurrentFocus()==null || letters &&
-                    (code==KeyEvent.KEYCODE_A||code==KeyEvent.KEYCODE_D)){
-                if((code==KeyEvent.KEYCODE_DPAD_LEFT||letters&&code==KeyEvent.KEYCODE_A)&&step(-1))return true;
-                if((code==KeyEvent.KEYCODE_DPAD_RIGHT||letters&&code==KeyEvent.KEYCODE_D)&&step(1))return true;
+            return true;
+        }
+        int ch=Character.toUpperCase(k.getUnicodeChar());
+        boolean plain=!k.isCtrlPressed()&&!k.isAltPressed()&&!k.isMetaPressed();
+        if(panel==null&&k.getRepeatCount()==0&&plain){
+            Entry e=page!=2?current():null;
+            if(ch==option(MENU)||code==KeyEvent.KEYCODE_BUTTON_START){quick();return true;}
+            if(ch==option(ADD)){choose();return true;}
+            if(e!=null){
+                if(ch==option(PLAY)){tone(openSound);launch(e);return true;}
+                if(ch==option(FAVORITE)||code==KeyEvent.KEYCODE_BUTTON_Y){favorite(e);return true;}
+                if(code==KeyEvent.KEYCODE_BUTTON_X){gameOptions(e);return true;}
             }
+        }
+        int arrow=code;
+        if(plain&&option(WASD)==1){
+            if(ch=='A')arrow=KeyEvent.KEYCODE_DPAD_LEFT;
+            if(ch=='D')arrow=KeyEvent.KEYCODE_DPAD_RIGHT;
+            if(ch=='W')arrow=KeyEvent.KEYCODE_DPAD_UP;
+            if(ch=='S')arrow=KeyEvent.KEYCODE_DPAD_DOWN;
+        }
+        if(arrow>=KeyEvent.KEYCODE_DPAD_UP&&arrow<=KeyEvent.KEYCODE_DPAD_RIGHT){
+            long now=SystemClock.uptimeMillis();
+            boolean pad=k.isFromSource(InputDevice.SOURCE_GAMEPAD)||k.isFromSource(InputDevice.SOURCE_DPAD);
+            if(k.getRepeatCount()>0&&now-lastArrow<InputRules.interval(option(pad?REPEAT:KEY_SPEED)))return true;
+            lastArrow=now;
+            if(code!=arrow){sendDirection(arrow);return true;}
+            if(arrows(arrow))return true;
         }
         return super.dispatchKeyEvent(k);
     }
-    @Override public boolean onGenericMotionEvent(MotionEvent m){
-        if(m.isFromSource(InputDevice.SOURCE_CLASS_JOYSTICK)){
-            boolean high=prefs.getBoolean("dead",false);
-            int x=axis(m.getAxisValue(MotionEvent.AXIS_HAT_X),high);
-            if(x==0)x=axis(m.getAxisValue(MotionEvent.AXIS_X),high);
-            int y=axis(m.getAxisValue(MotionEvent.AXIS_HAT_Y),high);
-            if(y==0)y=axis(m.getAxisValue(MotionEvent.AXIS_Y),high);
-            if(!axisActive && (x!=0||y!=0)){
-                int key=x!=0?(x>0?KeyEvent.KEYCODE_DPAD_RIGHT:KeyEvent.KEYCODE_DPAD_LEFT):
-                    (y>0?KeyEvent.KEYCODE_DPAD_DOWN:KeyEvent.KEYCODE_DPAD_UP);
-                dispatchKeyEvent(new KeyEvent(KeyEvent.ACTION_DOWN,key));
-                dispatchKeyEvent(new KeyEvent(KeyEvent.ACTION_UP,key));
-            }
-            axisActive=x!=0||y!=0;return true;
-        }
-        return super.onGenericMotionEvent(m);
-    }
     @Override public boolean dispatchGenericMotionEvent(MotionEvent m){
-        if(m.isFromSource(InputDevice.SOURCE_MOUSE)&&m.getAction()==MotionEvent.ACTION_SCROLL){
-            float d=m.getAxisValue(MotionEvent.AXIS_VSCROLL);
-            if(d!=0 && step((d<0?1:-1)*(prefs.getBoolean("reverse",false)?-1:1)))return true;
+        if(panel!=null&&panel.motion(m))return true;
+        if(m.isFromSource(InputDevice.SOURCE_CLASS_JOYSTICK)){
+            int dir=InputRules.direction(m.getAxisValue(MotionEvent.AXIS_HAT_X),m.getAxisValue(MotionEvent.AXIS_HAT_Y),35);
+            int stick=option(STICK);
+            if(dir==0&&stick!=2)dir=InputRules.direction(m.getAxisValue(stick==0?MotionEvent.AXIS_X:MotionEvent.AXIS_Z),
+                m.getAxisValue(stick==0?MotionEvent.AXIS_Y:MotionEvent.AXIS_RZ),option(ZONE));
+            long now=SystemClock.uptimeMillis();
+            if(dir!=0&&(dir!=heldDirection||now-lastAxis>=InputRules.interval(option(REPEAT)))){
+                lastAxis=now;
+                sendDirection(dir==-1?KeyEvent.KEYCODE_DPAD_LEFT:dir==1?KeyEvent.KEYCODE_DPAD_RIGHT:
+                    dir==-2?KeyEvent.KEYCODE_DPAD_UP:KeyEvent.KEYCODE_DPAD_DOWN);
+            }
+            heldDirection=dir;return true;
+        }
+        if(panel==null&&m.isFromSource(InputDevice.SOURCE_MOUSE)&&m.getAction()==MotionEvent.ACTION_SCROLL&&
+           page!=2&&!games.isEmpty()&&option(WHEEL)==1){
+            int delta=InputRules.wheel(m.getAxisValue(MotionEvent.AXIS_VSCROLL),option(REVERSE)==1);
+            long now=SystemClock.uptimeMillis();
+            if(delta!=0&&now-lastWheel>=InputRules.interval(option(WHEEL_SPEED))){
+                lastWheel=now;step(delta);
+            }
+            return true;
         }
         return super.dispatchGenericMotionEvent(m);
     }
