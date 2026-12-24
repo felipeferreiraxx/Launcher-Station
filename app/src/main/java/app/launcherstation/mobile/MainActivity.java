@@ -392,6 +392,8 @@ public final class MainActivity extends Activity {
         window.removeView(pairs);pairs=null;heldDirection=0;
         scroll.setVisibility(View.VISIBLE);tone(backSound);render();
     }
+    // Legacy fallback. From API 33, updateBack() registers NewBack only on internal screens.
+    @android.annotation.SuppressLint("GestureBackNavigation")
     @Override public void onBackPressed(){navigateBack();}
     void navigateBack(){
         if(pairs!=null)closePairs();

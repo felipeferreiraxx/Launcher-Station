@@ -19,5 +19,6 @@ assert root.find('queries/intent/category').get(a+'name')=='android.intent.categ
 assert root.find('application').get(a+'allowBackup')=='false'
 assert root.find('application').get(a+'usesCleartextTraffic')=='false'
 assert len(root.findall('application/activity'))==1
-print('6 verificações do manifesto aprovadas')
+assert root.find('application').get(a+'enableOnBackInvokedCallback')=='true'
+print('7 verificações do manifesto aprovadas')
 PY
