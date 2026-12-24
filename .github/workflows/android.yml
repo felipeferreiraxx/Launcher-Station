@@ -22,5 +22,31 @@ jobs:
           curl -fLsS --retry 2 https://services.gradle.org/distributions/gradle-8.13-bin.zip -o gradle.zip
           echo '20f1b1176237254a6fc204d8434196fa11a4cfb387567519c61556e8710aed78  gradle.zip' | sha256sum -c -
           unzip -q gradle.zip
-      - name: Compilar e verificar
-        run: '"$RUNNER_TEMP/gradle-8.13/bin/gradle" --no-daemon :app:assembleDebug :app:lintDebug'
+      - name: Montar APK para teste
+        run: '"$RUNNER_TEMP/gradle-8.13/bin/gradle" --no-daemon :app:assembleDebug'
+      - name: Conferir assinatura, pacote e permissões
+        run: |
+          set -euo pipefail
+          bt="$ANDROID_HOME/build-tools/35.0.0"
+          apk="app/build/outputs/apk/debug/app-debug.apk"
+          "$bt/apksigner" verify --verbose "$apk"
+          "$bt/zipalign" -c 4 "$apk"
+          "$bt/aapt2" dump badging "$apk" > "$RUNNER_TEMP/manifest.txt"
+          grep -F "package: name='app.launcherstation.mobile'" "$RUNNER_TEMP/manifest.txt"
+          grep -F "launchable-activity: name='app.launcherstation.mobile.MainActivity'" "$RUNNER_TEMP/manifest.txt"
+          "$bt/aapt2" dump permissions "$apk" > "$RUNNER_TEMP/permissions.txt"
+          if grep -q 'uses-permission' "$RUNNER_TEMP/permissions.txt"; then
+            echo "O aplicativo passou a solicitar permissões. Verifique o manifesto."
+            exit 1
+          fi
+          sha256sum "$apk"
+      - name: Android Lint
+        run: '"$RUNNER_TEMP/gradle-8.13/bin/gradle" --no-daemon :app:lintDebug'
+      - name: Disponibilizar APK de desenvolvimento
+        if: github.event_name == 'workflow_dispatch'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: Launcher-Station-debug-${{ github.run_number }}
+          path: app/build/outputs/apk/debug/app-debug.apk
+          if-no-files-found: error
+          retention-days: 7

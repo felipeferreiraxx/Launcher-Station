@@ -11,7 +11,7 @@ import static app.launcherstation.mobile.InputRules.Option.*;
 final class AccessoryPanel extends FrameLayout {
     final MainActivity host;
     final ControlPrefs prefs;
-    final String game;
+    final String game,title;
     final LinearLayout tabs,content;
     final ScrollView body;
     final Button[] entries=new Button[SECTIONS.length];
@@ -22,10 +22,10 @@ final class AccessoryPanel extends FrameLayout {
     TextView feedback;
     View active;
 
-    AccessoryPanel(MainActivity host,String game,String title){
+    AccessoryPanel(MainActivity host,String game,String title,int initial){
         super(host);
         this.host=host;
-        this.game=game;
+        this.game=game;this.title=title;
         prefs=host.controls;
         narrow=getResources().getConfiguration().screenWidthDp<560;
         setBackgroundColor(0xff06111e);
@@ -64,8 +64,8 @@ final class AccessoryPanel extends FrameLayout {
                 if(focused&&section!=index){host.tone(host.move);show(index);}
             });
         }
-        show(0);
-        post(()->entries[0].requestFocus());
+        show(initial>=0&&initial<(game.isEmpty()?5:3)?initial:0);
+        post(()->entries[section].requestFocus());
     }
     private int px(int v){return host.dp(v);}
     private LinearLayout column(){

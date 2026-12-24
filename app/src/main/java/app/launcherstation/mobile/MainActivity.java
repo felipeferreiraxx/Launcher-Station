@@ -35,6 +35,24 @@ public final class MainActivity extends Activity {
     long lastWheel,lastArrow,lastAxis;
     int heldDirection;
     AccessoryPanel panel;
+    PairPanel pairs;
+    Runnable releaseBack;
+    private static final Entry BUILTIN=new Entry(PairPanel.ID,PairPanel.NAME,null);
+    @android.annotation.TargetApi(33)
+    private static final class NewBack {
+        static Runnable listen(MainActivity activity){
+            android.window.OnBackInvokedDispatcher d=activity.getOnBackInvokedDispatcher();
+            android.window.OnBackInvokedCallback cb=activity::navigateBack;
+            d.registerOnBackInvokedCallback(android.window.OnBackInvokedDispatcher.PRIORITY_DEFAULT,cb);
+            return ()->d.unregisterOnBackInvokedCallback(cb);
+        }
+    }
+    void updateBack(){
+        if(Build.VERSION.SDK_INT<33)return;
+        if(panel!=null||pairs!=null||page!=0){
+            if(releaseBack==null)releaseBack=NewBack.listen(this);
+        }else if(releaseBack!=null){releaseBack.run();releaseBack=null;}
+    }
     ControlPrefs controls;
     ScrollView scroll;
     volatile int screen;
@@ -59,7 +77,17 @@ public final class MainActivity extends Activity {
         window=new FrameLayout(this);
         ImageView art=new ImageView(this);
         art.setImageResource(R.drawable.cosmos);
-        art.setScaleType(ImageView.ScaleType.CENTER_CROP);
+        art.setScaleType(ImageView.ScaleType.MATRIX);
+        art.addOnLayoutChangeListener((v,l,t,r,b,ol,ot,or,ob)->{
+            int w=r-l,h=b-t;
+            if(w<=0||h<=0)return;
+            int iw=art.getDrawable().getIntrinsicWidth(),ih=art.getDrawable().getIntrinsicHeight();
+            float scale=Math.max((float)w/iw,(float)h/ih);
+            Matrix matrix=new Matrix();
+            matrix.setScale(scale,scale);
+            matrix.postTranslate((w-iw*scale)*.85f,(h-ih*scale)*.5f);
+            art.setImageMatrix(matrix);
+        });
         window.addView(art,new FrameLayout.LayoutParams(-1,-1));
         scroll=new ScrollView(this);
         scroll.setFillViewport(true);
@@ -75,14 +103,26 @@ public final class MainActivity extends Activity {
             return insets;
         });
         setContentView(window);
+        all.add(BUILTIN);classified.add(BUILTIN.id);
+        if(state!=null){
+            if(state.containsKey("pairs"))openPairs(state.getIntArray("pairs"));
+            else if(state.containsKey("panel"))openSettings(state.getString("panel",""),
+                state.getString("title",""),state.getInt("section"));
+        }
         render();
     }
     @Override protected void onResume(){ super.onResume(); heldDirection=0; scan(); }
     @Override protected void onSaveInstanceState(Bundle out){
-        out.putString("selected",selected); out.putInt("page",page); super.onSaveInstanceState(out);
+        out.putString("selected",selected); out.putInt("page",page);
+        if(pairs!=null)out.putIntArray("pairs",pairs.round.save());
+        if(panel!=null){
+            out.putString("panel",panel.game);out.putString("title",panel.title);out.putInt("section",panel.section);
+        }
+        super.onSaveInstanceState(out);
     }
     @Override protected void onDestroy(){
         if(dialog!=null)dialog.dismiss();
+        if(releaseBack!=null){releaseBack.run();releaseBack=null;}
         revision++; screen++; worker.shutdownNow(); sounds.release(); super.onDestroy();
     }
     void scan(){
@@ -109,6 +149,7 @@ public final class MainActivity extends Activity {
                 }
                 results.sort(Comparator.comparing(e->e.title,String.CASE_INSENSITIVE_ORDER));
             } catch (RuntimeException ex){error=true;}
+            results.add(BUILTIN);found.add(BUILTIN.id);
             boolean failed=error;
             runOnUiThread(()->{
                 if(ticket!=revision || isDestroyed())return;
@@ -171,16 +212,17 @@ public final class MainActivity extends Activity {
         p.setMargins(dp(4),dp(4),dp(4),dp(4));parent.addView(b,p); return b;
     }
     void render(){
+        updateBack();
         int frame=++screen;
         root.removeAllViews();
         int width=getResources().getConfiguration().screenWidthDp;
-        int pad=dp(width<500?14:32); root.setPadding(pad,dp(8),pad,dp(14));
+        int pad=dp(width<500?10:26); root.setPadding(pad,dp(8),pad,dp(14));
         LinearLayout top=row();
-        TextView brand=label(top,"STATION   ",20,WHITE);
+        TextView brand=label(top,"STATION  ",width<500?17:20,WHITE);
         brand.setLetterSpacing(.12f);brand.setTypeface(Typeface.DEFAULT_BOLD);
         action(top,"Ajustes",false,this::settings);
         action(top,"Adicionar",false,this::choose);
-        LinearLayout nav=width>=730?top:row();
+        LinearLayout nav=width>=810?top:row();
         String[] tabs={"Jogos","Favoritos","Explorar"};
         for(int i=0;i<tabs.length;i++){
             int tab=i;Button tabBtn=action(nav,tabs[i],false,()->tab(tab));
@@ -228,11 +270,14 @@ public final class MainActivity extends Activity {
             tile.setOnHoverListener((v,event)->{
                 if(event.getAction()==MotionEvent.ACTION_HOVER_ENTER&&event.isFromSource(InputDevice.SOURCE_MOUSE)
                    &&option(HOVER)==1&&!chosen) v.postDelayed(()->{
-                       if(frame==screen&&panel==null&&v.isHovered())select(e);
+                       if(frame==screen&&panel==null&&pairs==null&&v.isHovered())select(e);
                    },240);
                 return false;
             });
-            if(icons.containsKey(e.id))tile.setImageDrawable(icons.get(e.id));
+            if(e==BUILTIN){
+                tile.setPadding(dp(5),dp(5),dp(5),dp(5));
+                tile.setImageResource(R.drawable.card0);
+            }else if(icons.containsKey(e.id))tile.setImageDrawable(icons.get(e.id));
             else worker.execute(()->{
                 if(frame!=screen)return;
                 try{
@@ -248,7 +293,7 @@ public final class MainActivity extends Activity {
                 return true;
             });
             if(chosen)tile.post(()->{
-                if(frame!=screen||panel!=null)return;
+                if(frame!=screen||panel!=null||pairs!=null)return;
                 ((HorizontalScrollView)rail.getParent()).scrollTo(Math.max(0,tile.getLeft()-dp(10)),0);
                 tile.requestFocus();
             });
@@ -256,7 +301,7 @@ public final class MainActivity extends Activity {
         Entry e=current(); if(e==null)return;
         Space gap=new Space(this);
         root.addView(gap,new LinearLayout.LayoutParams(-1,0,1f));
-        label(root,"ANDROID    /    "+profiles[profile(e)]+(controls.custom(e.id)?"    /    Personalizado":""),13,ICE);
+        label(root,(e==BUILTIN?"JOGO INCLUÍDO":"ANDROID")+"    /    "+profiles[profile(e)]+(controls.custom(e.id)?"    /    Personalizado":""),13,ICE);
         TextView title=label(root,e.title,width<500?30:40,WHITE);
         title.setMaxLines(2);title.setEllipsize(TextUtils.TruncateAt.END);
         title.setTypeface(Typeface.DEFAULT_BOLD);
@@ -290,7 +335,7 @@ public final class MainActivity extends Activity {
             .setItems(new String[]{"Jogos","Favoritos","Explorar","Acessórios","Som","Atualizar jogos"},(d,n)->{
                 if(n<3)tab(n);
                 else if(n==5)scan();
-                else{settings();if(n==4)panel.show(3);}
+                else if(n==4){tone(openSound);openSettings("","",3);}else settings();
             }).setNegativeButton("Voltar",null).show();
     }
     int profile(Entry e){return Math.max(0,Math.min(3,prefs.getInt("input."+e.id,0)));}
@@ -310,7 +355,7 @@ public final class MainActivity extends Activity {
         if(all.isEmpty()){tip("Nenhum aplicativo visível. Atualize em Ajustes.");return;}
         List<Entry> snapshot=new ArrayList<>(all);
         String[] labels=new String[snapshot.size()];
-        for(int i=0;i<labels.length;i++){Entry e=snapshot.get(i); labels[i]=e.title+"\n"+e.id;}
+        for(int i=0;i<labels.length;i++){Entry e=snapshot.get(i); labels[i]=e.title+"\n"+(e==BUILTIN?"Incluído no launcher":e.id);}
         dialog=new AlertDialog.Builder(this).setTitle("Adicionar à biblioteca")
             .setItems(labels,(d,i)->{
                 selected=snapshot.get(i).id;
@@ -319,9 +364,13 @@ public final class MainActivity extends Activity {
     }
     void settings(){showSettings("","");}
     void showSettings(String game,String title){
-        if(panel!=null)return;
+        if(panel!=null||pairs!=null)return;
         tone(openSound);
-        panel=new AccessoryPanel(this,game,title);
+        openSettings(game,title,0);
+    }
+    void openSettings(String game,String title,int section){
+        panel=new AccessoryPanel(this,game,title,section);
+        updateBack();
         scroll.setVisibility(View.GONE);
         window.addView(panel,new FrameLayout.LayoutParams(-1,-1));
     }
@@ -331,12 +380,30 @@ public final class MainActivity extends Activity {
         scroll.setVisibility(View.VISIBLE);
         tone(backSound);render();
     }
-    @Override public void onBackPressed(){
-        if(panel!=null)panel.previous();
+    void openPairs(int[] state){
+        if(panel!=null||pairs!=null)return;
+        scroll.setVisibility(View.GONE);
+        pairs=new PairPanel(this,state);
+        window.addView(pairs,new FrameLayout.LayoutParams(-1,-1));
+        updateBack();
+    }
+    void closePairs(){
+        if(pairs==null)return;
+        window.removeView(pairs);pairs=null;heldDirection=0;
+        scroll.setVisibility(View.VISIBLE);tone(backSound);render();
+    }
+    @Override public void onBackPressed(){navigateBack();}
+    void navigateBack(){
+        if(pairs!=null)closePairs();
+        else if(panel!=null)panel.previous();
         else if(page!=0)tab(0);
         else super.onBackPressed();
     }
     void launch(Entry e){
+        if(e==BUILTIN){
+            prefs.edit().putString("last",e.id).apply();
+            openPairs(null);return;
+        }
         try{
             startActivity(Intent.makeMainActivity(e.component).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK|
                 Intent.FLAG_ACTIVITY_RESET_TASK_IF_NEEDED));
@@ -356,7 +423,7 @@ public final class MainActivity extends Activity {
         select(games.get(next(games.indexOf(current()),delta,games.size())));return true;
     }
     boolean arrows(int code){
-        if(panel==null&&(getCurrentFocus() instanceof ImageButton||getCurrentFocus()==null)){
+        if(pairs==null&&panel==null&&(getCurrentFocus() instanceof ImageButton||getCurrentFocus()==null)){
             if(code==KeyEvent.KEYCODE_DPAD_LEFT&&step(-1))return true;
             if(code==KeyEvent.KEYCODE_DPAD_RIGHT&&step(1))return true;
         }
@@ -370,13 +437,18 @@ public final class MainActivity extends Activity {
     @Override public boolean dispatchKeyEvent(KeyEvent k){
         if(panel!=null&&panel.handle(k))return true;
         int code=k.getKeyCode();
+        if(pairs!=null&&code==KeyEvent.KEYCODE_ESCAPE){
+            if(k.getAction()==KeyEvent.ACTION_UP)closePairs();
+            return true;
+        }
         if(code==KeyEvent.KEYCODE_BUTTON_A||code==KeyEvent.KEYCODE_BUTTON_B){
             if(k.getAction()==KeyEvent.ACTION_DOWN&&k.getRepeatCount()==0){
                 if((code==KeyEvent.KEYCODE_BUTTON_A)!=(option(SWAP)==1)){
                     View v=getCurrentFocus();
                     if(v!=null)v.performClick();
-                    else if(panel==null&&page!=2&&current()!=null)launch(current());
-                }else if(panel!=null)panel.previous();
+                    else if(pairs==null&&panel==null&&page!=2&&current()!=null)launch(current());
+                }else if(pairs!=null)closePairs();
+                else if(panel!=null)panel.previous();
                 else if(page!=0)tab(0);
                 else finish();
             }
@@ -384,7 +456,7 @@ public final class MainActivity extends Activity {
         }
         if(k.getAction()!=KeyEvent.ACTION_DOWN)return super.dispatchKeyEvent(k);
         if(code==KeyEvent.KEYCODE_BUTTON_L1||code==KeyEvent.KEYCODE_BUTTON_R1){
-            if(option(SHOULDERS)==1&&k.getRepeatCount()==0){
+            if(pairs==null&&option(SHOULDERS)==1&&k.getRepeatCount()==0){
                 int delta=code==KeyEvent.KEYCODE_BUTTON_L1?-1:1;
                 if(panel!=null)panel.show(Math.floorMod(panel.section+delta,panel.game.isEmpty()?5:3));
                 else tab(page+delta);
@@ -393,7 +465,7 @@ public final class MainActivity extends Activity {
         }
         int ch=Character.toUpperCase(k.getUnicodeChar());
         boolean plain=!k.isCtrlPressed()&&!k.isAltPressed()&&!k.isMetaPressed();
-        if(panel==null&&k.getRepeatCount()==0&&plain){
+        if(pairs==null&&panel==null&&k.getRepeatCount()==0&&plain){
             Entry e=page!=2?current():null;
             if(ch==option(MENU)||code==KeyEvent.KEYCODE_BUTTON_START){quick();return true;}
             if(ch==option(ADD)){choose();return true;}
@@ -435,7 +507,7 @@ public final class MainActivity extends Activity {
             }
             heldDirection=dir;return true;
         }
-        if(panel==null&&m.isFromSource(InputDevice.SOURCE_MOUSE)&&m.getAction()==MotionEvent.ACTION_SCROLL&&
+        if(pairs==null&&panel==null&&m.isFromSource(InputDevice.SOURCE_MOUSE)&&m.getAction()==MotionEvent.ACTION_SCROLL&&
            page!=2&&!games.isEmpty()&&option(WHEEL)==1){
             int delta=InputRules.wheel(m.getAxisValue(MotionEvent.AXIS_VSCROLL),option(REVERSE)==1);
             long now=SystemClock.uptimeMillis();
