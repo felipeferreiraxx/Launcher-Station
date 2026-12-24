@@ -71,7 +71,7 @@ final class AccessoryInput implements InputManager.InputDeviceListener {
         }else h.tab(h.page+d);
     }
     private void shift(int d,int action){
-        if(h.userScreen!=null||action==2||dialogOpen())return;
+        if(h.hub!=null||h.userScreen!=null||action==2||dialogOpen())return;
         if(h.panel!=null||h.page!=0||action==1)tab(d);
         else h.step(d);
     }

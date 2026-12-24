@@ -45,10 +45,7 @@ jobs:
           grep -F "package: name='app.launcherstation.mobile'" "$RUNNER_TEMP/manifest.txt"
           grep -F "launchable-activity: name='app.launcherstation.mobile.MainActivity'" "$RUNNER_TEMP/manifest.txt"
           "$bt/aapt2" dump permissions "$apk" > "$RUNNER_TEMP/permissions.txt"
-          if grep -q 'uses-permission' "$RUNNER_TEMP/permissions.txt"; then
-            echo "O aplicativo passou a solicitar permissões. Verifique o manifesto."
-            exit 1
-          fi
+          grep -Fx "uses-permission: name='android.permission.INTERNET'" "$RUNNER_TEMP/permissions.txt"
           python3 checks/verify_apk.py "$apk"
       - name: Android Lint
         run: '"$RUNNER_TEMP/gradle-8.13/bin/gradle" --no-daemon :app:lintDebug'

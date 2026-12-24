@@ -17,7 +17,7 @@ import java.util.concurrent.*;
 import static app.launcherstation.mobile.LibraryRules.*;
 import static app.launcherstation.mobile.InputRules.Option.*;
 
-/** Local, single-user application. All package discovery stays on the device. */
+/** Local profiles and optional friends. All package discovery stays on the device. */
 public final class MainActivity extends Activity {
     private static final int WHITE=0xfff6faff, MUTED=0xffc6d8eb, ICE=0xfff5f7fb;
     private static final String[] profiles={"Toque", "Controle", "Teclado", "Mouse"};
@@ -34,7 +34,26 @@ public final class MainActivity extends Activity {
     StationIntro intro;
     final GameLauncher launcher=new GameLauncher(this);
     int bootSound,tabSound,catalogFilter,gameSound;
+    Journal journal;
+    Hub hub;
+    Ambience ambience;
+    Friends friends;
+    LocalFriends localFriends;
+    Album album;
     View dim;
+    int wallpaper(){return new int[]{R.drawable.horizon,R.drawable.horizon,R.drawable.ambient,R.drawable.wave}[option(WALL)];}
+    float soundRate(){return option(AUDIOSET)==1?.82f:option(AUDIOSET)==2?1.18f:1f;}
+    void central(int section){
+        if(hub!=null||userScreen!=null||panel!=null||launcher.busy())return;
+        input.release();tone(openSound);
+        hub=new Hub(this);home.setVisibility(View.GONE);window.addView(hub,new FrameLayout.LayoutParams(-1,-1));
+        hub.show(section);updateBack();
+    }
+    void closeCentral(){
+        if(hub==null)return;
+        input.release();window.removeView(hub);hub=null;home.setVisibility(View.VISIBLE);
+        render();ambience.invalidate();
+    }
     SharedPreferences prefs;
     Players players;
     UserScreen userScreen;
@@ -63,7 +82,7 @@ public final class MainActivity extends Activity {
     }
     void updateBack(){
         if(Build.VERSION.SDK_INT<33)return;
-        if(launcher.busy()||userScreen!=null||panel!=null||page!=0){
+        if(hub!=null||launcher.busy()||userScreen!=null||panel!=null||page!=0){
             if(releaseBack==null)releaseBack=NewBack.listen(this);
         }else if(releaseBack!=null){releaseBack.run();releaseBack=null;}
     }
@@ -82,7 +101,7 @@ public final class MainActivity extends Activity {
         boolean changed=state!=null&&state.getInt("player",0)!=players.active;
         if(changed)state=new Bundle();
         controls=new ControlPrefs(prefs);
-        controls.retireBuiltins();
+        controls.retireBuiltins();journal=new Journal(this);album=new Album(this);friends=new Friends(this);localFriends=new LocalFriends(this);
         selected=prefs.getString("last","");
         if(state!=null){selected=state.getString("selected",""); page=Math.max(0,Math.min(2,state.getInt("page")));
             libraryFilter=Math.max(0,Math.min(3,state.getInt("libraryFilter")));
@@ -111,6 +130,7 @@ public final class MainActivity extends Activity {
         }
         window.addView(new StationHome.Shade(this),new FrameLayout.LayoutParams(-1,-1));
         dim=new View(this);window.addView(dim,new FrameLayout.LayoutParams(-1,-1));
+        ambience=new Ambience(this);window.addView(ambience,new FrameLayout.LayoutParams(-1,-1));
         home=new StationHome(this);
         window.addView(home,new FrameLayout.LayoutParams(-1,-1));
         window.setOnApplyWindowInsetsListener((view,insets)->{
@@ -125,8 +145,8 @@ public final class MainActivity extends Activity {
         setContentView(window);
         watch=new LibraryWatch(this);
         immersive();
-        backdrop.setImageResource(R.drawable.horizon);
-        if(state!=null){imports.target=state.getString("target","");imports.mode=state.getInt("mode");}
+        backdrop.setImageResource(wallpaper());
+        if(state!=null){album.target=state.getString("albumTarget","");imports.target=state.getString("target","");imports.mode=state.getInt("mode");}
         if(state!=null){
             if(state.containsKey("panel"))openSettings(state.getString("panel",""),
                 state.getString("title",""),state.getInt("section"));
@@ -134,13 +154,14 @@ public final class MainActivity extends Activity {
         render();
         if(state==null&&!players.auto())showUsers(false,false,null);
         else if(state!=null&&state.getBoolean("picker")&&panel==null)showUsers(state.getBoolean("canReturn"),false,state);
+        if(state!=null&&state.containsKey("central")&&panel==null&&userScreen==null)central(state.getInt("central"));
         if(splash){
             intro=new StationIntro(this);
             window.addView(intro,new FrameLayout.LayoutParams(-1,-1));intro.start();
         }
     }
     @Override protected void onActivityResult(int request,int result,Intent data){
-        super.onActivityResult(request,result,data);imports.result(request,result,data);
+        super.onActivityResult(request,result,data);if(request==Album.PICK)album.result(result,data);else imports.result(request,result,data);
     }
     private void immersive(){immersive(getWindow());}
     void immersive(Window window){
@@ -155,21 +176,22 @@ public final class MainActivity extends Activity {
     }
     @Override public void onWindowFocusChanged(boolean focus){
         super.onWindowFocusChanged(focus);
-        if(focus)immersive();
+        if(focus){immersive();if(ambience!=null)ambience.invalidate();}
         else{input.release();launcher.lostFocus();}
     }
     @Override protected void onStart(){super.onStart();watch.start();input.start();}
     @Override protected void onPause(){
-        launcher.pause();input.release();super.onPause();
+        ambience.awake(false);launcher.pause();input.release();super.onPause();
     }
     @Override protected void onStop(){launcher.stop();watch.stop();input.stop();super.onStop();}
-    @Override protected void onResume(){super.onResume();input.release();immersive();launcher.resume();scan();}
-    boolean atHome(){return !launcher.busy()&&userScreen==null&&!switching&&panel==null&&page==0&&(dialog==null||!dialog.isShowing());}
+    @Override protected void onResume(){super.onResume();input.release();immersive();launcher.resume();journal.returned();friends.returned();ambience.awake(true);scan();}
+    boolean atHome(){return hub==null&&!launcher.busy()&&userScreen==null&&!switching&&panel==null&&page==0&&(dialog==null||!dialog.isShowing());}
     void changeScene(Entry item,boolean animate){
+        if(option(WALL)!=0)item=null;
         if(item==null){
             if(!lastScene.isEmpty()){
                 sceneTicket++;lastScene="";fade.animate().cancel();fade.setImageDrawable(null);
-                backdrop.setImageResource(R.drawable.horizon);
+                backdrop.setImageResource(wallpaper());
             }
             return;
         }
@@ -207,6 +229,8 @@ public final class MainActivity extends Activity {
         if(level>=TRIM_MEMORY_RUNNING_LOW){scenery.evictAll();art.covers.evictAll();}
     }
     @Override protected void onSaveInstanceState(Bundle out){
+        if(hub!=null)out.putInt("central",hub.section);
+        out.putString("albumTarget",album.target);
         out.putInt("player",players.active);
         if(userScreen!=null&&!switching)userScreen.save(out);
         out.putString("target",imports.target);out.putInt("mode",imports.mode);
@@ -218,7 +242,7 @@ public final class MainActivity extends Activity {
         super.onSaveInstanceState(out);
     }
     @Override protected void onDestroy(){
-        launcher.stop();
+        launcher.stop();friends.shutdown();
         if(dialog!=null)dialog.dismiss();
         if(releaseBack!=null){releaseBack.run();releaseBack=null;}
         input.release();revision++;sceneTicket++; images.shutdownNow();worker.shutdownNow(); sounds.release(); super.onDestroy();
@@ -253,7 +277,7 @@ public final class MainActivity extends Activity {
                 if(ticket!=revision || isDestroyed())return;
                 loaded=true; scanFailed=failed;
                 if(!failed){classified.clear(); classified.addAll(found);all.clear(); all.addAll(results);}
-                filter(); render();
+                filter(); render();if(hub!=null)hub.loaded();
             });
         });
     }
@@ -290,7 +314,7 @@ public final class MainActivity extends Activity {
     void tone(int id){
         if(option(MUTE)==1 || ((id==move||id==tabSound) && option(NAV)==0))return;
         float v=option(LEVEL)*(id==move?.0056f:.0076f);
-        if(v>0)sounds.play(id,v,v,1,0,1);
+        if(v>0)sounds.play(id,v,v,1,0,soundRate());
     }
     void tip(String text){Toast.makeText(this,text,Toast.LENGTH_SHORT).show();}
     int dp(int n){return Math.round(n*getResources().getDisplayMetrics().density);}
@@ -323,8 +347,12 @@ public final class MainActivity extends Activity {
         p.setMargins(dp(4),dp(4),dp(4),dp(4));parent.addView(b,p); return b;
     }
     void render(){
-        updateBack();dim.setBackgroundColor(new int[]{0,0x32000717,0x66000717}[option(DIM)]);
+        updateBack();ambience.refresh();dim.setBackgroundColor(new int[]{0,0x32000717,0x66000717}[option(DIM)]);
         home.refresh();
+    }
+    void restyle(){
+        sceneTicket++;lastScene="";fade.animate().cancel();fade.setImageDrawable(null);
+        backdrop.setImageResource(wallpaper());render();
     }
     void select(Entry e){
         if(!games.contains(e))return;
@@ -359,6 +387,7 @@ public final class MainActivity extends Activity {
                 });
     }
     boolean usedByAnotherPlayer(String id,String uri){
+        for(int i=0;i<players.count();i++)if(album.store(i).getAll().containsValue(uri))return true;
         for(int i=0;i<players.count();i++)if(i!=players.active&&
                 uri.equals(getSharedPreferences(Players.library(i),MODE_PRIVATE).getString("doc."+id,"")))return true;
         return false;
@@ -427,13 +456,14 @@ public final class MainActivity extends Activity {
         if(panel==null)return;
         window.removeView(panel);panel=null;input.release();
         home.setVisibility(View.VISIBLE);
-        filter();tone(backSound);render();
+        filter();tone(backSound);restyle();
     }
     // Legacy fallback. From API 33, updateBack() registers NewBack only on internal screens.
     @android.annotation.SuppressLint("GestureBackNavigation")
     @Override public void onBackPressed(){navigateBack();}
     void navigateBack(){
-        if(launcher.busy())launcher.cancel();
+        if(hub!=null)hub.back();
+        else if(launcher.busy())launcher.cancel();
         else if(userScreen!=null)userScreen.back();
         else if(panel!=null)panel.previous();
         else if(page!=0)tab(0);
@@ -465,6 +495,7 @@ public final class MainActivity extends Activity {
             d.dispatchKeyEvent(new KeyEvent(KeyEvent.ACTION_DOWN,code));
             d.dispatchKeyEvent(new KeyEvent(KeyEvent.ACTION_UP,code));return;
         }
+        if(hub!=null){super.dispatchKeyEvent(new KeyEvent(KeyEvent.ACTION_DOWN,code));super.dispatchKeyEvent(new KeyEvent(KeyEvent.ACTION_UP,code));return;}
         if(userScreen!=null&&userScreen.key(new KeyEvent(KeyEvent.ACTION_DOWN,code)))return;
         if(arrows(code))return;
         super.dispatchKeyEvent(new KeyEvent(KeyEvent.ACTION_DOWN,code));
@@ -474,6 +505,7 @@ public final class MainActivity extends Activity {
         if(intro!=null&&intro.isAttachedToWindow()&&k.getAction()==KeyEvent.ACTION_DOWN)intro.finish();
         if(launcher.busy())return launcher.key(k)||super.dispatchKeyEvent(k);
         if(switching)return true;
+        if(hub!=null)return hub.key(k)||super.dispatchKeyEvent(k);
         if(userScreen!=null)return userScreen.key(k)||super.dispatchKeyEvent(k);
         return input.key(k)||super.dispatchKeyEvent(k);
     }
@@ -483,6 +515,7 @@ public final class MainActivity extends Activity {
     }
     @Override public boolean dispatchGenericMotionEvent(MotionEvent e){
         if(launcher.busy())return true;
+        if(hub!=null&&!e.isFromSource(InputDevice.SOURCE_CLASS_JOYSTICK))return super.dispatchGenericMotionEvent(e);
         return input.motion(e)||super.dispatchGenericMotionEvent(e);
     }
 }

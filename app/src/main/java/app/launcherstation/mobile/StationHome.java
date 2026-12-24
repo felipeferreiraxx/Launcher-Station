@@ -67,7 +67,7 @@ final class StationHome extends FrameLayout {
         TextView v=new TextView(h);
         v.setText(label);v.setTypeface(bold?h.bold:h.regular);v.setTextColor(color);
         v.setIncludeFontPadding(false);v.setGravity(Gravity.CENTER_VERTICAL);
-        v.setTextSize(TypedValue.COMPLEX_UNIT_PX,size*unit);
+        v.setTextSize(TypedValue.COMPLEX_UNIT_PX,size*unit*(h.option(TV)==1?1.09f:1f));
         v.setMaxLines(1);v.setEllipsize(TextUtils.TruncateAt.END);
         return v;
     }
@@ -134,6 +134,9 @@ final class StationHome extends FrameLayout {
             put(this,t,x,y,bw,bar);
             x+=bw+u(3);
         }
+        TextView center=text("Central",17.5f,h.ambience.accent,false);
+        center.setGravity(Gravity.CENTER);
+        interactive(center,"Central",0,0,u(18),()->h.central(0));put(this,center,x,y,u(80),bar);
         int right=w-edge;
         clock=text("",16.5f,WHITE,false);
         clock.setGravity(Gravity.CENTER_VERTICAL|Gravity.END);
@@ -150,6 +153,9 @@ final class StationHome extends FrameLayout {
     void refresh(){
         if(w<=0){pending=true;return;}
         if(shift!=null)shift.cancel();
+        boolean tv=h.option(TV)==1;
+        edge=Math.max(u(tv?42:30),Math.round(w*(tv?.069f:.054f)));
+        small=u(tv?61:52);big=u(tv?96:85);gap=u(tv?12:9);
         feature.animate().cancel();
         feature.removeAllViews();caption=null;currentLabel=null;focusRing=null;
         pending=false;drawToken++;removeAllViews();covers.clear();rail=null;track=null;prev=-1;play=null;
@@ -229,7 +235,7 @@ final class StationHome extends FrameLayout {
                 bounds.set(inset,inset,getWidth()-inset,getHeight()-inset);
                 edgePaint.setStyle(Paint.Style.STROKE);
                 edgePaint.setStrokeWidth(Math.max(1.5f,unit*1.35f));
-                edgePaint.setColor(0xffeffbff);
+                edgePaint.setColor(h.option(THEME)==0?0xffeffbff:h.ambience.accent);
                 if(h.option(FOCUS)==1)edgePaint.setShadowLayer(u(7),0,0,0xbad5f5ff);
                 c.drawRoundRect(bounds,u(17),u(17),edgePaint);
                 if(h.option(FOCUS)==1)edgePaint.setShadowLayer(u(3),0,0,0xcce1f5ff);
@@ -424,7 +430,7 @@ final class StationHome extends FrameLayout {
         h.changeScene(e,motion);
         hero(e,tool);
         if(motion){
-            feature.animate().cancel();feature.setAlpha(.36f);feature.setTranslationY(u(11));
+        feature.animate().cancel();feature.setAlpha(.36f);feature.setTranslationY(u(11));
             feature.animate().alpha(1).translationY(0).setDuration(240).start();
         }else{feature.setAlpha(1);feature.setTranslationY(0);}
     }
@@ -496,7 +502,12 @@ final class StationHome extends FrameLayout {
             TextView lead=text(file?"Arquivo local":"Instalado",13.8f,WHITE,false);
             glyph(lead,file?R.drawable.ic_library:R.drawable.ic_check,16,WHITE);
             lead.setShadowLayer(u(4),0,1,Color.BLACK);
-            put(feature,lead,x,metaY,u(145),u(32));
+            put(feature,lead,x,metaY,u(143),u(32));
+            if(h.journal.visits(e.id)>0&&h.journal.saving()){
+                TextView history=text("≈ "+PlayRules.time(h.journal.time(e.id))+"   ·   Ver atividade",12.5f,h.ambience.accent,false);
+                interactive(history,"Ver estatísticas",0,0,u(9),()->h.central(3));
+                put(feature,history,x+u(145),metaY,u(220),u(32));
+            }
         }
         play=button(feature,e==null?primary(tool):"Jogar",x,base,u(151),side,14.2f,true,
             ()->{if(e==null)open(tool);else h.launch(e);});
@@ -523,7 +534,7 @@ final class StationHome extends FrameLayout {
         activityCard("Menu rápido",R.drawable.ic_brand,x,cw,0xed1d232d,h::quick);
         if(e!=null)activityCard("Capa e fundo",R.drawable.ic_display,x+cw+g,cw,0xed191f28,()->h.imports.design(e));
         else activityCard("Explorar jogos",R.drawable.ic_bag,x+cw+g,cw,0xed152b46,()->h.tab(2));
-        activityCard("Acessórios",R.drawable.ic_pad,x+2*(cw+g),cw,0xed20252e,h::settings);
+        activityCard("Central",R.drawable.ic_tune,x+2*(cw+g),cw,0xed20252e,()->h.central(0));
         if(e!=null)activityCard("Adicionar jogo",R.drawable.ic_add,x+3*(cw+g),cw,0xed18212c,h::choose);
         else activityCard("Biblioteca",R.drawable.ic_library,x+3*(cw+g),cw,0xed1b212c,()->open(Tool.LIBRARY));
     }

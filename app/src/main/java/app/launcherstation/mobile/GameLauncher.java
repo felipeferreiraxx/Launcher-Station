@@ -25,7 +25,7 @@ final class GameLauncher {
     boolean busy(){return state.busy();}
     private boolean foreground(){return resumed&&!a.isFinishing()&&!a.isDestroyed()&&a.hasWindowFocus();}
     void start(MainActivity.Entry item){
-        if(item==null||busy()||!foreground()||a.panel!=null||a.userScreen!=null||a.switching)return;
+        if(a.hub!=null||item==null||busy()||!foreground()||a.panel!=null||a.userScreen!=null||a.switching)return;
         int duration=LaunchState.duration(a.option(GAME_INTRO),a.option(REDUCE)==1,ValueAnimator.areAnimatorsEnabled());
         animated=duration>0;
         Object id=state.begin(animated);
@@ -85,7 +85,7 @@ final class GameLauncher {
     private void playSound(){
         if(a.option(GAME_AUDIO)==1&&a.option(MUTE)==0&&a.option(LEVEL)>0){
             float v=a.option(LEVEL)*.0076f;
-            stream=a.sounds.play(a.gameSound,v,v,1,0,1);
+            stream=a.sounds.play(a.gameSound,v,v,1,0,a.soundRate());
         }
     }
     private void dispatch(Object id){
@@ -114,7 +114,9 @@ final class GameLauncher {
     void pause(){
         resumed=false;
         if(state.waiting())clear();
-        else if(state.launched())returning=true;
+        else if(state.launched()&&!returning){
+            returning=true;a.journal.leave(game);a.localFriends.played(game);a.friends.playing(game);
+        }
     }
     void stop(){if(state.busy())clear();}
     void resume(){

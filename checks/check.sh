@@ -3,7 +3,8 @@ set -eu
 cd "$(dirname "$0")/.."
 out=$(mktemp -d)
 trap 'rm -rf "$out"' EXIT
-java com.sun.tools.javac.Main -source 17 -target 17 -Xlint:-options -d "$out" app/src/main/java/app/launcherstation/mobile/{LibraryRules,InputRules,ImportRules,ControlPrefs,Rail,Players,LaunchState}.java checks/{RulesTest,InputTest,ImportTest,RegressionTest,ProfileTest,ScenarioTest,PlayerTest,LaunchTest}.java checks/stubs/android/content/SharedPreferences.java
+java com.sun.tools.javac.Main -source 17 -target 17 -Xlint:-options -d "$out" app/src/main/java/app/launcherstation/mobile/{LibraryRules,InputRules,ImportRules,ControlPrefs,Rail,Players,LaunchState,PlayRules}.java checks/{RulesTest,InputTest,ImportTest,RegressionTest,ProfileTest,ScenarioTest,PlayerTest,LaunchTest,PlayTest}.java checks/stubs/android/content/SharedPreferences.java
+java -Xmx128m -cp "$out" app.launcherstation.mobile.PlayTest
 java -cp "$out" RulesTest
 java -cp "$out" InputTest
 java -cp "$out" app.launcherstation.mobile.ImportTest
@@ -18,7 +19,7 @@ from pathlib import Path
 for f in Path('app/src/main').rglob('*.xml'): xml.parse(f)
 root=xml.parse('app/src/main/AndroidManifest.xml')
 a='{http://schemas.android.com/apk/res/android}'
-assert not any(el.tag.startswith('uses-permission') for el in root.getroot())
+assert [el.get(a+"name") for el in root.getroot() if el.tag.startswith("uses-permission")]==["android.permission.INTERNET"]
 assert root.find('queries/intent/action').get(a+'name')=='android.intent.action.MAIN'
 assert root.find('queries/intent/category').get(a+'name')=='android.intent.category.LAUNCHER'
 assert root.find('application').get(a+'allowBackup')=='false'

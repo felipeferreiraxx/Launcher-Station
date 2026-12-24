@@ -157,7 +157,7 @@ final class ConsoleMenu {
             quickCard(actions,R.drawable.ic_heart,"Favoritos",stars==1?"1 jogo salvo":stars+" jogos salvos",0xff523343,
                 ()->{a.libraryFilter=1;a.tab(1);});
         }
-        quickCard(actions,R.drawable.ic_pad,"Acessórios","Controle, teclado e mouse",0xff344056,a::settings);
+        quickCard(actions,R.drawable.ic_tune,"Central","Jogos, troféus e amigos",0xff344056,()->a.central(0));
         View rule=new View(a);rule.setBackgroundColor(0x42ffffff);
         LinearLayout.LayoutParams hr=new LinearLayout.LayoutParams(-1,Math.max(1,dp(1)));
         hr.setMargins(dp(6),dp(9),dp(6),dp(5));body.addView(rule,hr);

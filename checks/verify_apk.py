@@ -20,7 +20,9 @@ def inspect(apk):
     expect("launchable-activity: name='app.launcherstation.mobile.MainActivity'" in badging,"sem atividade principal")
     expect("minSdkVersion:'26'" in badging or "sdkVersion:'26'" in badging,"Android mínimo incorreto")
     expect("targetSdkVersion:'36'" in badging,"SDK alvo incorreto")
-    expect("uses-permission" not in run('aapt2','dump','permissions',apk),"permissão inesperada")
+    permissions=[line for line in run('aapt2','dump','permissions',apk).splitlines() if 'uses-permission' in line]
+    expected=[] if "versionCode='9'" in badging or "versionCode='8'" in badging or "versionCode='7'" in badging else ["uses-permission: name='android.permission.INTERNET'"]
+    expect(permissions==expected,"permissão inesperada "+str(permissions))
     return signer,int(re.search("versionCode='([0-9]+)'",badging).group(1))
 
 def main():

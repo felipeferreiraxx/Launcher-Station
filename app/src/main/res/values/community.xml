@@ -1,0 +1,4 @@
+<resources>
+    <!-- Optional, public HTTPS hostname of a separately deployed service. No credentials. -->
+    <string name="community_host" translatable="false"></string>
+</resources>

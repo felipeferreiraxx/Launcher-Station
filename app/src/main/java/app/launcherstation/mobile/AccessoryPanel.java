@@ -219,10 +219,34 @@ final class AccessoryPanel extends FrameLayout {
         button.setCompoundDrawables(symbol,null,null,null);button.setCompoundDrawablePadding(px(7));
         host.focusStyle(button,0x17ffffff,0,5);
     }
+    private int owner=-1;
+    private float resting;
+    private TextView calibration;
+    private long lastMovement;
+    private boolean read;
+    private final Runnable sample=()->{
+        if(!testing||section!=0||calibration==null||!isAttachedToWindow())return;
+        long delta=android.os.SystemClock.uptimeMillis()-lastMovement;
+        if(delta<1500){postDelayed(this::checkRest,1500-delta);return;}
+        int suggested=PlayRules.recommend(resting);
+        calibration.setText(suggested<0?"Solte os analógicos e tente de novo.":"Desvio em repouso   "+Math.round(resting*100)+"%    ·    Zona sugerida   "+suggested+"%"+(resting>=.12f?"    ·    Possível drift":""));
+    };
+    private void checkRest(){sample.run();}
+    private void applyZone(){
+        if(!read||android.os.SystemClock.uptimeMillis()-lastMovement<1500){host.tip("Mova os analógicos e aguarde 1,5 s em repouso.");return;}
+        int value=PlayRules.recommend(resting);
+        if(value<0||android.view.InputDevice.getDevice(owner)==null){host.tip("Reconecte o controle e solte os analógicos.");return;}
+        if(prefs.put(game,ZONE,value)){host.tip("Zona morta ajustada para "+value+"%");show(section);}
+    }
     void beginTest(){
         host.input.release();cancelBinding();testing=true;content.removeAllViews();status();
         text("Teste de "+SECTIONS[section]+". Use Voltar para encerrar.");
         feedback=host.label(content,"Aguardando entrada…",19,0xffa4e8ff);
+        if(section==0){
+            owner=-1;read=false;lastMovement=0;resting=0;
+            calibration=host.label(content,"Mova e solte os dois analógicos. Aguarde 1,5 s sem tocar.",14,0xffc8e1ff);
+            line("Aplicar zona sugerida   ·   Y / Triângulo",this::applyZone);
+        }
         line("Encerrar teste",()->show(section)).requestFocus();
         body.scrollTo(0,0);
     }
@@ -321,6 +345,9 @@ final class AccessoryPanel extends FrameLayout {
             }
             return true;
         }
+        if(testing&&section==0&&calibration!=null&&AccessoryInput.normalize(code)==KeyEvent.KEYCODE_BUTTON_Y){
+            if(key.getAction()==KeyEvent.ACTION_DOWN&&key.getRepeatCount()==0)applyZone();return true;
+        }
         if(testing && (section==1||section==0&&(KeyEvent.isGamepadButton(code)||
                 code>=KeyEvent.KEYCODE_DPAD_UP&&code<=KeyEvent.KEYCODE_DPAD_CENTER))){
             if(key.getAction()==KeyEvent.ACTION_DOWN){
@@ -335,6 +362,18 @@ final class AccessoryPanel extends FrameLayout {
         if(!testing)return false;
         if(section==0&&e.isFromSource(InputDevice.SOURCE_CLASS_JOYSTICK)){
             boolean right=host.option(STICK)==1;
+            owner=e.getDeviceId();read=true;
+            float leftPeak=Math.max(Math.abs(AccessoryInput.axis(e,false,false)),Math.abs(AccessoryInput.axis(e,false,true)));
+            float rightPeak=Math.max(Math.abs(AccessoryInput.axis(e,true,false)),Math.abs(AccessoryInput.axis(e,true,true)));
+            float peak=Math.max(leftPeak,rightPeak);
+            if(Math.abs(resting-peak)>.03f||lastMovement==0){
+                lastMovement=android.os.SystemClock.uptimeMillis();
+                calibration.setText("Solte os analógicos para medir o desvio…");
+            }
+            resting=peak;
+            removeCallbacks(sample);
+            if(android.os.SystemClock.uptimeMillis()-lastMovement>=1500)sample.run();
+            else postDelayed(sample,1500);
             feedback.setText((right?"Direito":"Esquerdo")+"     X  "+Math.round(AccessoryInput.axis(e,right,false)*100)+"%     Y  "+
                 Math.round(AccessoryInput.axis(e,right,true)*100)+"%\nL2  "+Math.round(AccessoryInput.pressure(e,0)*100)+
                 "%     R2  "+Math.round(AccessoryInput.pressure(e,1)*100)+"%     Direcional  "+

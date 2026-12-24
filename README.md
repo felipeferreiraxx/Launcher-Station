@@ -2,11 +2,25 @@
 
 Central de jogos para Android 8 ou posterior. Uma interface independente para organizar jogos instalados, com navegação por controle, teclado, mouse e toque. Funciona offline com perfis locais, sem cadastro online.
 
-**Versão 0.8.0-alpha para testes.** Este repositório contém o projeto Android nativo. Ainda não há lançamento oficial nem compatibilidade certificada com aparelhos ou controles. O app abre os jogos Android do usuário. Não emula consoles, não fornece jogos de console e não injeta comandos em outros aplicativos.
+**Versão 0.9.0-alpha para testes.** Este repositório contém o projeto Android nativo. Ainda não há lançamento oficial nem compatibilidade certificada com aparelhos ou controles. O app abre os jogos Android do usuário. Não emula consoles, não fornece jogos de console e não injeta comandos em outros aplicativos.
 
 ## Comece no celular
 
 Abra **Launcher Station** na horizontal. Em **Quem está jogando?**, escolha **Jogador 1** ou **Adicionar usuário**. Escolha um avatar, digite o nome e toque em **Criar usuário**. Use o avatar no canto superior direito para **Trocar usuário**, **Editar perfil** ou ativar a entrada automática no último perfil. Para fechar a tela inicial de seleção, use o botão de energia. Esse botão só fecha o launcher.
+
+### Central
+
+Abra **Central** ao lado de **Explorar**, pelo cartão da tela inicial ou pelo **Menu rápido**. Use L1 e R1, as setas ou toque nos nomes das seções.
+
+- **Continuar jogando** lista os 12 jogos visíveis abertos mais recentemente. O Android e o próprio jogo decidem se retomam a sessão.
+- **Troféus** reúne quatro conquistas locais. Bronze ao abrir um jogo, prata com três sessões, ouro com dois títulos e 30 minutos, platina ao manter o ouro e atingir dez sessões em três dias distintos.
+- **Estatísticas** mostra tempo estimado, sessões e os sete últimos dias. O intervalo começa quando uma abertura confirmada tira o launcher de primeiro plano e termina no retorno ao mesmo processo. Conta até oito horas, inclusive pausas. O encerramento do processo pode perder a duração da sessão. Pause o registro ou limpe a atividade nessa tela.
+- **Loja de temas** oferece quatro cores, três fundos fixos ou a arte do jogo, cinco avatares na edição de perfil e três versões sonoras dos efeitos incluídos. São variações de reprodução dos mesmos sons. A luz e as partículas móveis pausam fora da tela de jogos, com economia de bateria ou redução de animações.
+- **Capturas** vincula até 64 imagens e vídeos por perfil. Escolha o jogo e o arquivo no seletor do Android. A mídia fica onde está e abre em um visualizador externo. Se perder o acesso, desvincule e selecione de novo.
+- **Desempenho** consulta a carga e a temperatura da bateria, a RAM disponível e o espaço interno do Android. Os valores dependem do aparelho.
+- **TV e controles** amplia os alvos da fileira e ajusta as margens. A saída HDMI ou DeX depende do dispositivo. Para testar desvio, mova e solte os dois analógicos. Deixe o controle em repouso por 1,5 s. O botão de aplicar ou Y ajusta a zona morta de navegação. A sugestão é indicativa e não altera a calibração do Android ou do jogo.
+- **Amigos** permite convites e recados entre perfis do aparelho. O perfil convidado aceita ou recusa. Cada dupla guarda até 30 recados, visíveis a quem abrir esses perfis. Compartilhar o último jogo é opcional. Desfazer a amizade remove os recados dos dois.
+- **Amigos online** vem inativo. A versão pública não inclui um serviço hospedado. O administrador de uma instância compatível pode configurar o domínio HTTPS. Use apenas um serviço de confiança. O perfil online é específico da instalação e não oferece recuperação após limpar os dados. Os recados online não têm criptografia de ponta a ponta.
 
 ### Perfis locais
 
@@ -16,7 +30,7 @@ Abra **Launcher Station** na horizontal. Em **Quem está jogando?**, escolha **J
 
 ### Início e central de controle
 
-A fileira reúne atalhos e capas. Os cartões inferiores dão acesso à **Central de controle** pelo **Menu rápido**, à personalização e aos acessórios. A central também permite pesquisar, adicionar um jogo, silenciar o menu e atualizar a biblioteca.
+A fileira reúne atalhos e capas. Os cartões inferiores dão acesso à **Central de controle** pelo **Menu rápido**, à personalização e à Central. A central também permite pesquisar, adicionar um jogo, silenciar o menu e atualizar a biblioteca.
 
 Toque em uma capa para selecionar o jogo e em **Jogar** para abrir. Também é possível deslizar pela fileira, usar o direcional ou girar a roda do mouse. Toque na animação inicial para pular.
 
@@ -81,11 +95,11 @@ O APK de desenvolvimento fica em `app/build/outputs/apk/debug/app-debug.apk`. Pa
 
 ## Validação
 
-O comando de testes cobre 108 mil cenários gerados com sementes fixas e casos de regressão individuais. Há 36 mil cenários para a fileira, os usuários locais e a abertura de jogos. Os outros 72 mil cobrem biblioteca, navegação, acessórios, imagens, importação e migração de perfis. A verificação do APK rejeita recursos dos jogos retirados. Testes locais das regras complementam os testes de uso no Android. A compatibilidade física de periféricos e a fluidez em cada aparelho precisam de validação própria.
+O comando de testes cobre 132 mil cenários gerados com sementes fixas e casos de regressão individuais. São 24 mil cenários de atividade e calibração e 36 mil cenários para a fileira, os usuários locais e a abertura de jogos. Os outros 72 mil cobrem biblioteca, navegação, acessórios, imagens, importação e migração de perfis. A verificação do APK rejeita recursos dos jogos retirados. Testes locais das regras complementam os testes de uso no Android. A compatibilidade física de periféricos e a fluidez em cada aparelho precisam de validação própria.
 
 ## Privacidade e colaboração
 
-O manifesto não solicita permissões. O seletor do Android concede acesso só aos documentos escolhidos. O atalho retém o acesso de leitura ao arquivo e compartilha a leitura com o aplicativo usado para abri-lo. A lista local não é transmitida. O acesso ao Google Play é uma ação explícita e abre outro aplicativo. Os serviços e jogos externos têm políticas próprias.
+O manifesto solicita apenas INTERNET para a opção social. O perfil online só é ativado por uma ação explícita. O serviço recebe o apelido, os convites e as mensagens. Mostrar o jogo aos contatos começa desligado. O seletor do Android concede acesso só aos documentos escolhidos. O atalho retém o acesso de leitura ao arquivo e compartilha a leitura com o aplicativo usado para abri-lo. A lista local não é transmitida. O acesso ao Google Play é uma ação explícita e abre outro aplicativo. Os serviços e jogos externos têm políticas próprias.
 
 Ao relatar bugs, inclua o modelo do aparelho, a versão do Android, o acessório e os passos para reproduzir. Oculte nomes de apps e outras informações particulares nas capturas. Não envie credenciais, chaves, registros pessoais ou relatos de vulnerabilidades em issues públicas.
 

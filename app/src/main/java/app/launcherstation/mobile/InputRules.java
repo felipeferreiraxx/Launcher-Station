@@ -39,6 +39,11 @@ public final class InputRules {
         INTRO(4,"Animação de abertura",1,"Não","Sim"),
         LAUNCH(3,"Som de abertura",1,"Não","Sim"),
         DIM(4,"Brilho do fundo",0,"Natural","Suave","Escuro"),
+        MOTION(4,"Luz e partículas",1,"Não","Sim"),
+        TV(4,"Modo Console",0,"Não","Sim"),
+        THEME(4,"Tema",0,"Polar","Nebulosa","Âmbar","Jade"),
+        WALL(4,"Fundo do menu",0,"Do jogo","Horizonte","Noite","Ondas"),
+        AUDIOSET(3,"Pacote de efeitos",0,"Original","Suave","Cristal"),
         FOCUS(4,"Destacar seleção",1,"Não","Sim");
         private static String[] actions(){
             return new String[]{"Opções","Favoritar","Menu rápido","Pesquisar","Configurações","Jogar","Desativado"};
