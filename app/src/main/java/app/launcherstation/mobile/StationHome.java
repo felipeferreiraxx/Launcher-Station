@@ -20,9 +20,9 @@ final class StationHome extends FrameLayout {
     static final String[] SHORT={"ORBITAL","NITRO","VENTO","LUME","RUSH","ALTITUDE","ILHAS","VOLT"};
     static final String[] TAG={"Ficção científica","Corrida","Samurai","Fantasia","Basquete","Montanha","Exploração","Ação"};
     static final String[] DESC={"Encontre os quatro pares de cartas e complete a missão no espaço.",
-        "Combine os pares sob as luzes de uma cidade em alta velocidade.",
+        "Desvie dos carros e colete energia nas ruas da cidade.",
         "Descubra os pares escondidos no vale das cerejeiras.",
-        "Encontre quatro pares e ilumine a floresta de Lume.",
+        "Acenda todas as luzes da floresta em 16 desafios.",
         "Memorize as cartas e marque pontos na quadra.",
         "Revele os quatro pares para conquistar o cume.",
         "Encontre os pares espalhados pelas ilhas flutuantes.",
@@ -236,9 +236,9 @@ final class StationHome extends FrameLayout {
     private void empty(){
         int x=edge+u(8),y=ht/2-u(40);
         put(this,text("Sua biblioteca",29,WHITE,true),x,y,w-2*x,u(44));
-        put(this,text("Escolha um aplicativo ou restaure os temas do jogo de memória.",14,PALE,false),x,y+u(45),w-2*x,u(32));
+        put(this,text("Escolha um aplicativo ou restaure os jogos incluídos.",14,PALE,false),x,y+u(45),w-2*x,u(32));
         button(this,"Adicionar",x,y+u(89),u(140),u(41),14,true,h::choose);
-        button(this,"Restaurar temas",x+u(151),y+u(89),u(169),u(41),14,false,h::restoreThemes);
+        button(this,"Restaurar jogos",x+u(151),y+u(89),u(169),u(41),14,false,h::restoreThemes);
     }
     private FrameLayout tile(final Entry e,int side,boolean shelf){
         FrameLayout cell=new FrameLayout(h);
@@ -279,7 +279,7 @@ final class StationHome extends FrameLayout {
         });
         if(!shelf)cell.setOnHoverListener((v,event)->{
             if(event.getAction()==MotionEvent.ACTION_HOVER_ENTER&&event.isFromSource(InputDevice.SOURCE_MOUSE)&&h.option(HOVER)==1)
-                v.postDelayed(()->{if(v.isAttachedToWindow()&&v.isHovered()&&h.atHome()&&!h.selected.equals(e.id))h.select(e);},240);
+                v.postDelayed(()->{if(v.isAttachedToWindow()&&v.isHovered()&&h.atHome()&&!h.selected.equals(e.id))h.select(e);},new int[]{240,0,500}[h.option(DWELL)]);
             return false;
         });
         return cell;
@@ -471,7 +471,7 @@ final class StationHome extends FrameLayout {
             put(feature,heading,x,y,u(443),u(71));
         }
         int info=base-u(71);
-        String details=local?TAG[e.theme]+"     •     Memória     •     1 jogador":(file?"Arquivo local":"Android     •     Instalado")+"     •     "+h.profileName(e);
+        String details=local?TAG[e.theme]+"     •     "+(e.theme==1?"Arcade":e.theme==3?"Quebra-cabeça":"Memória")+"     •     1 jogador":(file?"Arquivo local":"Android     •     Instalado")+"     •     "+h.profileName(e);
         TextView meta=text(details,12.1f,WHITE,false);
         put(feature,meta,x,info,u(423),u(23));
         String note=local?DESC[e.theme]:file?"Abre com um aplicativo compatível no aparelho.":"Mantenha a capa pressionada para personalizar o jogo.";
@@ -509,11 +509,11 @@ final class StationHome extends FrameLayout {
         String title=lib?"Biblioteca de jogos":"Explorar jogos";
         put(this,text(title,25,WHITE,false),edge,y,u(296),u(40));
         if(lib){
-            String[] tabs={"Todos","Favoritos","Instalados","Incluídos"};
+            String[] tabs={"Todos","Favoritos","Instalados "+h.installedCount(),"Incluídos"};
             int x=w-edge-u(384);
             for(int i=0;i<4;i++){
                 int index=i;
-                button(this,tabs[i],x,y+u(2),u(91),u(35),12.3f,h.libraryFilter==i,()->{h.libraryFilter=index;refresh();});
+                button(this,tabs[i],x,y+u(2),u(91),u(35),i==2?11.4f:12.3f,h.libraryFilter==i,()->{h.libraryFilter=index;refresh();});
                 x+=u(97);
             }
         }else{
@@ -569,14 +569,14 @@ final class StationHome extends FrameLayout {
         int size=step-u(15);
         LinearLayout line=null;
         for(Entry e:h.games){
-            if(h.libraryFilter==1&&!h.flag("star.",e.id)||h.libraryFilter==2&&e.theme>=0||h.libraryFilter==3&&e.theme<0)continue;
+            if(h.libraryFilter==1&&!h.flag("star.",e.id)||h.libraryFilter==2&&e.component==null||h.libraryFilter==3&&e.theme<0)continue;
             if(count++%cols==0){line=new LinearLayout(h);items.addView(line);}
             FrameLayout box=new FrameLayout(h);line.addView(box,new LinearLayout.LayoutParams(step,size+u(41)));
             put(box,tile(e,size,true),u(3),u(4),size,size);
             put(box,text(e.title,12.1f,WHITE,false),u(4),size+u(7),size,u(24));
         }
         if(count==0){
-            items.addView(text(h.libraryFilter==1?"Nenhum favorito ainda. Use o coração na tela Jogos.":"Nenhum jogo nesta categoria.",15,PALE,false));
+            items.addView(text(h.libraryFilter==1?"Nenhum favorito ainda. Use o coração na tela Jogos.":h.libraryFilter==2?"Faltou um jogo? Use Adicionar jogo e escolha o app instalado.":"Nenhum jogo nesta categoria.",15,PALE,false));
             h.action(items,"Adicionar jogo",false,h::choose);
         }
     }

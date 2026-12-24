@@ -23,9 +23,21 @@ public final class LibraryRules {
         for (String[] game : CATALOG) if (game[1].equals(id)) return true;
         return false;
     }
+    // Fallback for games whose distribution omits the Android category.
+    private static boolean recognized(String id){
+        switch(id){
+            case "com.mojang.minecraftpe":case "com.roblox.client":
+            case "com.supercell.clashroyale":case "com.supercell.clashofclans":
+            case "com.supercell.brawlstars":case "com.dts.freefireth":
+            case "com.dts.freefiremax":case "com.tencent.ig":
+            case "com.activision.callofduty.shooter":case "com.epicgames.fortnite":
+            case "com.kiloo.subwaysurf":case "com.Psyonix.RL2D":return true;
+            default:return false;
+        }
+    }
     public static boolean include(String id, String self, boolean classified, boolean manual, boolean hidden) {
         return id != null && !id.isEmpty() && !id.equals(self) && !hidden &&
-               (classified || manual || known(id));
+               (classified || manual || known(id) || recognized(id));
     }
     public static String playUrl(String id) {
         if (!known(id)) throw new IllegalArgumentException("Fora do catálogo");

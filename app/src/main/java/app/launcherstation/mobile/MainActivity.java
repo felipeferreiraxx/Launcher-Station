@@ -26,7 +26,7 @@ public final class MainActivity extends Activity {
         final ComponentName component;
         final int theme;
         Entry(String pkg,String name,ComponentName c){id=pkg;title=name;component=c;theme=-1;}
-        Entry(int t){id=t==0?PairPanel.ID:"@pairs."+t;title=StationHome.NAMES[t];component=null;theme=t;}
+        Entry(int t){id=t==1?"@nitro":t==3?"@lume":t==0?PairPanel.ID:"@pairs."+t;title=StationHome.NAMES[t];component=null;theme=t;}
     }
     final ExecutorService worker=Executors.newSingleThreadExecutor();
     final List<Entry> all=new ArrayList<>(), games=new ArrayList<>();
@@ -39,13 +39,14 @@ public final class MainActivity extends Activity {
     SharedPreferences prefs;
     SoundPool sounds;
     int click,move,page,revision,openSound,backSound,starSound;
-    long lastWheel,lastArrow,lastAxis;
-    int heldDirection;
+    final AccessoryInput input=new AccessoryInput(this);
+    LibraryWatch watch;
+    ArcadePanel arcade;
     AccessoryPanel panel;
     PairPanel pairs;
     Runnable releaseBack;
     private static final List<Entry> THEMES=new ArrayList<>();
-    static { for(int i=0;i<StationHome.NAMES.length;i++)THEMES.add(new Entry(i)); }
+    static { for(int i:new int[]{0,1,3,2,4,5,6,7})THEMES.add(new Entry(i)); }
     Typeface regular,bold;
     int libraryFilter;
     boolean padMode,keyMode;
@@ -64,7 +65,7 @@ public final class MainActivity extends Activity {
     }
     void updateBack(){
         if(Build.VERSION.SDK_INT<33)return;
-        if(panel!=null||pairs!=null||page!=0){
+        if(panel!=null||pairs!=null||arcade!=null||page!=0){
             if(releaseBack==null)releaseBack=NewBack.listen(this);
         }else if(releaseBack!=null){releaseBack.run();releaseBack=null;}
     }
@@ -118,6 +119,7 @@ public final class MainActivity extends Activity {
             return insets;
         });
         setContentView(window);
+        watch=new LibraryWatch(this);
         immersive();
         all.addAll(THEMES);for(Entry t:THEMES)classified.add(t.id);
         if(selected.isEmpty())selected=PairPanel.ID;
@@ -126,7 +128,8 @@ public final class MainActivity extends Activity {
         else backdrop.setImageResource(R.drawable.wave);
         if(state!=null){imports.target=state.getString("target","");imports.mode=state.getInt("mode");}
         if(state!=null){
-            if(state.containsKey("pairs"))openPairs(state.getIntArray("pairs"));
+            if(state.containsKey("arcade")&&current()!=null)openArcade(current(),state.getIntArray("arcade"));
+            else if(state.containsKey("pairs"))openPairs(state.getIntArray("pairs"));
             else if(state.containsKey("panel"))openSettings(state.getString("panel",""),
                 state.getString("title",""),state.getInt("section"));
         }
@@ -150,9 +153,18 @@ public final class MainActivity extends Activity {
             if(c!=null){c.setSystemBarsBehavior(WindowInsetsController.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE);c.hide(WindowInsets.Type.systemBars());}
         }
     }
-    @Override public void onWindowFocusChanged(boolean focus){super.onWindowFocusChanged(focus);if(focus)immersive();}
-    @Override protected void onResume(){super.onResume();heldDirection=0;immersive();scan();}
-    boolean atHome(){return panel==null&&pairs==null&&page==0&&(dialog==null||!dialog.isShowing());}
+    @Override public void onWindowFocusChanged(boolean focus){
+        super.onWindowFocusChanged(focus);
+        if(focus)immersive();
+        else{input.release();if(arcade!=null)arcade.pause();}
+    }
+    @Override protected void onStart(){super.onStart();watch.start();input.start();}
+    @Override protected void onPause(){
+        input.release();if(arcade!=null)arcade.pause();super.onPause();
+    }
+    @Override protected void onStop(){watch.stop();input.stop();super.onStop();}
+    @Override protected void onResume(){super.onResume();input.release();immersive();scan();}
+    boolean atHome(){return panel==null&&pairs==null&&arcade==null&&page==0&&(dialog==null||!dialog.isShowing());}
     void changeScene(Entry item,boolean animate){
         Entry e=item==null?THEMES.get(0):item;
         if(lastScene.equals(e.id))return;
@@ -205,6 +217,7 @@ public final class MainActivity extends Activity {
     @Override protected void onSaveInstanceState(Bundle out){
         out.putString("target",imports.target);out.putInt("mode",imports.mode);
         out.putString("selected",selected); out.putInt("page",page);
+        if(arcade!=null)out.putIntArray("arcade",arcade.save());
         if(pairs!=null)out.putIntArray("pairs",pairs.round.save());
         if(panel!=null){
             out.putString("panel",panel.game);out.putString("title",panel.title);out.putInt("section",panel.section);
@@ -254,11 +267,16 @@ public final class MainActivity extends Activity {
     final Set<String> classified=new HashSet<>();
     void filter(){
         games.clear();
-        for(Entry e:all) if((e.theme<0||controls.get("",DEMO)==1)&&include(e.id,getPackageName(),classified.contains(e.id),
+        for(Entry e:all) if((e.theme<0||e.theme==1||e.theme==3||controls.get("",DEMO)==1)&&include(e.id,getPackageName(),classified.contains(e.id),
             flag("add.",e.id),flag("hide.",e.id))) games.add(e);
         if(!loaded&&byId(selected)==null)return;
         if(loaded&&selected.equals(PairPanel.ID)&&!prefs.contains("last")&&!games.isEmpty())selected=games.get(0).id;
         if(current()==null && !games.isEmpty()) selected=games.get(0).id;
+    }
+    int installedCount(){
+        int n=0;
+        for(Entry e:games)if(e.component!=null)n++;
+        return n;
     }
     Entry byId(String id){for(Entry e:all)if(e.id.equals(id))return e;return null;}
     Entry current(){for(Entry e:games)if(e.id.equals(selected))return e;return null;}
@@ -351,13 +369,13 @@ public final class MainActivity extends Activity {
         int wins=prefs.getInt("wins."+e.id,0);
         new ConsoleMenu(this).options("Conquistas · "+wins+" vitórias",new String[]{"Primeira vitória","Três vitórias","Cinco vitórias"},
             new int[]{wins>=1?R.drawable.ic_check:R.drawable.ic_trophy,wins>=3?R.drawable.ic_check:R.drawable.ic_trophy,
-            wins>=5?R.drawable.ic_check:R.drawable.ic_trophy},i->tip("Conclua "+new int[]{1,3,5}[i]+" partida(s) no tema "+e.title));
+            wins>=5?R.drawable.ic_check:R.drawable.ic_trophy},i->tip("Conclua "+new int[]{1,3,5}[i]+" partida(s) em "+e.title));
     }
     void profileMenu(){
         int stars=0,installed=0;
         for(Entry e:games){if(flag("star.",e.id))stars++;if(e.component!=null)installed++;}
         new ConsoleMenu(this).options("Perfil local",new String[]{"Jogos do aparelho  ·  "+installed,
-            "Favoritos  ·  "+stars,"Restaurar temas do minijogo","Configurações"},
+            "Favoritos  ·  "+stars,"Restaurar jogos incluídos","Configurações"},
             new int[]{R.drawable.ic_phone,R.drawable.ic_heart,R.drawable.ic_refresh,R.drawable.ic_gear},i->{
                 if(i<2){libraryFilter=i==0?2:1;tab(1);}else if(i==2)restoreThemes();else settings();
             });
@@ -365,7 +383,7 @@ public final class MainActivity extends Activity {
     void restoreThemes(){
         SharedPreferences.Editor edit=prefs.edit();
         for(Entry e:THEMES)edit.remove("hide."+e.id);
-        controls.put("",DEMO,1);edit.putString("last",PairPanel.ID).apply();selected=PairPanel.ID;tab(0);tip("Temas restaurados");
+        controls.put("",DEMO,1);edit.putString("last",PairPanel.ID).apply();selected=PairPanel.ID;tab(0);tip("Jogos restaurados");
     }
     void quick(){new ConsoleMenu(this).quick();}
     void tab(int target){
@@ -384,12 +402,12 @@ public final class MainActivity extends Activity {
     }
     void settings(){showSettings("","");}
     void showSettings(String game,String title){
-        if(panel!=null||pairs!=null)return;
+        if(panel!=null||pairs!=null||arcade!=null)return;
         tone(openSound);
         openSettings(game,title,0);
     }
     void openSettings(String game,String title,int section){
-        panel=new AccessoryPanel(this,game,title,section);
+        input.release();panel=new AccessoryPanel(this,game,title,section);
         updateBack();
         home.setVisibility(View.GONE);
         window.addView(panel,new FrameLayout.LayoutParams(-1,-1));
@@ -397,12 +415,23 @@ public final class MainActivity extends Activity {
     }
     void closeSettings(){
         if(panel==null)return;
-        window.removeView(panel);panel=null;heldDirection=0;
+        window.removeView(panel);panel=null;input.release();
         home.setVisibility(View.VISIBLE);
         filter();tone(backSound);render();
     }
+    void openArcade(Entry e,int[] state){
+        if(panel!=null||pairs!=null||arcade!=null)return;
+        input.release();home.setVisibility(View.GONE);
+        arcade=new ArcadePanel(this,e.theme,state);
+        window.addView(arcade,new FrameLayout.LayoutParams(-1,-1));
+        arcade.requestFocus();updateBack();
+    }
+    void closeArcade(){
+        input.release();arcade.pause();window.removeView(arcade);arcade=null;
+        home.setVisibility(View.VISIBLE);tone(backSound);render();
+    }
     void openPairs(int[] state){
-        if(panel!=null||pairs!=null)return;
+        if(panel!=null||pairs!=null||arcade!=null)return;
         home.setVisibility(View.GONE);
         pairs=new PairPanel(this,state);
         window.addView(pairs,new FrameLayout.LayoutParams(-1,-1));
@@ -410,14 +439,15 @@ public final class MainActivity extends Activity {
     }
     void closePairs(){
         if(pairs==null)return;
-        window.removeView(pairs);pairs=null;heldDirection=0;
+        window.removeView(pairs);pairs=null;input.release();
         home.setVisibility(View.VISIBLE);tone(backSound);render();
     }
     // Legacy fallback. From API 33, updateBack() registers NewBack only on internal screens.
     @android.annotation.SuppressLint("GestureBackNavigation")
     @Override public void onBackPressed(){navigateBack();}
     void navigateBack(){
-        if(pairs!=null)closePairs();
+        if(arcade!=null)closeArcade();
+        else if(pairs!=null)closePairs();
         else if(panel!=null)panel.previous();
         else if(page!=0)tab(0);
         else super.onBackPressed();
@@ -427,7 +457,9 @@ public final class MainActivity extends Activity {
         if(e.theme<0&&e.component==null){imports.launch(e);return;}
         if(e.theme>=0){
             prefs.edit().putString("last",e.id).apply();
-            openPairs(null);return;
+            selected=e.id;
+            if(e.theme==1||e.theme==3)openArcade(e,null);else openPairs(null);
+            return;
         }
         try{
             startActivity(Intent.makeMainActivity(e.component).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK|
@@ -455,98 +487,24 @@ public final class MainActivity extends Activity {
         return false;
     }
     void sendDirection(int code){
+        if(dialog!=null&&dialog.isShowing()){
+            Dialog d=dialog;
+            d.dispatchKeyEvent(new KeyEvent(KeyEvent.ACTION_DOWN,code));
+            d.dispatchKeyEvent(new KeyEvent(KeyEvent.ACTION_UP,code));return;
+        }
         if(arrows(code))return;
         super.dispatchKeyEvent(new KeyEvent(KeyEvent.ACTION_DOWN,code));
         super.dispatchKeyEvent(new KeyEvent(KeyEvent.ACTION_UP,code));
     }
     @Override public boolean dispatchKeyEvent(KeyEvent k){
         if(intro!=null&&intro.isAttachedToWindow()&&k.getAction()==KeyEvent.ACTION_DOWN)intro.finish();
-        if(k.getAction()==KeyEvent.ACTION_DOWN){
-            padMode=k.isFromSource(InputDevice.SOURCE_GAMEPAD)||KeyEvent.isGamepadButton(k.getKeyCode());
-            keyMode=!padMode&&k.isFromSource(InputDevice.SOURCE_KEYBOARD);
-        }
-        if(panel!=null&&panel.handle(k))return true;
-        int code=k.getKeyCode();
-        if(code==KeyEvent.KEYCODE_ESCAPE){
-            if(k.getAction()==KeyEvent.ACTION_UP)navigateBack();
-            return true;
-        }
-        if(code==KeyEvent.KEYCODE_BUTTON_A||code==KeyEvent.KEYCODE_BUTTON_B){
-            if(k.getAction()==KeyEvent.ACTION_DOWN&&k.getRepeatCount()==0){
-                if((code==KeyEvent.KEYCODE_BUTTON_A)!=(option(SWAP)==1)){
-                    View v=getCurrentFocus();
-                    if(v!=null&&v.isClickable())v.performClick();
-                    else if(pairs==null&&panel==null&&page==0&&current()!=null)launch(current());
-                }else if(pairs!=null)closePairs();
-                else if(panel!=null)panel.previous();
-                else if(page!=0)tab(0);
-                else finish();
-            }
-            return true;
-        }
-        if(k.getAction()!=KeyEvent.ACTION_DOWN)return super.dispatchKeyEvent(k);
-        if(code==KeyEvent.KEYCODE_BUTTON_L1||code==KeyEvent.KEYCODE_BUTTON_R1){
-            if(pairs==null&&option(SHOULDERS)==1&&k.getRepeatCount()==0){
-                int delta=code==KeyEvent.KEYCODE_BUTTON_L1?-1:1;
-                if(panel!=null)panel.show(Math.floorMod(panel.section+delta,panel.game.isEmpty()?5:3));
-                else tab(page+delta);
-            }
-            return true;
-        }
-        int ch=Character.toUpperCase(k.getUnicodeChar());
-        boolean plain=!k.isCtrlPressed()&&!k.isAltPressed()&&!k.isMetaPressed();
-        if(pairs==null&&panel==null&&k.getRepeatCount()==0&&plain){
-            Entry e=page==0?current():null;
-            if(ch==option(MENU)||code==KeyEvent.KEYCODE_BUTTON_START){quick();return true;}
-            if(ch==option(ADD)){choose();return true;}
-            if(e!=null){
-                if(ch==option(PLAY)){tone(openSound);launch(e);return true;}
-                if(ch==option(FAVORITE)||code==KeyEvent.KEYCODE_BUTTON_Y){favorite(e);return true;}
-                if(code==KeyEvent.KEYCODE_BUTTON_X){gameOptions(e);return true;}
-            }
-        }
-        int arrow=code;
-        if(plain&&option(WASD)==1){
-            if(ch=='A')arrow=KeyEvent.KEYCODE_DPAD_LEFT;
-            if(ch=='D')arrow=KeyEvent.KEYCODE_DPAD_RIGHT;
-            if(ch=='W')arrow=KeyEvent.KEYCODE_DPAD_UP;
-            if(ch=='S')arrow=KeyEvent.KEYCODE_DPAD_DOWN;
-        }
-        if(arrow>=KeyEvent.KEYCODE_DPAD_UP&&arrow<=KeyEvent.KEYCODE_DPAD_RIGHT){
-            long now=SystemClock.uptimeMillis();
-            boolean pad=k.isFromSource(InputDevice.SOURCE_GAMEPAD)||k.isFromSource(InputDevice.SOURCE_DPAD);
-            if(k.getRepeatCount()>0&&now-lastArrow<InputRules.interval(option(pad?REPEAT:KEY_SPEED)))return true;
-            lastArrow=now;
-            if(code!=arrow){sendDirection(arrow);return true;}
-            if(arrows(arrow))return true;
-        }
-        return super.dispatchKeyEvent(k);
+        return input.key(k)||super.dispatchKeyEvent(k);
     }
-    @Override public boolean dispatchGenericMotionEvent(MotionEvent m){
-        if(panel!=null&&panel.motion(m))return true;
-        if(m.isFromSource(InputDevice.SOURCE_CLASS_JOYSTICK)){
-            padMode=true;keyMode=false;
-            int dir=InputRules.direction(m.getAxisValue(MotionEvent.AXIS_HAT_X),m.getAxisValue(MotionEvent.AXIS_HAT_Y),35);
-            int stick=option(STICK);
-            if(dir==0&&stick!=2)dir=InputRules.direction(m.getAxisValue(stick==0?MotionEvent.AXIS_X:MotionEvent.AXIS_Z),
-                m.getAxisValue(stick==0?MotionEvent.AXIS_Y:MotionEvent.AXIS_RZ),option(ZONE));
-            long now=SystemClock.uptimeMillis();
-            if(dir!=0&&(dir!=heldDirection||now-lastAxis>=InputRules.interval(option(REPEAT)))){
-                lastAxis=now;
-                sendDirection(dir==-1?KeyEvent.KEYCODE_DPAD_LEFT:dir==1?KeyEvent.KEYCODE_DPAD_RIGHT:
-                    dir==-2?KeyEvent.KEYCODE_DPAD_UP:KeyEvent.KEYCODE_DPAD_DOWN);
-            }
-            heldDirection=dir;return true;
-        }
-        if(pairs==null&&panel==null&&m.isFromSource(InputDevice.SOURCE_MOUSE)&&m.getAction()==MotionEvent.ACTION_SCROLL&&
-           page==0&&!games.isEmpty()&&option(WHEEL)==1){
-            int delta=InputRules.wheel(m.getAxisValue(MotionEvent.AXIS_VSCROLL),option(REVERSE)==1);
-            long now=SystemClock.uptimeMillis();
-            if(delta!=0&&now-lastWheel>=InputRules.interval(option(WHEEL_SPEED))){
-                lastWheel=now;step(delta);
-            }
-            return true;
-        }
-        return super.dispatchGenericMotionEvent(m);
+    @Override public boolean dispatchTouchEvent(MotionEvent e){
+        if(panel!=null&&e.isFromSource(InputDevice.SOURCE_MOUSE))panel.motion(e);
+        return super.dispatchTouchEvent(e);
+    }
+    @Override public boolean dispatchGenericMotionEvent(MotionEvent e){
+        return input.motion(e)||super.dispatchGenericMotionEvent(e);
     }
 }

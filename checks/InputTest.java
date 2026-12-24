@@ -35,6 +35,18 @@ class InputTest {
         check(PLAY.check('W')=='J');
         check(FAVORITE.check('X')=='X');
         check(!accepted('D')&&!accepted('S')&&!accepted('A'));
+        check(accepted('0')&&accepted('9')&&!accepted(':'));
+        check(scroll(0,1,false)==1&&scroll(0,1,true)==-1);
+        check(scroll(-1,-.5f,false)==1&&scroll(0,0,true)==0);
+        check(scroll(1,Float.NaN,true)==0);
+        check(stick(-1,0,0,1,2,35,true,true)==-1);
+        check(stick(0,0,1,0,2,35,false,false)==0);
+        check(stick(0,0,1,0,0,35,true,false)==-1);
+        check(stick(0,0,0,1,1,35,false,true)==-2);
+        check(stick(0,0,.34f,0,0,35,true,false)==0);
+        check(!pressed(.4f,false)&&pressed(.4f,true));
+        check(pressed(.62f,false)&&!pressed(.34f,true));
+        check(!pressed(Float.NaN,true));
         var codes=new HashSet<Integer>();
         for(Option o:Option.values()){
             check(o.initial==o.check(o.initial));

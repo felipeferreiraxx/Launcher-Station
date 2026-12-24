@@ -2,7 +2,7 @@
 
 Central de jogos para Android 8 ou posterior. Uma interface independente para organizar jogos instalados, com navegação por controle, teclado, mouse e toque. Funciona sem conta no launcher e sem servidor próprio.
 
-**Versão 0.4.0-alpha para testes.** Este repositório contém o projeto Android nativo. Ainda não há lançamento oficial nem compatibilidade certificada com aparelhos ou controles. O app abre os jogos Android do usuário. Não emula consoles, não fornece jogos de console e não injeta comandos em outros aplicativos.
+**Versão 0.5.0-alpha para testes.** Este repositório contém o projeto Android nativo. Ainda não há lançamento oficial nem compatibilidade certificada com aparelhos ou controles. O app abre os jogos Android do usuário. Não emula consoles, não fornece jogos de console e não injeta comandos em outros aplicativos.
 
 ## Comece no celular
 
@@ -10,12 +10,22 @@ Abra **Launcher Station** na horizontal. Toque em uma capa para selecionar o jog
 
 ### Adicionar jogos
 
-- A tela **Jogos** identifica aplicativos que o Android classifica como jogos e reconhece os títulos do catálogo. Volte ao launcher após instalar para atualizar a lista.
-- Em **Adicionar jogo → Escolher app instalado**, procure o nome do app, mesmo que ele esteja fora do catálogo.
+- **Biblioteca → Instalados** mostra os jogos visíveis do perfil atual e sua contagem. A busca roda ao abrir, ao voltar à tela e quando o Android avisa sobre instalações, atualizações ou remoções. A classificação do Android, os 15 identificadores do catálogo e 12 identificadores adicionais ajudam a reconhecer jogos. Atalhos de arquivos e jogos incluídos ficam fora deste filtro.
+- Em **Adicionar jogo → Escolher app instalado**, procure o nome do app, mesmo que ele esteja fora do catálogo. Use essa opção também para restaurar um jogo oculto. Para refazer a busca, acesse **Configurações → Tela e biblioteca → Atualizar jogos**. Apps sem atividade inicial visível ou em outro perfil podem não aparecer.
 - Em **Adicionar jogo → Importar arquivo de jogo**, escolha um arquivo seu. O launcher cria um atalho local. Para abrir, o Android precisa de outro aplicativo que aceite o tipo do documento. Um programa que só aceita arquivos pelo seu próprio menu pode não aparecer. Um arquivo ISO ou CHD pode exigir recursos adicionais. Arquivos compostos por várias partes não são reunidos pelo launcher.
 - Para excluir o atalho de um arquivo, segure a capa e escolha **Remover atalho**. O original continua no aparelho. Se o documento for movido ou o acesso expirar, importe novamente.
 - Em **Explorar**, use os filtros PS2, PS3, PS4 e Livres para consultar as versões Android. O Google Play informa preço e compatibilidade antes da compra ou instalação. As categorias são referências de época. Os títulos não estão incluídos no APK.
-- Os oito temas ilustrados abrem o minijogo de memória **Pares Estelares**. Desative **Configurações → Tela e biblioteca → Mostrar jogo da memória** para deixar apenas seus jogos. O menu do perfil recupera os temas ocultos.
+### Jogos incluídos
+
+Abra **Biblioteca → Incluídos**. Três jogos nativos funcionam offline. A instalação do launcher já inclui o código, os gráficos e os sons. A lista também mostra as variações visuais do jogo da memória.
+
+| Jogo | Como jogar |
+| --- | --- |
+| Nitro Shift | Use Jogar ou confirmar para iniciar e pausar. Mude de faixa com as setas, direcional, analógico, toque na pista ou arraste para o lado. Passe por 30 trechos, desvie dos carros amarelos e colete energia azul. Há três escudos e o recorde fica salvo. |
+| Lume | Toque em uma casa ou selecione com o direcional e confirme. Cada movimento inverte a luz da casa e das vizinhas em cruz. Acenda as 16 luzes. H ou o botão X do controle destaca a próxima casa sugerida. A fase concluída libera a seguinte. |
+| Pares Estelares | Escolha Orbital Eclipse ou um dos outros cinco temas de memória. Encontre quatro pares. Use o toque, clique ou direcional e confirmar. |
+
+Para ocultar os seis temas, desative **Configurações → Tela e biblioteca → Mostrar jogo da memória**. O menu de perfil recupera os jogos incluídos que você ocultou.
 
 ### Capa e fundo
 
@@ -28,14 +38,20 @@ Toque na engrenagem para testar controle, teclado e mouse. Em **Som** é possív
 ## Recursos
 
 - Consulta atividades iniciáveis, filtra jogos classificados pelo sistema ou reconhecidos pelo catálogo e permite incluir manualmente apps visíveis.
-- Atualiza a lista ao voltar para o app. Favoritos, jogos ocultos, perfis e preferências são privados do aplicativo.
+- Busca jogos em segundo plano enquanto a interface está aberta. Favoritos, jogos ocultos, perfis e preferências são privados do aplicativo.
 - A seção Explorar reúne 15 links para o Google Play, incluindo SuperTuxKart, Shattered Pixel Dungeon e Unciv. A instalação fica a cargo da loja.
-- Navegação pelo direcional, analógico e teclas de seta. A e B confirmam e voltam. L1 e R1 alternam abas. O botão de início abre o menu rápido.
+- Navegação pelo direcional, analógico e teclas de seta. A e B confirmam e voltam. L1 e R1 alternam abas. Start abre o menu rápido. O padrão dos gatilhos L2 e R2 troca jogos. É possível inverter cada eixo e atribuir ações de menu a X, Y, Start, Select, L3 e R3. Durante a corrida, Start inicia e pausa. O mapeamento real dos botões depende do Android.
 - Em Configurações, escolha Controle, Teclado, Mouse, Som ou Tela e biblioteca. O launcher permite escolher o analógico, regular a zona morta entre 10% e 80%, ajustar a velocidade de repetição e trocar confirmação e retorno.
-- As teclas J, F, P e M abrem o jogo, alternam o favorito, adicionam um aplicativo e abrem o menu rápido. Escolha um atalho para remapeá-lo. As teclas W, A, S e D ficam reservadas para navegação opcional.
-- No mouse, ajuste a velocidade e o sentido da roda, o comportamento do botão direito e a seleção por permanência do ponteiro. Há uma área de teste em cada categoria de acessórios.
+- As teclas J, F, P e M abrem o jogo, alternam o favorito, adicionam um aplicativo e abrem o menu rápido. Use Enter, espaço ou Enter numérico para confirmar, Esc para voltar e Tab ou Shift + Tab para alternar abas. Escolha um atalho para atribuir outra letra ou dígito. As teclas W, A, S e D ficam reservadas para navegação opcional.
+- No mouse, ajuste a velocidade e o sentido da roda, os botões direito (sobre uma capa), central e laterais e o tempo para seleção pelo ponteiro. Há uma área de teste em cada categoria de acessórios.
 - O volume dos sete efeitos, o som de navegação e a redução de animações são ajustes gerais.
 - Em um jogo, abra os três pontos e escolha **Configurar acessórios** para criar um perfil com uma cópia dos controles gerais. Os ajustes são independentes até escolher **Usar ajustes gerais**. É possível salvar também o acessório preferido. A configuração dos comandos durante a partida depende de cada jogo.
+
+### Testar um acessório
+
+1. Conecte o dispositivo por USB com suporte a dados ou emparelhe pelo Bluetooth do Android. No caso de cabo, o telefone deve oferecer suporte ao periférico e pode exigir um adaptador OTG.
+2. Abra **Configurações → Controle**, **Teclado** ou **Mouse**. Confira o nome informado pelo Android e abra **Testar**. Mova o analógico, use as teclas ou gire a roda. Use Voltar para sair do teste.
+3. Repita desconectando e reconectando o dispositivo. Se o analógico se mover sozinho, aumente aos poucos a zona morta. O launcher só recebe eventos direcionados à sua janela. Alguns fabricantes reservam botões e atalhos ao sistema.
 
 ## Compilar
 

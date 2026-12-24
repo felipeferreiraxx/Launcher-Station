@@ -10,15 +10,25 @@ public final class InputRules {
         REPEAT(0,"Velocidade do direcional",1,"Lenta","Normal","Rápida"),
         STICK(0,"Analógico para navegar",0,"Esquerdo","Direito","Desativado"),
         SHOULDERS(0,"Alternar abas com L1 e R1",1,"Não","Sim"),
+        INVERT_X(0,"Inverter horizontal do analógico",0,"Não","Sim"),
+        INVERT_Y(0,"Inverter vertical do analógico",0,"Não","Sim"),
+        TRIGGERS(0,"Gatilhos L2 e R2",0,"Trocar jogo","Trocar aba","Desativados"),
+        PAD_X(0,"X / Quadrado",0,actions()), PAD_Y(0,"Y / Triângulo",1,actions()),
+        PAD_START(0,"Start / Options",2,actions()), PAD_SELECT(0,"Select / Create",3,actions()),
+        L3(0,"Clique no analógico esquerdo",4,actions()), R3(0,"Clique no analógico direito",5,actions()),
         WASD(1,"Navegar com W, A, S e D",0,"Não","Sim"),
         KEY_SPEED(1,"Repetição das teclas",1,"Lenta","Normal","Rápida"),
         PLAY(1,"Jogar",'J'), FAVORITE(1,"Favoritar",'F'),
         ADD(1,"Adicionar à biblioteca",'P'), MENU(1,"Menu rápido",'M'),
+        TABS(1,"Trocar abas com Tab e Shift + Tab",1,"Não","Sim"),
         WHEEL(2,"Trocar jogo com a roda",1,"Não","Sim"),
         REVERSE(2,"Inverter roda",0,"Não","Sim"),
         WHEEL_SPEED(2,"Velocidade da rolagem",1,"Lenta","Normal","Rápida"),
         HOVER(2,"Selecionar com o ponteiro",0,"Não","Sim"),
         RIGHT(2,"Botão direito",0,"Opções do jogo","Menu rápido","Sistema"),
+        DWELL(2,"Tempo sobre a capa",0,"Normal","Imediato","Longo"),
+        MIDDLE(2,"Botão do meio",2,actions()),
+        SIDE(2,"Botões laterais",0,"Trocar jogo","Trocar aba","Sistema"),
         MUTE(3,"Silenciar efeitos",0,"Não","Sim"),
         LEVEL(3,"Volume dos efeitos",65),
         NAV(3,"Som de navegação",1,"Não","Sim"),
@@ -29,6 +39,9 @@ public final class InputRules {
         DEMO(4,"Mostrar jogo da memória",1,"Não","Sim"),
         DIM(4,"Brilho do fundo",0,"Natural","Suave","Escuro"),
         FOCUS(4,"Destacar seleção",1,"Não","Sim");
+        private static String[] actions(){
+            return new String[]{"Opções","Favoritar","Menu rápido","Pesquisar","Configurações","Jogar","Desativado"};
+        }
         public final String label;
         public final int group,initial;
         final String[] names;
@@ -51,7 +64,7 @@ public final class InputRules {
         }
     }
     public static boolean accepted(int key){
-        return key>='A'&&key<='Z'&&"WASD".indexOf(key)<0;
+        return key>='0'&&key<='9'||key>='A'&&key<='Z'&&"WASD".indexOf(key)<0;
     }
     public static int interval(int speed){return speed==0?340:speed==2?98:205;}
     public static int direction(float x,float y,int zone){
@@ -59,6 +72,18 @@ public final class InputRules {
         if(Math.max(Math.abs(x),Math.abs(y))<Option.ZONE.check(zone)/100f)return 0;
         if(Math.abs(x)>Math.abs(y))return x<0?-1:1;
         return y<0?-2:2;
+    }
+    public static int stick(float hatX,float hatY,float x,float y,int stick,int zone,boolean flipX,boolean flipY){
+        int hat=direction(hatX,hatY,35);
+        if(hat!=0||stick==2)return hat;
+        return direction(flipX?-x:x,flipY?-y:y,zone);
+    }
+    public static boolean pressed(float amount,boolean wasDown){
+        return Float.isFinite(amount)&&amount>=(wasDown?.35f:.62f);
+    }
+    public static int scroll(float vertical,float horizontal,boolean reverse){
+        if(!Float.isFinite(vertical)||!Float.isFinite(horizontal))return 0;
+        return wheel(Math.abs(horizontal)>Math.abs(vertical)?-horizontal:vertical,reverse);
     }
     public static int wheel(float delta,boolean reverse){
         if(!Float.isFinite(delta)||delta==0)return 0;

@@ -15,6 +15,14 @@ class RulesTest {
         check(!include(null,"self",true,true,false));
         check(!include("","self",true,true,false));
         check(!include("g","self",true,true,true));
+        for(String pkg:new String[]{"com.mojang.minecraftpe","com.roblox.client","com.supercell.clashroyale",
+            "com.supercell.clashofclans","com.supercell.brawlstars","com.dts.freefireth","com.dts.freefiremax","com.tencent.ig",
+            "com.activision.callofduty.shooter","com.epicgames.fortnite","com.kiloo.subwaysurf","com.Psyonix.RL2D"}){
+            check(include(pkg,"self",false,false,false));
+            check(!include(pkg,"self",false,true,true));
+            check(!include(pkg+".unrelated","self",false,false,false));
+            check(!known(pkg));
+        }
         var seen = new HashSet<String>();
         for (String[] g : CATALOG) {
             check(seen.add(g[1]));

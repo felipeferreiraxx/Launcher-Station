@@ -19,7 +19,11 @@ final class ConsoleMenu {
     private int dp(int n){return a.dp(n);}
     ConsoleMenu(MainActivity host){
         a=host;
-        dialog=new Dialog(a,android.R.style.Theme_Material_NoActionBar);
+        dialog=new Dialog(a,android.R.style.Theme_Material_NoActionBar){
+            @Override public boolean dispatchGenericMotionEvent(MotionEvent e){
+                return e.isFromSource(InputDevice.SOURCE_CLASS_JOYSTICK)&&a.input.motion(e)||super.dispatchGenericMotionEvent(e);
+            }
+        };
         dialog.requestWindowFeature(Window.FEATURE_NO_TITLE);
         body=new LinearLayout(a);body.setOrientation(LinearLayout.VERTICAL);
         body.setPadding(dp(16),dp(10),dp(16),dp(14));
@@ -50,12 +54,18 @@ final class ConsoleMenu {
         if(bottom)w.addFlags(WindowManager.LayoutParams.FLAG_FULLSCREEN);
         w.setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE);
         dialog.setOnCancelListener(d->a.tone(a.backSound));
-        dialog.setOnDismissListener(d->{if(a.dialog==dialog)a.dialog=null;});
+        dialog.setOnDismissListener(d->{a.input.release();if(a.dialog==dialog)a.dialog=null;});
         dialog.setOnKeyListener((d,code,k)->{
+            code=AccessoryInput.normalize(code);
             if(code==KeyEvent.KEYCODE_ESCAPE||code==KeyEvent.KEYCODE_BUTTON_B||code==KeyEvent.KEYCODE_BUTTON_A){
                 if(k.getAction()==KeyEvent.ACTION_UP){
-                    if(code==KeyEvent.KEYCODE_ESCAPE||(code==KeyEvent.KEYCODE_BUTTON_B)!=(a.option(SWAP)==1))back();
-                    else{View f=dialog.getCurrentFocus();if(f!=null)f.performClick();}
+                    code=AccessoryInput.normalize(code);
+            if(code==KeyEvent.KEYCODE_ESCAPE||(code==KeyEvent.KEYCODE_BUTTON_B)!=(a.option(SWAP)==1))back();
+                    else{
+                        View f=dialog.getCurrentFocus();
+                        if(f!=null&&f.isClickable()&&!(f instanceof ListView))f.performClick();
+                        else a.sendDirection(KeyEvent.KEYCODE_DPAD_CENTER);
+                    }
                 }
                 return true;
             }

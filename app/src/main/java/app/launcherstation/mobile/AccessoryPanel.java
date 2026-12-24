@@ -21,7 +21,19 @@ final class AccessoryPanel extends FrameLayout {
     Option binding;
     boolean testing;
     TextView feedback;
-    TextView active;
+    TextView active,connected;
+    void devices(){
+        if(connected!=null&&section<3)connected.setText(host.input.devices(section));
+    }
+    private void status(){
+        connected=host.label(content,"",12,0xff9fe6ff);
+        connected.setSingleLine(true);connected.setEllipsize(android.text.TextUtils.TruncateAt.END);
+        devices();
+    }
+    private void bluetooth(){
+        try{host.startActivity(new android.content.Intent(android.provider.Settings.ACTION_BLUETOOTH_SETTINGS));}
+        catch(RuntimeException unavailable){host.tip("Abra o Bluetooth nos ajustes do Android.");}
+    }
     final int[] icons={R.drawable.ic_pad,R.drawable.ic_keyboard,R.drawable.ic_mouse,R.drawable.ic_volume,R.drawable.ic_display};
 
     AccessoryPanel(MainActivity host,String game,String title,int initial){
@@ -125,7 +137,7 @@ final class AccessoryPanel extends FrameLayout {
     }
     void show(int group){
         if(group<0||group>=entries.length||entries[group]==null)return;
-        preview++;section=group;binding=null;testing=false;feedback=null;
+        host.input.release();connected=null;preview++;section=group;binding=null;testing=false;feedback=null;
         content.removeAllViews();body.scrollTo(0,0);
         for(int i=0;i<entries.length;i++)if(entries[i]!=null){
             boolean selected=i==group;
@@ -171,12 +183,19 @@ final class AccessoryPanel extends FrameLayout {
             line("Criar ajustes para este jogo",()->{prefs.setCustom(game,true);show(group);});
             return;
         }
-        for(Option o:Option.values())if(o.group==group)addOption(o);
+        if(group<3)status();
         if(group<3&&getResources().getConfiguration().screenWidthDp>=680){
             LinearLayout buttons=new LinearLayout(host);content.addView(buttons);
             tool(buttons,"Testar "+SECTIONS[group].toLowerCase(java.util.Locale.ROOT),R.drawable.ic_tune,()->beginTest());
             tool(buttons,"Restaurar padrão",R.drawable.ic_reset,()->{prefs.reset(game,group);show(group);});
         }else if(group<3)line("Testar "+SECTIONS[group].toLowerCase(java.util.Locale.ROOT),()->beginTest());
+        if(group==4){
+            text(host.scanFailed?"Falha ao buscar aplicativos. Tente atualizar.":"Jogos instalados na biblioteca  ·  "+host.installedCount());
+            line("Atualizar jogos",()->{host.closeSettings();host.scan();});
+            line("Adicionar jogo que não apareceu",()->{host.closeSettings();host.lookup(true);});
+        }
+        for(Option o:Option.values())if(o.group==group)addOption(o);
+        if(group<3)line("Abrir Bluetooth do Android",this::bluetooth);
         if(group==3)line("Ouvir efeitos",()->{
             if(host.option(MUTE)>0||host.option(LEVEL)==0){host.tip("Ative o som e aumente o volume.");return;}
             int[] clips={host.move,host.click,host.openSound,host.backSound,host.starSound,host.tabSound,host.bootSound};
@@ -186,10 +205,10 @@ final class AccessoryPanel extends FrameLayout {
                 postDelayed(()->{if(token==preview&&isAttachedToWindow()&&section==3&&host.hasWindowFocus())host.tone(clip);},450L*(i+1));
             }
         });
-        if(group==4)line("Atualizar jogos",()->{host.closeSettings();host.scan();});
+
         if(group>=3||getResources().getConfiguration().screenWidthDp<680)line("Restaurar padrão",()->{prefs.reset(game,group);show(group);});
         if(!game.isEmpty())line("Usar ajustes gerais",()->{prefs.setCustom(game,false);show(group);});
-        if(group<3)text("Estes ajustes valem no launcher. Cada jogo tem seus próprios comandos.");
+        if(group<3)text("Jogos externos usam os próprios comandos. Para conexão com fio, use uma porta USB compatível com dados.");
     }
     private void tool(LinearLayout buttons,String label,int icon,Runnable action){
         Button button=host.action(buttons,label,false,action);
@@ -201,7 +220,7 @@ final class AccessoryPanel extends FrameLayout {
         host.focusStyle(button,0x18d3e7ff,0,22);
     }
     void beginTest(){
-        cancelBinding();testing=true;content.removeAllViews();
+        host.input.release();cancelBinding();testing=true;content.removeAllViews();status();
         text("Teste de "+SECTIONS[section]+". Use Voltar para encerrar.");
         feedback=host.label(content,"Aguardando entrada…",19,0xffa4e8ff);
         line("Encerrar teste",()->show(section)).requestFocus();
@@ -257,7 +276,7 @@ final class AccessoryPanel extends FrameLayout {
             line.setOnClickListener(v->{
                 host.tone(host.click);cancelBinding();
                 if(o.isKey()){
-                    binding=o;active=value;value.setText("Pressione uma letra");
+                    binding=o;active=value;value.setText("Letra ou número");
                 }else{
                     int next=(prefs.get(game,o)+1)%o.names.length;
                     prefs.put(game,o,next);value.setText(o.display(next));
@@ -291,16 +310,17 @@ final class AccessoryPanel extends FrameLayout {
         }
         if(binding!=null){
             if(key.getAction()==KeyEvent.ACTION_DOWN && key.getRepeatCount()==0){
-                if(KeyEvent.isGamepadButton(code)){cancelBinding();return true;}
+                if(key.isAltPressed()||key.isCtrlPressed()||key.isMetaPressed()||KeyEvent.isGamepadButton(code)){cancelBinding();return true;}
                 int val=Character.toUpperCase(key.getUnicodeChar());
                 if(prefs.put(game,binding,val)){host.tone(host.click);cancelBinding();}
-                else host.tip("Escolha outra letra livre. W, A, S e D são reservadas.");
+                else host.tip("Use uma letra ou número livre. W, A, S e D são reservadas.");
             }
             return true;
         }
-        if(testing && (section==1||section==0&&KeyEvent.isGamepadButton(code))){
+        if(testing && (section==1||section==0&&(KeyEvent.isGamepadButton(code)||
+                code>=KeyEvent.KEYCODE_DPAD_UP&&code<=KeyEvent.KEYCODE_DPAD_CENTER))){
             if(key.getAction()==KeyEvent.ACTION_DOWN){
-                if(code==KeyEvent.KEYCODE_BUTTON_B)previous();
+                if(AccessoryInput.normalize(code)==KeyEvent.KEYCODE_BUTTON_B)previous();
                 else feedback.setText(KeyEvent.keyCodeToString(code).replace("KEYCODE_",""));
             }
             return true;
@@ -310,16 +330,23 @@ final class AccessoryPanel extends FrameLayout {
     boolean motion(MotionEvent e){
         if(!testing)return false;
         if(section==0&&e.isFromSource(InputDevice.SOURCE_CLASS_JOYSTICK)){
-            int x=host.option(STICK)==1?MotionEvent.AXIS_Z:MotionEvent.AXIS_X;
-            int y=host.option(STICK)==1?MotionEvent.AXIS_RZ:MotionEvent.AXIS_Y;
-            feedback.setText("X  "+Math.round(e.getAxisValue(x)*100)+"%     Y  "+Math.round(e.getAxisValue(y)*100)+"%");
+            boolean right=host.option(STICK)==1;
+            feedback.setText((right?"Direito":"Esquerdo")+"     X  "+Math.round(AccessoryInput.axis(e,right,false)*100)+"%     Y  "+
+                Math.round(AccessoryInput.axis(e,right,true)*100)+"%\nL2  "+Math.round(AccessoryInput.pressure(e,0)*100)+
+                "%     R2  "+Math.round(AccessoryInput.pressure(e,1)*100)+"%     Direcional  "+
+                Math.round(e.getAxisValue(MotionEvent.AXIS_HAT_X))+" / "+Math.round(e.getAxisValue(MotionEvent.AXIS_HAT_Y)));
             return true;
         }
         if(section==2&&e.isFromSource(InputDevice.SOURCE_MOUSE)){
-            float wheel=e.getAxisValue(MotionEvent.AXIS_VSCROLL);
-            feedback.setText(wheel!=0?(wheel>0?"Roda para cima":"Roda para baixo"):
-                "X  "+Math.round(e.getX())+"    Y  "+Math.round(e.getY())+"    Botão  "+e.getButtonState());
-            return e.getAction()==MotionEvent.ACTION_SCROLL;
+            float wheel=e.getAxisValue(MotionEvent.AXIS_VSCROLL),side=e.getAxisValue(MotionEvent.AXIS_HSCROLL);
+            int b=e.getButtonState()|e.getActionButton();
+            String name=(b&MotionEvent.BUTTON_PRIMARY)!=0?"Esquerdo":(b&MotionEvent.BUTTON_SECONDARY)!=0?"Direito":
+                (b&MotionEvent.BUTTON_TERTIARY)!=0?"Meio":(b&MotionEvent.BUTTON_BACK)!=0?"Lateral anterior":
+                (b&MotionEvent.BUTTON_FORWARD)!=0?"Lateral seguinte":"Ponteiro";
+            if(e.getActionMasked()!=MotionEvent.ACTION_UP&&e.getActionMasked()!=MotionEvent.ACTION_BUTTON_RELEASE)
+                feedback.setText(wheel!=0?(wheel>0?"Roda para cima":"Roda para baixo"):side!=0?(side>0?"Roda para a direita":"Roda para a esquerda"):
+                    name+"     X  "+Math.round(e.getX())+"    Y  "+Math.round(e.getY()));
+            return e.getActionMasked()==MotionEvent.ACTION_SCROLL||e.getActionMasked()==MotionEvent.ACTION_BUTTON_PRESS&&b!=MotionEvent.BUTTON_PRIMARY;
         }
         return false;
     }
