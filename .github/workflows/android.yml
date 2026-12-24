@@ -17,7 +17,17 @@ jobs:
         run: bash checks/check.sh
       - name: Instalar SDK e validar o Gradle
         run: |
-          sdkmanager 'platforms;android-36' 'build-tools;35.0.0'
+          set -euo pipefail
+          sdk="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-/usr/local/lib/android/sdk}}"
+          if [[ ! -f "$sdk/platforms/android-36/android.jar" || ! -x "$sdk/build-tools/35.0.0/aapt2" ]]; then
+            manager="$(command -v sdkmanager || true)"
+            if [[ -z "$manager" ]]; then
+              manager="$(find "$sdk/cmdline-tools" -name sdkmanager -type f -executable | sort -V | tail -1)"
+            fi
+            test -x "$manager" || { echo "::error::SDK Android incompleto. Verifique as ferramentas de linha de comando."; exit 1; }
+            "$manager" --sdk_root="$sdk" 'platforms;android-36' 'build-tools;35.0.0'
+          fi
+          echo "ANDROID_HOME=$sdk" >> "$GITHUB_ENV"
           cd "$RUNNER_TEMP"
           curl -fLsS --retry 2 https://services.gradle.org/distributions/gradle-8.13-bin.zip -o gradle.zip
           echo '20f1b1176237254a6fc204d8434196fa11a4cfb387567519c61556e8710aed78  gradle.zip' | sha256sum -c -
