@@ -1,0 +1,177 @@
+package app.launcherstation.mobile;
+
+import android.app.Dialog;
+import android.graphics.*;
+import android.graphics.drawable.*;
+import android.text.*;
+import android.view.*;
+import android.widget.*;
+import java.util.*;
+import java.util.function.IntConsumer;
+import static app.launcherstation.mobile.InputRules.Option.*;
+import static app.launcherstation.mobile.MainActivity.Entry;
+
+/** Short-lived overlay that preserves the selected cover and input focus. */
+final class ConsoleMenu {
+    final MainActivity a;
+    final Dialog dialog;
+    final LinearLayout body;
+    private int dp(int n){return a.dp(n);}
+    ConsoleMenu(MainActivity host){
+        a=host;
+        dialog=new Dialog(a,android.R.style.Theme_Material_NoActionBar);
+        dialog.requestWindowFeature(Window.FEATURE_NO_TITLE);
+        body=new LinearLayout(a);body.setOrientation(LinearLayout.VERTICAL);
+        body.setPadding(dp(16),dp(10),dp(16),dp(14));
+    }
+    void show(boolean bottom){
+        a.tone(a.openSound);
+        a.dialog=dialog;
+        FrameLayout frame=new FrameLayout(a);
+        frame.setBackgroundColor(bottom?0x48020a16:0x89020a16);
+        frame.setOnClickListener(v->back());
+        body.setClickable(true);
+        GradientDrawable surface=new GradientDrawable(GradientDrawable.Orientation.TL_BR,
+            new int[]{0xf420354e,0xfa0f1e33,0xfc081321});
+        surface.setStroke(dp(1),0x35d3e7ff);surface.setCornerRadius(dp(19));
+        body.setBackground(surface);
+        int max=a.getResources().getConfiguration().screenWidthDp;
+        int width=bottom?Math.min(760,max-44):Math.min(466,max-38);
+        FrameLayout.LayoutParams params=new FrameLayout.LayoutParams(dp(width),-2,
+            bottom?Gravity.BOTTOM|Gravity.CENTER_HORIZONTAL:Gravity.CENTER);
+        params.bottomMargin=bottom?dp(14):0;
+        frame.addView(body,params);
+        dialog.setContentView(frame);
+        Window w=dialog.getWindow();
+        w.setBackgroundDrawable(new ColorDrawable(0x00000000));
+        w.setStatusBarColor(Color.TRANSPARENT);
+        w.setNavigationBarColor(Color.TRANSPARENT);
+        w.addFlags(WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE);
+        if(bottom)w.addFlags(WindowManager.LayoutParams.FLAG_FULLSCREEN);
+        w.setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE);
+        dialog.setOnCancelListener(d->a.tone(a.backSound));
+        dialog.setOnDismissListener(d->{if(a.dialog==dialog)a.dialog=null;});
+        dialog.setOnKeyListener((d,code,k)->{
+            if(code==KeyEvent.KEYCODE_ESCAPE||code==KeyEvent.KEYCODE_BUTTON_B||code==KeyEvent.KEYCODE_BUTTON_A){
+                if(k.getAction()==KeyEvent.ACTION_UP){
+                    if(code==KeyEvent.KEYCODE_ESCAPE||(code==KeyEvent.KEYCODE_BUTTON_B)!=(a.option(SWAP)==1))back();
+                    else{View f=dialog.getCurrentFocus();if(f!=null)f.performClick();}
+                }
+                return true;
+            }
+            return false;
+        });
+        dialog.show();
+        w.setLayout(-1,-1);
+        a.immersive(w);
+        w.clearFlags(WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE);
+        w.getDecorView().post(()->{if(dialog.isShowing())a.immersive(w);});
+        if(a.option(REDUCE)==0){
+            body.setTranslationY(dp(bottom?47:17));body.setAlpha(.25f);
+            body.animate().translationY(0).alpha(1).setDuration(160).start();
+        }
+    }
+    void back(){a.tone(a.backSound);dialog.dismiss();}
+    void heading(String label){
+        LinearLayout row=new LinearLayout(a);
+        row.setGravity(Gravity.CENTER_VERTICAL);
+        TextView title=a.label(row,label,21,0xfff6f9ff);
+        title.setMaxLines(1);title.setEllipsize(TextUtils.TruncateAt.END);
+        title.setLayoutParams(new LinearLayout.LayoutParams(0,-2,1));
+        ImageButton x=new ImageButton(a);
+        x.setContentDescription("Voltar");x.setImageResource(R.drawable.ic_close);
+        x.setScaleType(ImageView.ScaleType.FIT_CENTER);x.setPadding(dp(11),dp(11),dp(11),dp(11));
+        x.setSoundEffectsEnabled(false);x.setOnClickListener(v->back());
+        a.focusStyle(x,0x12ffffff,0,24);
+        row.addView(x,new LinearLayout.LayoutParams(dp(41),dp(41)));
+        body.addView(row);
+    }
+    void options(String title,String[] labels,int[] icons,IntConsumer chosen){
+        heading(title);
+        ScrollView scroller=new ScrollView(a);
+        LinearLayout list=new LinearLayout(a);list.setOrientation(LinearLayout.VERTICAL);
+        scroller.addView(list);body.addView(scroller,new LinearLayout.LayoutParams(-1,-2));
+        for(int i=0;i<labels.length;i++){
+            int id=i;
+            Button b=a.action(list,labels[i],false,()->{dialog.dismiss();chosen.accept(id);});
+            b.setGravity(Gravity.CENTER_VERTICAL|Gravity.START);
+            b.setCompoundDrawablePadding(dp(14));
+            b.setCompoundDrawablesWithIntrinsicBounds(icons[i],0,R.drawable.ic_chevron,0);
+            b.setMinHeight(dp(44));b.getLayoutParams().width=-1;
+            a.focusStyle(b,0x0cffffff,0,9);
+        }
+        show(false);
+    }
+    void quick(){
+        String[] names={"Jogos","Biblioteca","Explorar","Acessórios","Som","Atualizar"};
+        int[] symbols={R.drawable.ic_home,R.drawable.ic_library,R.drawable.ic_bag,R.drawable.ic_pad,R.drawable.ic_volume,R.drawable.ic_refresh};
+        heading("Menu rápido");
+        HorizontalScrollView sc=new HorizontalScrollView(a);sc.setFillViewport(true);sc.setHorizontalScrollBarEnabled(false);
+        LinearLayout row=new LinearLayout(a);row.setGravity(Gravity.CENTER);
+        sc.addView(row);body.addView(sc);
+        for(int i=0;i<names.length;i++){
+            int n=i;
+            Button b=a.action(row,names[i],false,()->{
+                dialog.dismiss();
+                if(n<3)a.tab(n);
+                else if(n==3)a.settings();
+                else if(n==4)a.openSettings("","",3);
+                else{a.scan();a.tip("Atualizando a biblioteca");}
+            });
+            b.setTextSize(13);b.setPadding(dp(5),dp(13),dp(5),dp(12));
+            b.setGravity(Gravity.CENTER);b.setCompoundDrawablePadding(dp(8));
+            b.setCompoundDrawablesWithIntrinsicBounds(0,symbols[i],0,0);
+            LinearLayout.LayoutParams p=(LinearLayout.LayoutParams)b.getLayoutParams();
+            p.width=dp(87);p.weight=1;
+            a.focusStyle(b,i==a.page?0x375d9fcc:0x0bffffff,0,13);
+        }
+        show(true);
+    }
+    void lookup(boolean add){
+        heading(add?"Adicionar jogo":"Pesquisar jogos");
+        EditText search=new EditText(a);
+        search.setTypeface(a.regular);search.setHint(add?"Nome do aplicativo":"Nome do jogo");
+        search.setSingleLine();search.setTextColor(Color.WHITE);search.setHintTextColor(0xaaffffff);
+        search.setTextSize(16);
+        search.setInputType(InputType.TYPE_CLASS_TEXT|InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS);
+        search.setImeOptions(android.view.inputmethod.EditorInfo.IME_FLAG_NO_EXTRACT_UI);
+        body.addView(search,new LinearLayout.LayoutParams(-1,dp(48)));
+        ListView list=new ListView(a);list.setDivider(null);
+        int height=Math.max(96,Math.min(306,a.getResources().getConfiguration().screenHeightDp-162));
+        body.addView(list,new LinearLayout.LayoutParams(-1,dp(height)));
+        ArrayList<Entry> data=new ArrayList<>(add?a.all:a.games);
+        ArrayList<Entry> visible=new ArrayList<>();
+        ArrayAdapter<String> adapter=new ArrayAdapter<String>(a,android.R.layout.simple_list_item_1,new ArrayList<>()){
+            @Override public View getView(int i,View recycled,ViewGroup parent){
+                TextView t=(TextView)super.getView(i,recycled,parent);t.setTextColor(Color.WHITE);t.setTextSize(14);
+                t.setTypeface(a.regular);t.setMaxLines(2);t.setEllipsize(TextUtils.TruncateAt.END);
+                return t;
+            }
+        };
+        list.setAdapter(adapter);
+        Runnable filter=()->{
+            visible.clear();adapter.setNotifyOnChange(false);adapter.clear();
+            String key=search.getText().toString().trim().toLowerCase(Locale.ROOT);
+            for(Entry e:data)if(e.title.toLowerCase(Locale.ROOT).contains(key)||(add&&e.id.contains(key))){
+                visible.add(e);
+                adapter.add(e.title+(add?"   ·   "+(e.theme<0?e.id:"Tema incluído"):""));
+            }
+            if(visible.isEmpty())adapter.add("Nenhum resultado");
+            adapter.notifyDataSetChanged();
+        };
+        search.addTextChangedListener(new TextWatcher(){
+            public void beforeTextChanged(CharSequence s,int start,int count,int after){}
+            public void onTextChanged(CharSequence s,int start,int before,int count){filter.run();}
+            public void afterTextChanged(Editable value){}
+        });
+        filter.run();
+        list.setOnItemClickListener((parent,v,i,id)->{
+            if(i>=visible.size())return;
+            Entry e=visible.get(i);
+            if(add)a.prefs.edit().putBoolean("add."+e.id,true).remove("hide."+e.id).apply();
+            dialog.dismiss();a.tone(a.click);
+            a.selected=e.id;a.libraryFilter=0;a.tab(0);
+        });
+        show(false);
+    }
+}

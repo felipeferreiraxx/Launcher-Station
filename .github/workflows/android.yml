@@ -39,7 +39,7 @@ jobs:
             echo "O aplicativo passou a solicitar permissões. Verifique o manifesto."
             exit 1
           fi
-          sha256sum "$apk"
+          python3 checks/verify_apk.py "$apk"
       - name: Android Lint
         run: '"$RUNNER_TEMP/gradle-8.13/bin/gradle" --no-daemon :app:lintDebug'
       - name: Disponibilizar APK de desenvolvimento

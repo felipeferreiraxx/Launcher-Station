@@ -8,7 +8,8 @@ import java.util.Random;
 /** A small game embedded in the activity. Does not open another app. */
 final class PairPanel extends ScrollView {
     static final String ID="@pairs", NAME="Pares Estelares";
-    private static final int[] COVERS={R.drawable.card0,R.drawable.card1,R.drawable.card2,R.drawable.card3};
+    private final int theme;
+    private final String gameId;
     private final MainActivity host;
     private final ImageButton[] cards=new ImageButton[PairRound.SIZE];
     private final TextView status;
@@ -18,6 +19,8 @@ final class PairPanel extends ScrollView {
     PairPanel(MainActivity activity,int[] saved){
         super(activity);
         host=activity;
+        MainActivity.Entry e=host.current();
+        theme=StationHome.scene(e);gameId=e==null?ID:e.id;
         round=PairRound.restore(saved);
         setFillViewport(true);
         setBackgroundColor(0xac04101e);
@@ -29,7 +32,7 @@ final class PairPanel extends ScrollView {
         LinearLayout top=new LinearLayout(host);top.setGravity(Gravity.CENTER);
         column.addView(top);
         host.action(top,"Voltar",false,host::closePairs);
-        host.label(top,NAME,21,Color.WHITE);
+        host.label(top,StationHome.NAMES[theme]+"   ·   Memória",19,Color.WHITE);
         status=host.label(column,"",16,0xffabecff);
         status.setGravity(Gravity.CENTER);
         status.setAccessibilityLiveRegion(ACCESSIBILITY_LIVE_REGION_POLITE);
@@ -64,7 +67,11 @@ final class PairPanel extends ScrollView {
         if(!round.flip(pos))return;
         host.tone(round.pairs()>before?host.starSound:host.click);
         refresh();
-        if(round.won())again.requestFocus();
+        if(round.won()){
+            String key="wins."+gameId;
+            host.prefs.edit().putInt(key,host.prefs.getInt(key,0)+1).apply();
+            again.requestFocus();
+        }
     }
     private void concealPair(){
         if(!isAttachedToWindow())return;
@@ -74,7 +81,7 @@ final class PairPanel extends ScrollView {
         removeCallbacks(hide);
         for(int i=0;i<cards.length;i++){
             int face=round.visible(i);
-            cards[i].setImageResource(face<0?R.drawable.station:COVERS[face]);
+            cards[i].setImageResource(face<0?R.drawable.station:StationHome.COVERS[(face+theme)%StationHome.COVERS.length]);
             cards[i].setContentDescription("Carta "+(i+1)+(face<0?", fechada":", figura "+(face+1)));
         }
         status.setText((round.won()?"Você venceu!":round.turns()==0?"Encontre os quatro pares":round.pairs()+" de 4 pares")+

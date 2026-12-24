@@ -20,5 +20,6 @@ assert root.find('application').get(a+'allowBackup')=='false'
 assert root.find('application').get(a+'usesCleartextTraffic')=='false'
 assert len(root.findall('application/activity'))==1
 assert root.find('application').get(a+'enableOnBackInvokedCallback')=='true'
-print('7 verificações do manifesto aprovadas')
+assert root.find('application/activity').get(a+'screenOrientation')=='sensorLandscape'
+print('8 verificações do manifesto aprovadas')
 PY

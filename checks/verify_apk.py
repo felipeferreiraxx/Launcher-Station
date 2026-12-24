@@ -1,0 +1,60 @@
+"""Static checks for Launcher Station, including upgrades that keep the same test signer."""
+from pathlib import Path
+import argparse, hashlib, io, re, subprocess, wave, zipfile
+import os
+
+def run(tool,*args):
+    folder=Path(os.environ['ANDROID_HOME'])/'build-tools'/'35.0.0'
+    return subprocess.check_output([str(folder/tool),*map(str,args)],text=True,stderr=subprocess.STDOUT)
+
+def expect(cond,why):
+    if not cond: raise RuntimeError(why)
+
+def inspect(apk):
+    report=run('apksigner','verify','--verbose','--print-certs',apk)
+    expect('Verified using v2 scheme (APK Signature Scheme v2): true' in report,"assinatura v2 inválida")
+    signer=re.search(r'Signer #1 certificate SHA-256 digest: ([0-9a-f]{64})',report).group(1)
+    run('zipalign','-c','4',apk)
+    badging=run('aapt2','dump','badging',apk)
+    expect("package: name='app.launcherstation.mobile'" in badging,"identificador mudou")
+    expect("launchable-activity: name='app.launcherstation.mobile.MainActivity'" in badging,"sem atividade principal")
+    expect("minSdkVersion:'26'" in badging or "sdkVersion:'26'" in badging,"Android mínimo incorreto")
+    expect("targetSdkVersion:'36'" in badging,"SDK alvo incorreto")
+    expect("uses-permission" not in run('aapt2','dump','permissions',apk),"permissão inesperada")
+    return signer,int(re.search("versionCode='([0-9]+)'",badging).group(1))
+
+def main():
+    parser=argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('apk',type=Path)
+    parser.add_argument('--previous',type=Path)
+    args=parser.parse_args()
+    signer,code=inspect(args.apk)
+    if args.previous:
+        old,previous=inspect(args.previous)
+        expect(signer==old and code>previous,"certificado diferente ou versão não crescente")
+        print('Mesmo certificado, código de versão',previous,'→',code)
+    with zipfile.ZipFile(args.apk) as pkg:
+        expect(pkg.testzip() is None,"CRC inválido")
+        files=set(pkg.namelist())
+        expect('classes.dex' in files,"DEX ausente")
+        expect(not any(f.endswith(('.p12','.keystore','.pem','.jks','.apk','.aab')) for f in files),'arquivo privado ou instalador aninhado')
+        unique=set()
+        for name in ('move','confirm','panel','back','favorite'):
+            key='res/raw/'+name+'.wav'
+            expect(pkg.getinfo(key).compress_type==zipfile.ZIP_STORED,key+' não acessível diretamente pelo SoundPool')
+            data=pkg.read(key)
+            with wave.open(io.BytesIO(data)) as wav:
+                expect(wav.getnframes()>0 and wav.getnchannels() in (1,2) and wav.getsampwidth()==2,'PCM inválido')
+                expect(wav.getnframes()*wav.getsampwidth()*wav.getnchannels()<1000000,'efeito longo')
+                expect(any(wav.readframes(wav.getnframes())), 'efeito silencioso')
+            unique.add(hashlib.sha256(data).digest())
+        expect(len(unique)==5,'efeitos repetidos')
+        covers=['card'+str(n) for n in range(9)]
+        scenes=['cosmos']+['bg'+str(n) for n in range(1,8)]
+        for name in covers+scenes+['wave','mouse','pad','keyboard']:
+            key=next(f for f in files if f.endswith('/'+name+'.webp'))
+            expect(pkg.read(key)[8:12]==b'WEBP','arte inválida')
+        print('Assinatura, integridade, alinhamento, permissões, 5 efeitos e 21 imagens verificados.')
+        print('SHA-256',hashlib.sha256(args.apk.read_bytes()).hexdigest())
+
+if __name__=='__main__': main()
