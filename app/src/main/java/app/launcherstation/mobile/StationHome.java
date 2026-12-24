@@ -31,11 +31,6 @@ final class StationHome extends FrameLayout {
         R.drawable.card4,R.drawable.card5,R.drawable.card6,R.drawable.card7};
     static final int[] SCENES={R.drawable.cosmos,R.drawable.bg1,R.drawable.bg2,R.drawable.bg3,
         R.drawable.bg4,R.drawable.bg5,R.drawable.bg6,R.drawable.bg7};
-    static int scene(Entry e){
-        if(e==null)return 0;
-        if(e.theme>=0)return e.theme;
-        return 1+Math.floorMod(e.id.hashCode(),7);
-    }
     static final class Shade extends View {
         private final Paint p=new Paint();
         private LinearGradient vertical,horizontal;
@@ -89,7 +84,7 @@ final class StationHome extends FrameLayout {
     private TextView play;
     StationHome(MainActivity a){
         super(a);h=a;feature=new FrameLayout(a);
-        setClipToPadding(false);setClipChildren(false);
+        setClipToPadding(false);setClipChildren(true);
     }
     private int u(float value){return Math.round(unit*value);}
     @Override protected void onSizeChanged(int width,int height,int oldW,int oldH){
@@ -201,7 +196,13 @@ final class StationHome extends FrameLayout {
         }
         top();
         if(h.page==0){
-            if(h.games.isEmpty())empty();
+            if(h.games.isEmpty()){
+                if(h.loaded)empty();
+                else{
+                    TextView status=text("Carregando sua biblioteca…",15,PALE,false);
+                    status.setGravity(Gravity.CENTER);put(this,status,0,ht/2-u(20),w,u(40));
+                }
+            }
             else{
                 buildRail();put(this,feature,0,0,-1,-1);feature.setClickable(false);
                 updateSelection(false);
@@ -216,7 +217,7 @@ final class StationHome extends FrameLayout {
         interactive(quick,"Menu rápido",0,0,u(13),h::quick);
         put(this,quick,edge-u(6),y,u(119),hh);
         if(h.option(TIPS)==1){
-            String label=h.page==0?"Deslize para navegar    ·    Toque para selecionar":"Selecione uma capa para abrir";
+            String label=h.page==0?"Deslize para navegar    ·    Toque para selecionar":h.page==2?"Versões Android   ·   Preços e requisitos na loja":"Selecione uma capa para abrir";
             if(h.padMode)label="Direcional   Navegar      A   Selecionar      B   Voltar";
             else if(h.keyMode)label="← →   Navegar      Enter   Selecionar      Esc   Voltar";
             TextView hint=text(label,11.6f,0xffe4ebf5,false);
@@ -245,11 +246,10 @@ final class StationHome extends FrameLayout {
         cell.setContentDescription(e.title);cell.setClipToOutline(true);
         cell.setBackground(shape(0xff18283c,0,Math.round(side*.16f)));
         ImageView img=new ImageView(h);
-        img.setScaleType(e.theme>=0?ImageView.ScaleType.CENTER_CROP:ImageView.ScaleType.FIT_CENTER);
+        img.setScaleType(ImageView.ScaleType.CENTER_CROP);
         if(e.theme>=0)img.setImageResource(COVERS[e.theme]);
         else {
-            int d=u(6);img.setPadding(d,d,d,d);
-            h.loadIcon(e,img);
+            h.loadCover(e,img);
         }
         cell.addView(img,new FrameLayout.LayoutParams(-1,-1));
         if(e.theme>=0){
@@ -267,7 +267,7 @@ final class StationHome extends FrameLayout {
         press.addState(new int[]{android.R.attr.state_hovered},shape(0x1fffffff,WHITE,side/6));
         cell.setForeground(press);
         cell.setOnClickListener(v->{
-            if(shelf){h.selected=e.id;h.tone(h.openSound);h.tab(0);}
+            if(shelf){h.prefs.edit().putString("last",e.id).apply();h.selected=e.id;h.tone(h.openSound);h.tab(0);}
             else if(e.id.equals(h.selected)){h.tone(h.openSound);h.launch(e);}
             else h.select(e);
         });
@@ -296,9 +296,9 @@ final class StationHome extends FrameLayout {
                 edgePaint.setStyle(Paint.Style.STROKE);
                 edgePaint.setStrokeWidth(Math.max(1.5f,unit*1.55f));
                 edgePaint.setColor(0xffeffbff);
-                edgePaint.setShadowLayer(u(7),0,0,0xff79d9ff);
+                if(h.option(FOCUS)==1)edgePaint.setShadowLayer(u(7),0,0,0xff79d9ff);
                 c.drawRoundRect(bounds,u(17),u(17),edgePaint);
-                edgePaint.setShadowLayer(u(3),0,0,0xb0ccecff);
+                if(h.option(FOCUS)==1)edgePaint.setShadowLayer(u(3),0,0,0xb0ccecff);
                 c.drawRoundRect(bounds,u(17),u(17),edgePaint);
             }
         };
@@ -353,9 +353,9 @@ final class StationHome extends FrameLayout {
             if(i<h.games.size())lp.rightMargin=gap;
             rail.addView(item,lp);
         }
-        focusRing=makeRing();
+        focusRing=makeRing();focusRing.setVisibility(INVISIBLE);
         put(this,focusRing,0,u(54),big+u(30),big+u(30));
-        caption=new LinearLayout(h);caption.setGravity(Gravity.CENTER_VERTICAL);
+        caption=new LinearLayout(h);caption.setVisibility(INVISIBLE);caption.setGravity(Gravity.CENTER_VERTICAL);
         TextView tag=text("ANDROID",7.4f,WHITE,true);
         tag.setGravity(Gravity.CENTER);tag.setBackground(shape(0x44020d1d,0xa0e5f6ff,u(2)));
         caption.addView(tag,new LinearLayout.LayoutParams(u(43),u(13)));
@@ -366,18 +366,22 @@ final class StationHome extends FrameLayout {
         put(this,caption,0,u(128),u(312),u(29));
         track.setOnScrollChangeListener((view,x,y,ox,oy)->syncRing());
     }
+    @Override protected void onLayout(boolean changed,int l,int t,int r,int b){
+        super.onLayout(changed,l,t,r,b);
+        if(track!=null&&focusRing!=null)syncRing();
+    }
     private void syncRing(){
         if(prev<0||prev>=covers.size()||track==null)return;
         View v=covers.get(prev);
         int left=track.getLeft()+v.getLeft()-track.getScrollX();
-        int right=left+v.getWidth();
+        int right=left+big;
         focusRing.setTranslationX(left-u(15));
         focusRing.setVisibility(left>edge-u(9)&&right<w-edge+u(9)?VISIBLE:INVISIBLE);
         caption.setTranslationX(right+u(12));
         int available=w-edge-right-u(12);
         if(available>=u(110)){
             int width=Math.min(available,u(312));
-            if(width!=caption.getLayoutParams().width){
+            if(width!=caption.getLayoutParams().width&&!isInLayout()){
                 caption.getLayoutParams().width=width;caption.requestLayout();
             }
             caption.setVisibility(VISIBLE);
@@ -410,6 +414,7 @@ final class StationHome extends FrameLayout {
             }
             if(!motion||i!=at&&i!=old)setSide(cell,sel?big:small);
         }
+        ((TextView)caption.getChildAt(0)).setText(e.theme<0&&e.component==null?"ARQUIVO":"ANDROID");
         currentLabel.setText(e.title);
         if(motion&&old>=0&&old!=at){
             FrameLayout before=covers.get(old),after=covers.get(at);
@@ -423,7 +428,7 @@ final class StationHome extends FrameLayout {
                 float f=(float)v.getAnimatedValue();
                 setSide(before,Math.round(b+(small-b)*f));
                 setSide(after,Math.round(a+(big-a)*f));
-                syncRing();focusRing.setAlpha(Math.max(0,2*f-1));caption.setAlpha(f);
+                syncRing();focusRing.setAlpha(Math.max(0,2*f-1));caption.setAlpha(Math.max(0f,4*f-3));
             });
             shift.start();
         }else{
@@ -437,7 +442,7 @@ final class StationHome extends FrameLayout {
             reveal(at,motion);
             postDelayed(()->{if(token==drawToken&&prev==at)syncRing();},260);
         });
-        h.changeScene(scene(e),motion);
+        h.changeScene(e,motion);
         hero(e);
         if(motion){
             feature.animate().cancel();feature.setAlpha(.36f);feature.setTranslationY(u(7));
@@ -454,21 +459,22 @@ final class StationHome extends FrameLayout {
         feature.removeAllViews();
         int x=edge+u(11),base=ht-u(95);
         int y=Math.max(u(176),base-u(154));
-        boolean local=e.theme>=0;
+        boolean local=e.theme>=0,file=!local&&e.component==null;
         if(e.theme==0)put(feature,new OrbitalMark(h),x-u(7),y,u(319),u(81));
         else {
             TextView heading=text(e.title,39,WHITE,true);
             heading.setLetterSpacing(local?.043f:.003f);
+            heading.setShadowLayer(u(9),0,u(2),0xb0000717);
             if(local){heading.setAllCaps(true);if(e.theme==1||e.theme==4)heading.setTypeface(h.bold,Typeface.BOLD_ITALIC);}
             heading.setAutoSizeTextTypeUniformWithConfiguration(Math.max(1,u(16)),u(45),1,TypedValue.COMPLEX_UNIT_PX);
             heading.setGravity(Gravity.BOTTOM|Gravity.START);
             put(feature,heading,x,y,u(443),u(71));
         }
         int info=base-u(71);
-        String details=local?TAG[e.theme]+"     •     Memória     •     1 jogador":"Android     •     Instalado     •     "+h.profileName(e);
+        String details=local?TAG[e.theme]+"     •     Memória     •     1 jogador":(file?"Arquivo local":"Android     •     Instalado")+"     •     "+h.profileName(e);
         TextView meta=text(details,12.1f,WHITE,false);
         put(feature,meta,x,info,u(423),u(23));
-        String note=local?DESC[e.theme]:"Abra o jogo instalado no seu dispositivo.";
+        String note=local?DESC[e.theme]:file?"Abre com um aplicativo compatível no aparelho.":"Mantenha a capa pressionada para personalizar o jogo.";
         TextView desc=text(note,13.1f,PALE,false);desc.setMaxLines(2);desc.setLineSpacing(0,1.1f);
         put(feature,desc,x,base-u(48),u(369),u(39));
         int side=u(41);
@@ -478,6 +484,14 @@ final class StationHome extends FrameLayout {
         boolean liked=h.flag("star.",e.id);
         icon(feature,liked?R.drawable.ic_heart_on:R.drawable.ic_heart,liked?"Desfavoritar":"Favoritar",
             x+u(211),base,side,u(18),true,()->h.favorite(e));
+        if(!local){
+            FrameLayout design=new FrameLayout(h);
+            interactive(design,"Capa e fundo",0xa2071426,0x42ffffff,u(14),()->h.imports.design(e));
+            put(feature,design,w-edge-u(150),base-u(5),u(150),u(49));
+            put(design,pic(R.drawable.ic_display,WHITE),u(13),u(14),u(22),u(22));
+            put(design,text("Capa e fundo",12.5f,WHITE,true),u(46),u(6),u(103),u(20));
+            put(design,text("Personalizar",11,PALE,false),u(46),u(24),u(101),u(17));
+        }
         if(local){
             FrameLayout stats=new FrameLayout(h);
             interactive(stats,"Conquistas",0xae071222,0,u(11),()->h.scores(e));
@@ -502,25 +516,49 @@ final class StationHome extends FrameLayout {
                 button(this,tabs[i],x,y+u(2),u(91),u(35),12.3f,h.libraryFilter==i,()->{h.libraryFilter=index;refresh();});
                 x+=u(97);
             }
-        }else put(this,text("Instalação pelo Google Play",13,PALE,false),w-edge-u(180),y,u(180),u(40));
+        }else{
+            String[] filters={"Todos","PS2","PS3","PS4","Livres"};
+            int x=w-edge-u(374);
+            for(int i=0;i<filters.length;i++){
+                int index=i;
+                button(this,filters[i],x,y+u(2),u(68),u(35),12.5f,h.catalogFilter==i,
+                    ()->{h.catalogFilter=index;h.tone(h.move);refresh();});
+                x+=u(76);
+            }
+        }
         ScrollView list=new ScrollView(h);list.setVerticalScrollBarEnabled(false);
-        put(this,list,edge,u(114),w-2*edge,ht-u(160));
+        int visible=ht-u(160);
+        list.setClipBounds(new Rect(0,0,w-2*edge,visible));
+        list.setClipChildren(true);list.setOutlineProvider(ViewOutlineProvider.BOUNDS);
+        list.setClipToOutline(true);list.setOverScrollMode(OVER_SCROLL_NEVER);
+        put(this,list,edge,u(114),w-2*edge,visible);
         LinearLayout items=new LinearLayout(h);items.setOrientation(LinearLayout.VERTICAL);
         list.addView(items,new ScrollView.LayoutParams(-1,-2));
         if(!lib){
-            int[] scenes={R.drawable.bg1,R.drawable.bg2,R.drawable.bg6};int i=0;
+            String[] filters={"Todos","PS2","PS3","PS4","Livres"};
+            int[] palette={0xff245786,0xff246883,0xff984636,0xff563984,0xff38726c,0xff904f2e,0xff164798};
             for(String[] row:LibraryRules.CATALOG){
+                if(h.catalogFilter!=0&&!row[3].equals(filters[h.catalogFilter]))continue;
                 Entry match=h.byId(row[1]);
                 FrameLayout card=new FrameLayout(h);
                 interactive(card,row[0],0x2538506b,0x22ffffff,u(12),()->{if(match==null)h.store(row[1]);else h.launch(match);});
                 int hh=u(81);
                 LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(-1,hh);lp.bottomMargin=u(9);items.addView(card,lp);
-                ImageView art=pic(scenes[i++],0);art.setScaleType(ImageView.ScaleType.CENTER_CROP);
-                art.setBackground(shape(INK,0,u(9)));art.setClipToOutline(true);
-                put(card,art,u(7),u(7),u(124),hh-u(14));
-                put(card,text(row[0],18,WHITE,true),u(148),u(11),w-edge*2-u(330),u(33));
-                put(card,text(row[2]+"    •    Android",13,PALE,false),u(148),u(42),u(236),u(23));
-                TextView link=text(match==null?"Ver na loja":"Jogar",13,WHITE,true);
+                int accent=palette[Math.floorMod(row[1].hashCode(),palette.length)];
+                FrameLayout thumbnail=new FrameLayout(h);
+                GradientDrawable fill=new GradientDrawable(GradientDrawable.Orientation.TL_BR,new int[]{accent,0xff0b1728});
+                fill.setCornerRadius(u(9));thumbnail.setBackground(fill);thumbnail.setClipToOutline(true);
+                put(card,thumbnail,u(7),u(7),u(112),hh-u(14));
+                if(match!=null){
+                    ImageView box=new ImageView(h);box.setScaleType(ImageView.ScaleType.CENTER_CROP);
+                    put(thumbnail,box,0,0,-1,-1);h.loadCover(match,box);
+                }else{
+                    TextView era=text(row[3].toUpperCase(Locale.ROOT),18,WHITE,true);
+                    era.setGravity(Gravity.CENTER);era.setLetterSpacing(.12f);put(thumbnail,era,0,0,-1,-1);
+                }
+                put(card,text(row[0],17,WHITE,true),u(134),u(11),w-edge*2-u(285),u(33));
+                put(card,text(row[2]+"    •    Android",13,PALE,false),u(134),u(42),u(236),u(23));
+                TextView link=text(match==null?"Google Play":"Jogar",13,WHITE,true);
                 glyph(link,match==null?R.drawable.ic_bag:R.drawable.ic_play,17,WHITE);
                 put(card,link,w-2*edge-u(126),u(18),u(119),u(45));
             }

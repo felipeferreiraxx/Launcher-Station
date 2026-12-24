@@ -20,7 +20,7 @@ final class PairPanel extends ScrollView {
         super(activity);
         host=activity;
         MainActivity.Entry e=host.current();
-        theme=StationHome.scene(e);gameId=e==null?ID:e.id;
+        theme=e==null?0:Math.max(0,e.theme);gameId=e==null?ID:e.id;
         round=PairRound.restore(saved);
         setFillViewport(true);
         setBackgroundColor(0xac04101e);

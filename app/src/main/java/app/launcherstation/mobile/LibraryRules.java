@@ -3,9 +3,21 @@ package app.launcherstation.mobile;
 public final class LibraryRules {
     private LibraryRules() {}
     public static final String[][] CATALOG = {
-        {"SuperTuxKart", "org.supertuxkart.stk", "Corrida"},
-        {"Shattered Pixel Dungeon", "com.shatteredpixel.shatteredpixeldungeon", "RPG"},
-        {"Unciv", "com.unciv.app", "Estratégia"}
+        {"GTA: San Andreas", "com.rockstargames.gtasa", "Mundo aberto", "PS2"},
+        {"Bully: Anniversary Edition", "com.rockstargames.bully", "Aventura", "PS2"},
+        {"Max Payne Mobile", "com.rockstar.maxpayne", "Ação", "PS2"},
+        {"GTA: Vice City", "com.rockstargames.gtavc", "Mundo aberto", "PS2"},
+        {"Hitman: Blood Money — Reprisal", "com.feralinteractive.hitmanbloodmoney_android", "Furtividade", "PS2"},
+        {"Red Dead Redemption", "com.rockstargames.rdr", "Mundo aberto", "PS3"},
+        {"GRID Autosport", "com.feralinteractive.gridas", "Corrida", "PS3"},
+        {"Tomb Raider", "com.feralinteractive.tombraider_android", "Aventura", "PS3"},
+        {"Alien: Isolation", "com.feralinteractive.alienisolation_android", "Suspense", "PS4"},
+        {"Wreckfest", "com.hg.wreckfest", "Corrida", "PS4"},
+        {"Dead Cells", "com.playdigious.deadcells.mobile", "Ação", "PS4"},
+        {"Stardew Valley", "com.chucklefish.stardewvalley", "Simulação", "PS4"},
+        {"SuperTuxKart", "org.supertuxkart.stk", "Corrida", "Livres"},
+        {"Shattered Pixel Dungeon", "com.shatteredpixel.shatteredpixeldungeon", "RPG", "Livres"},
+        {"Unciv", "com.unciv.app", "Estratégia", "Livres"}
     };
     public static boolean known(String id) {
         for (String[] game : CATALOG) if (game[1].equals(id)) return true;

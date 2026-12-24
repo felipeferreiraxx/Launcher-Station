@@ -3,11 +3,11 @@ package app.launcherstation.mobile;
 /** All values stored by the menu are validated here before use. */
 public final class InputRules {
     private InputRules() {}
-    public static final String[] SECTIONS={"Controle","Teclado","Mouse","Som","Tela"};
+    public static final String[] SECTIONS={"Controle","Teclado","Mouse","Som","Tela e biblioteca"};
     public enum Option {
-        SWAP(0,"Inverter confirmação e voltar",0,"Não","Sim"),
+        SWAP(0,"Trocar botões de confirmar e voltar",0,"Não","Sim"),
         ZONE(0,"Zona morta do analógico",35),
-        REPEAT(0,"Repetição do direcional",1,"Lenta","Normal","Rápida"),
+        REPEAT(0,"Velocidade do direcional",1,"Lenta","Normal","Rápida"),
         STICK(0,"Analógico para navegar",0,"Esquerdo","Direito","Desativado"),
         SHOULDERS(0,"Alternar abas com L1 e R1",1,"Não","Sim"),
         WASD(1,"Navegar com W, A, S e D",0,"Não","Sim"),
@@ -23,7 +23,12 @@ public final class InputRules {
         LEVEL(3,"Volume dos efeitos",65),
         NAV(3,"Som de navegação",1,"Não","Sim"),
         REDUCE(4,"Reduzir animações",0,"Não","Sim"),
-        TIPS(4,"Exibir atalhos",1,"Não","Sim");
+        TIPS(4,"Mostrar dicas de navegação",1,"Não","Sim"),
+        INTRO(4,"Animação de abertura",1,"Não","Sim"),
+        LAUNCH(3,"Som de abertura",1,"Não","Sim"),
+        DEMO(4,"Mostrar jogo da memória",1,"Não","Sim"),
+        DIM(4,"Brilho do fundo",0,"Natural","Suave","Escuro"),
+        FOCUS(4,"Destacar seleção",1,"Não","Sim");
         public final String label;
         public final int group,initial;
         final String[] names;

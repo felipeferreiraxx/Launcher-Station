@@ -2,29 +2,39 @@
 
 Central de jogos para Android 8 ou posterior. Uma interface independente para organizar jogos instalados, com navegação por controle, teclado, mouse e toque. Funciona sem conta no launcher e sem servidor próprio.
 
-**Versão 0.3.0-alpha para testes.** Este repositório contém o projeto Android nativo. Ainda não há lançamento oficial nem compatibilidade certificada com aparelhos ou controles. O app abre os jogos Android do usuário. Não emula consoles, não fornece jogos de console e não injeta comandos em outros aplicativos.
+**Versão 0.4.0-alpha para testes.** Este repositório contém o projeto Android nativo. Ainda não há lançamento oficial nem compatibilidade certificada com aparelhos ou controles. O app abre os jogos Android do usuário. Não emula consoles, não fornece jogos de console e não injeta comandos em outros aplicativos.
 
-## Primeiro teste no Android
+## Comece no celular
 
-Coloque o telefone na horizontal e abra **Launcher Station**. Toque numa capa ou deslize sobre a fileira. O fundo e o destaque acompanham a seleção. Toque em **Jogar** ou de novo na capa para abrir o jogo selecionado.
+Abra **Launcher Station** na horizontal. Toque em uma capa para selecionar o jogo e em **Jogar** para abrir. Também é possível deslizar pela fileira, usar o direcional ou girar a roda do mouse. Toque na animação inicial para pular.
 
-- Os oito cenários de **Orbital Eclipse** a **Volt Runner** são temas do minijogo de memória **Pares Estelares**. Cada um tem cartas e conquistas locais. Abra o perfil no canto superior para restaurar temas ocultos.
-- Os jogos detectados usam os próprios nomes e ícones. Toque em **Adicionar jogo** para incluir manualmente um aplicativo ou restaurar um item oculto.
-- Em **Biblioteca**, filtre por favoritos, instalados ou incluídos. A lupa pesquisa a coleção. A sacola abre o catálogo de links para o Google Play.
-- Toque na engrenagem para abrir **Configurações**. Em **Som**, toque em **Ouvir efeitos**. Em **Tela**, reduza as animações se desejar. O menu rápido também abre os acessórios.
+### Adicionar jogos
 
-O aplicativo não substitui a tela inicial do telefone. A orientação horizontal segue o sensor nos telefones compatíveis. Em janelas redimensionáveis, telas externas e tablets, o sistema pode escolher outra proporção.
+- A tela **Jogos** identifica aplicativos que o Android classifica como jogos e reconhece os títulos do catálogo. Volte ao launcher após instalar para atualizar a lista.
+- Em **Adicionar jogo → Escolher app instalado**, procure o nome do app, mesmo que ele esteja fora do catálogo.
+- Em **Adicionar jogo → Importar arquivo de jogo**, escolha um arquivo seu. O launcher cria um atalho local. Para abrir, o Android precisa de outro aplicativo que aceite o tipo do documento. Um programa que só aceita arquivos pelo seu próprio menu pode não aparecer. Um arquivo ISO ou CHD pode exigir recursos adicionais. Arquivos compostos por várias partes não são reunidos pelo launcher.
+- Para excluir o atalho de um arquivo, segure a capa e escolha **Remover atalho**. O original continua no aparelho. Se o documento for movido ou o acesso expirar, importe novamente.
+- Em **Explorar**, use os filtros PS2, PS3, PS4 e Livres para consultar as versões Android. O Google Play informa preço e compatibilidade antes da compra ou instalação. As categorias são referências de época. Os títulos não estão incluídos no APK.
+- Os oito temas ilustrados abrem o minijogo de memória **Pares Estelares**. Desative **Configurações → Tela e biblioteca → Mostrar jogo da memória** para deixar apenas seus jogos. O menu do perfil recupera os temas ocultos.
+
+### Capa e fundo
+
+Para jogos instalados, o app procura o logotipo e o banner fornecidos pelo pacote Android. Quando indisponíveis, cria uma apresentação com o ícone e as cores do app. Nenhuma consulta sobre a lista de apps é enviada a serviços de imagens.
+
+Selecione um jogo instalado ou arquivo e toque em **Capa e fundo**. Uma imagem pode valer para os dois espaços. Para controlar o corte, escolha uma capa quadrada e um fundo horizontal separadamente. Use JPEG, PNG ou WebP com até 12 MB e 80 megapixels. O launcher salva uma cópia redimensionada no espaço privado do aplicativo. **Restaurar arte automática** remove a cópia. As imagens originais permanecem no telefone.
+
+Toque na engrenagem para testar controle, teclado e mouse. Em **Som** é possível ouvir os sete efeitos. Em **Tela e biblioteca**, ajuste o brilho do cenário, a animação de abertura, o destaque e as dicas na tela. A orientação horizontal segue o sensor nos telefones compatíveis. Tablets e janelas redimensionáveis podem ter outra proporção. O app não substitui a tela inicial do sistema.
 
 ## Recursos
 
 - Consulta atividades iniciáveis, filtra jogos classificados pelo sistema ou reconhecidos pelo catálogo e permite incluir manualmente apps visíveis.
 - Atualiza a lista ao voltar para o app. Favoritos, jogos ocultos, perfis e preferências são privados do aplicativo.
-- A seção Explorar leva às páginas oficiais de SuperTuxKart, Shattered Pixel Dungeon e Unciv no Google Play. Não inclui os jogos ou instaladores.
+- A seção Explorar reúne 15 links para o Google Play, incluindo SuperTuxKart, Shattered Pixel Dungeon e Unciv. A instalação fica a cargo da loja.
 - Navegação pelo direcional, analógico e teclas de seta. A e B confirmam e voltam. L1 e R1 alternam abas. O botão de início abre o menu rápido.
-- Em Configurações, escolha Controle, Teclado, Mouse, Som ou Tela. O launcher permite escolher o analógico, regular a zona morta entre 10% e 80%, ajustar a velocidade de repetição e trocar confirmação e retorno.
+- Em Configurações, escolha Controle, Teclado, Mouse, Som ou Tela e biblioteca. O launcher permite escolher o analógico, regular a zona morta entre 10% e 80%, ajustar a velocidade de repetição e trocar confirmação e retorno.
 - As teclas J, F, P e M abrem o jogo, alternam o favorito, adicionam um aplicativo e abrem o menu rápido. Escolha um atalho para remapeá-lo. As teclas W, A, S e D ficam reservadas para navegação opcional.
 - No mouse, ajuste a velocidade e o sentido da roda, o comportamento do botão direito e a seleção por permanência do ponteiro. Há uma área de teste em cada categoria de acessórios.
-- O volume dos cinco efeitos, o som de navegação e a redução de animações são ajustes gerais.
+- O volume dos sete efeitos, o som de navegação e a redução de animações são ajustes gerais.
 - Em um jogo, abra os três pontos e escolha **Configurar acessórios** para criar um perfil com uma cópia dos controles gerais. Os ajustes são independentes até escolher **Usar ajustes gerais**. É possível salvar também o acessório preferido. A configuração dos comandos durante a partida depende de cada jogo.
 
 ## Compilar
@@ -39,7 +49,7 @@ O APK de desenvolvimento fica em `app/build/outputs/apk/debug/app-debug.apk`. Pa
 
 ## Privacidade e colaboração
 
-O manifesto não solicita permissões. A lista local não é transmitida. O acesso ao Google Play é uma ação explícita e abre outro aplicativo. Os serviços e jogos externos têm políticas próprias.
+O manifesto não solicita permissões. O seletor do Android concede acesso só aos documentos escolhidos. O atalho retém o acesso de leitura ao arquivo e compartilha a leitura com o aplicativo usado para abri-lo. A lista local não é transmitida. O acesso ao Google Play é uma ação explícita e abre outro aplicativo. Os serviços e jogos externos têm políticas próprias.
 
 Ao relatar bugs, inclua o modelo do aparelho, a versão do Android, o acessório e os passos para reproduzir. Oculte nomes de apps e outras informações particulares nas capturas. Não envie credenciais, chaves, registros pessoais ou relatos de vulnerabilidades em issues públicas.
 

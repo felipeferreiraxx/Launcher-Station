@@ -154,7 +154,7 @@ final class ConsoleMenu {
             String key=search.getText().toString().trim().toLowerCase(Locale.ROOT);
             for(Entry e:data)if(e.title.toLowerCase(Locale.ROOT).contains(key)||(add&&e.id.contains(key))){
                 visible.add(e);
-                adapter.add(e.title+(add?"   ·   "+(e.theme<0?e.id:"Tema incluído"):""));
+                adapter.add(e.title+(add?"   ·   "+(e.theme>=0?"Tema incluído":e.component==null?"Arquivo local":e.id):""));
             }
             if(visible.isEmpty())adapter.add("Nenhum resultado");
             adapter.notifyDataSetChanged();
@@ -168,6 +168,8 @@ final class ConsoleMenu {
         list.setOnItemClickListener((parent,v,i,id)->{
             if(i>=visible.size())return;
             Entry e=visible.get(i);
+            if(e.theme>=0)a.controls.put("",DEMO,1);
+            a.prefs.edit().putString("last",e.id).apply();
             if(add)a.prefs.edit().putBoolean("add."+e.id,true).remove("hide."+e.id).apply();
             dialog.dismiss();a.tone(a.click);
             a.selected=e.id;a.libraryFilter=0;a.tab(0);

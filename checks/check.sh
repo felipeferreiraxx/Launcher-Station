@@ -3,9 +3,10 @@ set -eu
 cd "$(dirname "$0")/.."
 out=$(mktemp -d)
 trap 'rm -rf "$out"' EXIT
-java com.sun.tools.javac.Main -source 17 -target 17 -Xlint:-options -d "$out" app/src/main/java/app/launcherstation/mobile/{LibraryRules,InputRules,PairRound}.java checks/{RulesTest,InputTest,PairTest}.java
+java com.sun.tools.javac.Main -source 17 -target 17 -Xlint:-options -d "$out" app/src/main/java/app/launcherstation/mobile/{LibraryRules,InputRules,PairRound,ImportRules}.java checks/{RulesTest,InputTest,PairTest,ImportTest}.java
 java -cp "$out" RulesTest
 java -cp "$out" InputTest
+java -cp "$out" app.launcherstation.mobile.ImportTest
 java -cp "$out" app.launcherstation.mobile.PairTest
 python3 - <<'PY'
 import xml.etree.ElementTree as xml
