@@ -109,23 +109,19 @@ final class GameImports {
         edit.apply();a.worker.execute(()->a.art.erase(e.id));
         a.all.remove(e);a.tab(0);a.scan();a.tip("Atalho removido. O arquivo original foi mantido.");
     }
-    void launch(Entry e){
+    /** Prepare on the worker. The main thread checks that the ticket is still current. */
+    Intent intentFor(Entry e,android.os.CancellationSignal cancel)throws IOException{
         Uri u=Uri.parse(a.prefs.getString("doc."+e.id,""));
-        a.worker.execute(()->{
-            try{
-                ContentResolver cr=a.getContentResolver();
-                String type=cr.getType(u);
-                if(!"content".equals(u.getScheme())||!ImportRules.allowedType(type))throw new IOException();
-                try(InputStream stream=cr.openInputStream(u)){if(stream==null||stream.read()<0)throw new IOException();}
-                Intent i=new Intent(Intent.ACTION_VIEW).setDataAndType(u,type==null?"application/octet-stream":type).addFlags(READ);
-                a.runOnUiThread(()->{
-                    if(a.isDestroyed()||a.isFinishing())return;
-                    try{a.startActivity(i);a.prefs.edit().putString("last",e.id).apply();}
-                    catch(RuntimeException ex){a.tip("Nenhum aplicativo compatível conseguiu abrir este formato.");}
-                });
-            }catch(IOException|RuntimeException err){
-                a.runOnUiThread(()->{if(!a.isDestroyed())a.tip("Arquivo inacessível. Importe novamente.");});
-            }
-        });
+        if(!"content".equals(u.getScheme())||u.getAuthority()==null)throw new IOException();
+        ContentResolver cr=a.getContentResolver();
+        cancel.throwIfCanceled();
+        String type=cr.getType(u);
+        if(!ImportRules.allowedType(type))throw new IOException();
+        try(android.content.res.AssetFileDescriptor fd=cr.openAssetFileDescriptor(u,"r",cancel)){
+            if(fd==null)throw new IOException();
+            try(InputStream stream=fd.createInputStream()){if(stream.read()<0)throw new IOException();}
+        }
+        cancel.throwIfCanceled();
+        return new Intent(Intent.ACTION_VIEW).setDataAndType(u,type==null?"application/octet-stream":type).addFlags(READ);
     }
 }

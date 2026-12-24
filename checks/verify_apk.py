@@ -39,7 +39,7 @@ def main():
         expect('classes.dex' in files,"DEX ausente")
         expect(not any(f.endswith(('.p12','.keystore','.pem','.jks','.apk','.aab')) for f in files),'arquivo privado ou instalador aninhado')
         unique=set()
-        for name in ('move','confirm','panel','back','favorite','startup','tab'):
+        for name in ('move','confirm','panel','back','favorite','startup','tab','game_start'):
             key='res/raw/'+name+'.wav'
             expect(pkg.getinfo(key).compress_type==zipfile.ZIP_STORED,key+' não acessível diretamente pelo SoundPool')
             data=pkg.read(key)
@@ -48,7 +48,7 @@ def main():
                 expect(wav.getnframes()*wav.getsampwidth()*wav.getnchannels()<1000000,'efeito longo')
                 expect(any(wav.readframes(wav.getnframes())), 'efeito silencioso')
             unique.add(hashlib.sha256(data).digest())
-        expect(len(unique)==7,'efeitos repetidos')
+        expect(len(unique)==8,'efeitos repetidos')
         banned=['card'+str(n) for n in range(8)]+['cosmos']+['bg'+str(n) for n in range(1,8)]
         for name in banned:
             expect(not any(f.endswith('/'+name+'.webp') for f in files),'arte descontinuada '+name)
@@ -59,7 +59,7 @@ def main():
         for name in ['card8','wave','horizon','ambient','portraits','mouse','pad','keyboard']:
             key=next(f for f in files if f.endswith('/'+name+'.webp'))
             expect(pkg.read(key)[8:12]==b'WEBP','arte inválida')
-        print('Assinatura, integridade, alinhamento, permissões, 7 efeitos e 8 imagens e ausência dos minijogos verificados.')
+        print('Assinatura, integridade, alinhamento, permissões, 8 efeitos e 8 imagens e ausência dos minijogos verificados.')
         print('SHA-256',hashlib.sha256(args.apk.read_bytes()).hexdigest())
 
 if __name__=='__main__': main()

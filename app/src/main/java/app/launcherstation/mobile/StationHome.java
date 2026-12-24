@@ -202,7 +202,7 @@ final class StationHome extends FrameLayout {
         cell.setForeground(press);
         cell.setOnClickListener(v->{
             if(shelf){h.prefs.edit().putString("last",e.id).apply();h.selected=e.id;h.tone(h.openSound);h.tab(0);}
-            else if(!onTool()&&e.id.equals(h.selected)){h.tone(h.openSound);h.launch(e);}
+            else if(!onTool()&&e.id.equals(h.selected)){h.launch(e);}
             else h.select(e);
         });
         cell.setOnLongClickListener(v->{h.gameOptions(e);return true;});
@@ -501,6 +501,7 @@ final class StationHome extends FrameLayout {
         play=button(feature,e==null?primary(tool):"Jogar",x,base,u(151),side,14.2f,true,
             ()->{if(e==null)open(tool);else h.launch(e);});
         play.setTypeface(h.regular);
+        if(e!=null)play.setOnClickListener(v->h.launch(e));
         if(e!=null){
             icon(feature,R.drawable.ic_dots,"Opções do jogo",x+u(161),base,side,u(21),true,()->h.gameOptions(e));
             boolean liked=h.flag("star.",e.id);
@@ -571,6 +572,7 @@ final class StationHome extends FrameLayout {
                 Entry match=h.byId(row[1]);
                 FrameLayout card=new FrameLayout(h);
                 interactive(card,row[0],0x12252936,0x1effffff,u(6),()->{if(match==null)h.store(row[1]);else h.launch(match);});
+                if(match!=null)card.setOnClickListener(v->h.launch(match));
                 int hh=u(85);
                 LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(-1,hh);lp.bottomMargin=u(9);items.addView(card,lp);
                 int accent=palette[Math.floorMod(row[1].hashCode(),palette.length)];

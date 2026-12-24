@@ -92,7 +92,7 @@ final class AccessoryInput implements InputManager.InputDeviceListener {
             case 2:h.quick();break;
             case 3:h.lookup(false);break;
             case 4:h.settings();break;
-            case 5:if(e!=null){h.tone(h.openSound);h.launch(e);}break;
+            case 5:if(e!=null){h.launch(e);}break;
             default:break;
         }
     }
@@ -117,7 +117,7 @@ final class AccessoryInput implements InputManager.InputDeviceListener {
         View v=h.getCurrentFocus();
         if(v!=null&&v.isClickable()&&v.isEnabled()){v.performClick();return;}
         if(h.home.activateTool())return;
-        if(h.atHome()&&!h.home.onTool()&&h.current()!=null){h.tone(h.openSound);h.launch(h.current());}
+        if(h.atHome()&&!h.home.onTool()&&h.current()!=null){h.launch(h.current());}
         else h.sendDirection(KEYCODE_DPAD_CENTER);
     }
     boolean key(KeyEvent k){
@@ -162,7 +162,7 @@ final class AccessoryInput implements InputManager.InputDeviceListener {
             if(ch==h.option(MENU)){h.quick();return true;}
             if(ch==h.option(ADD)){h.choose();return true;}
             if(h.atHome()&&!h.home.onTool()&&h.current()!=null){
-                if(ch==h.option(PLAY)){h.tone(h.openSound);h.launch(h.current());return true;}
+                if(ch==h.option(PLAY)){h.launch(h.current());return true;}
                 if(ch==h.option(FAVORITE)){h.favorite(h.current());return true;}
             }
         }

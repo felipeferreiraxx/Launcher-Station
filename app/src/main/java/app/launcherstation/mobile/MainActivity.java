@@ -32,7 +32,8 @@ public final class MainActivity extends Activity {
     final GameImports imports=new GameImports(this);
     final ExecutorService images=Executors.newSingleThreadExecutor();
     StationIntro intro;
-    int bootSound,tabSound,catalogFilter;
+    final GameLauncher launcher=new GameLauncher(this);
+    int bootSound,tabSound,catalogFilter,gameSound;
     View dim;
     SharedPreferences prefs;
     Players players;
@@ -62,7 +63,7 @@ public final class MainActivity extends Activity {
     }
     void updateBack(){
         if(Build.VERSION.SDK_INT<33)return;
-        if(userScreen!=null||panel!=null||page!=0){
+        if(launcher.busy()||userScreen!=null||panel!=null||page!=0){
             if(releaseBack==null)releaseBack=NewBack.listen(this);
         }else if(releaseBack!=null){releaseBack.run();releaseBack=null;}
     }
@@ -98,6 +99,7 @@ public final class MainActivity extends Activity {
             if(id==bootSound&&status==0&&splash&&intro!=null&&intro.isAttachedToWindow()&&
                 !isDestroyed()&&option(LAUNCH)==1)tone(id);
         });
+        gameSound=sounds.load(this,R.raw.game_start,1);
         bootSound=sounds.load(this,R.raw.startup,1);
         regular=getResources().getFont(R.font.dm_regular);bold=getResources().getFont(R.font.dm_bold);
         window=new FrameLayout(this);
@@ -154,15 +156,15 @@ public final class MainActivity extends Activity {
     @Override public void onWindowFocusChanged(boolean focus){
         super.onWindowFocusChanged(focus);
         if(focus)immersive();
-        else{input.release();}
+        else{input.release();launcher.lostFocus();}
     }
     @Override protected void onStart(){super.onStart();watch.start();input.start();}
     @Override protected void onPause(){
-        input.release();super.onPause();
+        launcher.pause();input.release();super.onPause();
     }
-    @Override protected void onStop(){watch.stop();input.stop();super.onStop();}
-    @Override protected void onResume(){super.onResume();input.release();immersive();scan();}
-    boolean atHome(){return userScreen==null&&!switching&&panel==null&&page==0&&(dialog==null||!dialog.isShowing());}
+    @Override protected void onStop(){launcher.stop();watch.stop();input.stop();super.onStop();}
+    @Override protected void onResume(){super.onResume();input.release();immersive();launcher.resume();scan();}
+    boolean atHome(){return !launcher.busy()&&userScreen==null&&!switching&&panel==null&&page==0&&(dialog==null||!dialog.isShowing());}
     void changeScene(Entry item,boolean animate){
         if(item==null){
             if(!lastScene.isEmpty()){
@@ -216,6 +218,7 @@ public final class MainActivity extends Activity {
         super.onSaveInstanceState(out);
     }
     @Override protected void onDestroy(){
+        launcher.stop();
         if(dialog!=null)dialog.dismiss();
         if(releaseBack!=null){releaseBack.run();releaseBack=null;}
         input.release();revision++;sceneTicket++; images.shutdownNow();worker.shutdownNow(); sounds.release(); super.onDestroy();
@@ -430,20 +433,13 @@ public final class MainActivity extends Activity {
     @android.annotation.SuppressLint("GestureBackNavigation")
     @Override public void onBackPressed(){navigateBack();}
     void navigateBack(){
-        if(userScreen!=null)userScreen.back();
+        if(launcher.busy())launcher.cancel();
+        else if(userScreen!=null)userScreen.back();
         else if(panel!=null)panel.previous();
         else if(page!=0)tab(0);
         else super.onBackPressed();
     }
-    void launch(Entry e){
-        if(e==null)return;
-        if(e.component==null){imports.launch(e);return;}
-        try{
-            startActivity(Intent.makeMainActivity(e.component).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK|
-                Intent.FLAG_ACTIVITY_RESET_TASK_IF_NEEDED));
-            prefs.edit().putString("last",e.id).apply();
-        } catch (RuntimeException ex){tip("Jogo indisponível. Atualizando lista.");scan();}
-    }
+    void launch(Entry e){launcher.start(e);}
     void store(String id){
         Uri uri=Uri.parse(playUrl(id));
         try{startActivity(new Intent(Intent.ACTION_VIEW,uri).setPackage("com.android.vending"));}
@@ -476,6 +472,7 @@ public final class MainActivity extends Activity {
     }
     @Override public boolean dispatchKeyEvent(KeyEvent k){
         if(intro!=null&&intro.isAttachedToWindow()&&k.getAction()==KeyEvent.ACTION_DOWN)intro.finish();
+        if(launcher.busy())return launcher.key(k)||super.dispatchKeyEvent(k);
         if(switching)return true;
         if(userScreen!=null)return userScreen.key(k)||super.dispatchKeyEvent(k);
         return input.key(k)||super.dispatchKeyEvent(k);
@@ -485,6 +482,7 @@ public final class MainActivity extends Activity {
         return super.dispatchTouchEvent(e);
     }
     @Override public boolean dispatchGenericMotionEvent(MotionEvent e){
+        if(launcher.busy())return true;
         return input.motion(e)||super.dispatchGenericMotionEvent(e);
     }
 }

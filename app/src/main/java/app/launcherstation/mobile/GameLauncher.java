@@ -1,0 +1,152 @@
+package app.launcherstation.mobile;
+
+import android.animation.ValueAnimator;
+import android.app.ActivityOptions;
+import android.content.Intent;
+import android.graphics.Bitmap;
+import android.os.*;
+import android.view.*;
+import android.widget.FrameLayout;
+import java.io.IOException;
+import static app.launcherstation.mobile.InputRules.Option.*;
+
+/** One in-flight request for every input path. Only Android starts the destination. */
+final class GameLauncher {
+    private final MainActivity a;
+    private final LaunchState state=new LaunchState();
+    private final Handler timer=new Handler(Looper.getMainLooper());
+    private LaunchScreen screen;
+    private MainActivity.Entry game;
+    private Intent target;
+    private boolean resumed,animated,returning;
+    private int stream;
+    private CancellationSignal fileRead;
+    GameLauncher(MainActivity host){a=host;}
+    boolean busy(){return state.busy();}
+    private boolean foreground(){return resumed&&!a.isFinishing()&&!a.isDestroyed()&&a.hasWindowFocus();}
+    void start(MainActivity.Entry item){
+        if(item==null||busy()||!foreground()||a.panel!=null||a.userScreen!=null||a.switching)return;
+        int duration=LaunchState.duration(a.option(GAME_INTRO),a.option(REDUCE)==1,ValueAnimator.areAnimatorsEnabled());
+        animated=duration>0;
+        Object id=state.begin(animated);
+        game=item;a.input.release();a.updateBack();
+        if(animated||item.component==null){
+            Bitmap picture=a.scenery.get(item.id);
+            screen=new LaunchScreen(a,item,duration,picture);
+            a.home.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS);
+            a.window.addView(screen,new FrameLayout.LayoutParams(-1,-1));
+            if(picture==null){
+                a.images.execute(()->{
+                    try{
+                        Bitmap art=a.scenery.get(item.id);
+                        if(art==null)art=a.art.load(item,true);
+                        final Bitmap result=art;
+                        a.runOnUiThread(()->{
+                            if(state.owns(id)&&state.waiting()&&screen!=null)screen.supply(result);
+                        });
+                    }catch(RuntimeException|OutOfMemoryError unavailable){ /* Keep the packaged landscape. */ }
+                });
+            }
+        }
+        if(animated){
+            // Count visible time, not time spent queuing the first layout on a busy device.
+            Runnable done=()->{state.finishIntro(id);dispatch(id);};
+            timer.postDelayed(done,5000);
+            screen.afterFirstFrame(()->{
+                if(!state.owns(id)||!state.waiting())return;
+                timer.removeCallbacks(done);
+                playSound();timer.postDelayed(done,duration);
+            });
+        }else playSound();
+        if(item.component!=null){
+            target=Intent.makeMainActivity(item.component)
+                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK|Intent.FLAG_ACTIVITY_RESET_TASK_IF_NEEDED);
+            state.prepared(id);dispatch(id);
+        }else{
+            CancellationSignal read=new CancellationSignal();fileRead=read;
+            timer.postDelayed(()->{
+                if(state.owns(id)&&state.waiting())fail("O arquivo demorou a responder. Tente de novo.");
+            },10000);
+            a.worker.execute(()->{
+                try{
+                    Intent launch=a.imports.intentFor(item,read);
+                    a.runOnUiThread(()->{
+                        if(!state.owns(id)||!state.waiting())return;
+                        target=launch;state.prepared(id);dispatch(id);
+                    });
+                }catch(IOException|RuntimeException denied){
+                    a.runOnUiThread(()->{
+                        if(state.owns(id)&&state.waiting())fail("Arquivo inacessível. Importe novamente.");
+                    });
+                }
+            });
+        }
+    }
+    private void playSound(){
+        if(a.option(GAME_AUDIO)==1&&a.option(MUTE)==0&&a.option(LEVEL)>0){
+            float v=a.option(LEVEL)*.0076f;
+            stream=a.sounds.play(a.gameSound,v,v,1,0,1);
+        }
+    }
+    private void dispatch(Object id){
+        if(!state.owns(id)||!state.waiting())return;
+        if(!foreground()){clear();return;}
+        if(!state.claim(id))return;
+        if(screen!=null)screen.opening();
+        boolean file=game.component==null;
+        try{
+            if(animated){
+                Bundle transition=ActivityOptions.makeCustomAnimation(a,android.R.anim.fade_in,android.R.anim.fade_out).toBundle();
+                a.startActivity(target,transition);
+            }else a.startActivity(target);
+        }catch(RuntimeException ex){
+            fail(file?"Nenhum aplicativo compatível conseguiu abrir este formato.":"Jogo indisponível. Atualizando a biblioteca.");
+            if(!file)a.scan();
+            return;
+        }
+        a.selected=game.id;a.prefs.edit().putString("last",game.id).apply();
+        // Some external activities do not pause their caller in multi-window mode.
+        timer.postDelayed(()->{if(state.owns(id)&&resumed)clear();},3000);
+    }
+    private void fail(String message){clear();a.tip(message);}
+    void cancel(){if(state.waiting()){clear();a.tone(a.backSound);}}
+    void lostFocus(){if(state.waiting())clear();}
+    void pause(){
+        resumed=false;
+        if(state.waiting())clear();
+        else if(state.launched())returning=true;
+    }
+    void stop(){if(state.busy())clear();}
+    void resume(){
+        resumed=true;
+        if(state.launched())clear();
+        if(!returning)return;
+        returning=false;
+        if(a.userScreen==null&&a.panel==null){
+            a.page=0;a.filter();a.render();
+            if(a.option(REDUCE)==0&&a.option(GAME_INTRO)!=0&&ValueAnimator.areAnimatorsEnabled()){
+                a.home.animate().cancel();a.home.setAlpha(.2f);a.home.setTranslationY(a.dp(7));
+                a.home.animate().alpha(1f).translationY(0).setDuration(210).start();
+            }
+        }
+    }
+    private void clear(){
+        boolean stopSound=state.waiting();
+        state.reset();timer.removeCallbacksAndMessages(null);
+        if(fileRead!=null){fileRead.cancel();fileRead=null;}
+        if(stream!=0&&stopSound)a.sounds.stop(stream);
+        stream=0;
+        if(screen!=null){
+            a.window.removeView(screen);screen=null;
+            a.home.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_AUTO);
+        }
+        target=null;game=null;a.input.release();a.updateBack();
+    }
+    boolean key(KeyEvent k){
+        int code=AccessoryInput.normalize(k.getKeyCode());
+        if(code==KeyEvent.KEYCODE_VOLUME_UP||code==KeyEvent.KEYCODE_VOLUME_DOWN||code==KeyEvent.KEYCODE_VOLUME_MUTE)return false;
+        if(k.getAction()==KeyEvent.ACTION_UP&&(code==KeyEvent.KEYCODE_BACK||code==KeyEvent.KEYCODE_ESCAPE||
+            code==(a.option(SWAP)==0?KeyEvent.KEYCODE_BUTTON_B:KeyEvent.KEYCODE_BUTTON_A)))cancel();
+        return true;
+    }
+}

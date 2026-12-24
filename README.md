@@ -2,7 +2,7 @@
 
 Central de jogos para Android 8 ou posterior. Uma interface independente para organizar jogos instalados, com navegação por controle, teclado, mouse e toque. Funciona offline com perfis locais, sem cadastro online.
 
-**Versão 0.7.0-alpha para testes.** Este repositório contém o projeto Android nativo. Ainda não há lançamento oficial nem compatibilidade certificada com aparelhos ou controles. O app abre os jogos Android do usuário. Não emula consoles, não fornece jogos de console e não injeta comandos em outros aplicativos.
+**Versão 0.8.0-alpha para testes.** Este repositório contém o projeto Android nativo. Ainda não há lançamento oficial nem compatibilidade certificada com aparelhos ou controles. O app abre os jogos Android do usuário. Não emula consoles, não fornece jogos de console e não injeta comandos em outros aplicativos.
 
 ## Comece no celular
 
@@ -17,7 +17,18 @@ Abra **Launcher Station** na horizontal. Em **Quem está jogando?**, escolha **J
 ### Início e central de controle
 
 A fileira reúne atalhos e capas. Os cartões inferiores dão acesso à **Central de controle** pelo **Menu rápido**, à personalização e aos acessórios. A central também permite pesquisar, adicionar um jogo, silenciar o menu e atualizar a biblioteca.
- Toque em uma capa para selecionar o jogo e em **Jogar** para abrir. Também é possível deslizar pela fileira, usar o direcional ou girar a roda do mouse. Toque na animação inicial para pular.
+
+Toque em uma capa para selecionar o jogo e em **Jogar** para abrir. Também é possível deslizar pela fileira, usar o direcional ou girar a roda do mouse. Toque na animação inicial para pular.
+
+### Ao tocar em Jogar
+
+A arte selecionada ocupa a tela durante a transição. Em seguida, o Android abre o aplicativo instalado ou entrega o documento ao leitor compatível. O launcher não mede o progresso de carregamento de outro aplicativo. A tela de abertura e o tempo de espera do próprio jogo dependem do jogo e do Android.
+
+- Em **Configurações → Tela e biblioteca → Animação ao iniciar jogo**, escolha **Padrão** (1,45 s), **Estendida** (2,6 s) ou **Desativada**. Reduzir animações também pula o efeito. A escolha vale para o usuário local.
+- Em **Configurações → Som**, ajuste **Som ao iniciar jogo**. O volume geral e o modo silencioso têm prioridade.
+- Use **Cancelar**, Voltar, Esc ou o botão de retorno do controle durante a abertura. Um segundo toque em Jogar não envia outro pedido enquanto o primeiro está em andamento.
+- Para alterar a ilustração, selecione o jogo e use **Capa e fundo**. Sem banner, a arte automática aproveita o ícone do app.
+- Quando você retorna ao launcher, ele volta à seleção do jogo aberto se continuar disponível. O sistema pode encerrar o launcher em segundo plano. Nesse caso a seleção salva continua associada ao perfil.
 
 ### Adicionar jogos
 
@@ -38,7 +49,7 @@ Para jogos instalados, o app procura o logotipo e o banner fornecidos pelo pacot
 
 Selecione um jogo instalado ou arquivo e toque em **Capa e fundo**. Uma imagem pode valer para os dois espaços. Para controlar o corte, escolha uma capa quadrada e um fundo horizontal separadamente. Use JPEG, PNG ou WebP com até 12 MB e 80 megapixels. O launcher salva uma cópia redimensionada no espaço privado do aplicativo. **Restaurar arte automática** remove a cópia. As imagens originais permanecem no telefone.
 
-Toque na engrenagem para testar controle, teclado e mouse. Em **Som** é possível ouvir os sete efeitos. Em **Tela e biblioteca**, ajuste o brilho do cenário, a animação de abertura, o destaque e as dicas na tela. A orientação horizontal segue o sensor nos telefones compatíveis. Tablets e janelas redimensionáveis podem ter outra proporção. O app não substitui a tela inicial do sistema.
+Toque na engrenagem para testar controle, teclado e mouse. Em **Som** é possível ouvir os oito efeitos. Em **Tela e biblioteca**, ajuste o brilho do cenário, a animação de abertura, o destaque e as dicas na tela. A orientação horizontal segue o sensor nos telefones compatíveis. Tablets e janelas redimensionáveis podem ter outra proporção. O app não substitui a tela inicial do sistema.
 
 ## Recursos
 
@@ -49,7 +60,7 @@ Toque na engrenagem para testar controle, teclado e mouse. Em **Som** é possív
 - Em Configurações, escolha Controle, Teclado, Mouse, Som ou Tela e biblioteca. O launcher permite escolher o analógico, regular a zona morta entre 10% e 80%, ajustar a velocidade de repetição e trocar confirmação e retorno.
 - As teclas J, F, P e M abrem o jogo, alternam o favorito, adicionam um aplicativo e abrem o menu rápido. Use Enter, espaço ou Enter numérico para confirmar, Esc para voltar e Tab ou Shift + Tab para alternar abas. Escolha um atalho para atribuir outra letra ou dígito. As teclas W, A, S e D ficam reservadas para navegação opcional.
 - No mouse, ajuste a velocidade e o sentido da roda, os botões direito (sobre uma capa), central e laterais e o tempo para seleção pelo ponteiro. Há uma área de teste em cada categoria de acessórios.
-- O volume dos sete efeitos, o som de navegação e a redução de animações são ajustes gerais.
+- O volume dos oito efeitos, o som de navegação e a redução de animações são ajustes gerais.
 - Em um jogo, abra os três pontos e escolha **Configurar acessórios** para criar um perfil com uma cópia dos controles gerais. Os ajustes são independentes até escolher **Usar ajustes gerais**. É possível salvar também o acessório preferido. A configuração dos comandos durante a partida depende de cada jogo.
 
 ### Testar um acessório
@@ -70,7 +81,7 @@ O APK de desenvolvimento fica em `app/build/outputs/apk/debug/app-debug.apk`. Pa
 
 ## Validação
 
-O comando de testes cobre 96 mil cenários gerados com sementes fixas e casos de regressão individuais. Há 24 mil cenários específicos para a fileira e os usuários locais. Os outros 72 mil cobrem biblioteca, navegação, acessórios, imagens, importação e migração de perfis. A verificação do APK rejeita recursos dos jogos retirados. Testes locais das regras complementam os testes de uso no Android. A compatibilidade física de periféricos e a fluidez em cada aparelho precisam de validação própria.
+O comando de testes cobre 108 mil cenários gerados com sementes fixas e casos de regressão individuais. Há 36 mil cenários para a fileira, os usuários locais e a abertura de jogos. Os outros 72 mil cobrem biblioteca, navegação, acessórios, imagens, importação e migração de perfis. A verificação do APK rejeita recursos dos jogos retirados. Testes locais das regras complementam os testes de uso no Android. A compatibilidade física de periféricos e a fluidez em cada aparelho precisam de validação própria.
 
 ## Privacidade e colaboração
 

@@ -198,11 +198,11 @@ final class AccessoryPanel extends FrameLayout {
         if(group<3)line("Abrir Bluetooth do Android",this::bluetooth);
         if(group==3)line("Ouvir efeitos",()->{
             if(host.option(MUTE)>0||host.option(LEVEL)==0){host.tip("Ative o som e aumente o volume.");return;}
-            int[] clips={host.move,host.click,host.openSound,host.backSound,host.starSound,host.tabSound,host.bootSound};
+            int[] clips={host.move,host.click,host.openSound,host.backSound,host.starSound,host.tabSound,host.bootSound,host.gameSound};
             int token=++preview;
             for(int i=0;i<clips.length;i++){
                 int clip=clips[i];
-                postDelayed(()->{if(token==preview&&isAttachedToWindow()&&section==3&&host.hasWindowFocus())host.tone(clip);},450L*(i+1));
+                postDelayed(()->{if(token==preview&&isAttachedToWindow()&&section==3&&host.hasWindowFocus())host.tone(clip);},450L*(i+1)+(i==7?950:0));
             }
         });
 
