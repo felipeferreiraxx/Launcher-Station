@@ -4,6 +4,8 @@ package android.content;
 public interface SharedPreferences {
     boolean getBoolean(String k,boolean fallback);
     int getInt(String k,int fallback);
+    String getString(String key,String def);
+    java.util.Map<String,?> getAll();
     Editor edit();
     interface Editor {
         Editor putInt(String k,int v);

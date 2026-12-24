@@ -35,8 +35,19 @@ public final class LibraryRules {
             default:return false;
         }
     }
+    static boolean retired(String id){
+        return id!=null&&id.startsWith("@")&&(id.equals("@lume")||id.equals("@nitro")||id.equals("@pairs")||
+            id.matches("@pairs[.][0-7]"));
+    }
+    static String resolve(String previous,boolean present,String first){
+        if(present&&previous!=null&&!previous.isEmpty()&&!retired(previous))return previous;
+        return first==null?"":first;
+    }
+    static boolean onShelf(int filter,boolean installed,boolean favorite){
+        return filter==0||filter==1&&favorite||filter==2&&installed||filter==3&&!installed;
+    }
     public static boolean include(String id, String self, boolean classified, boolean manual, boolean hidden) {
-        return id != null && !id.isEmpty() && !id.equals(self) && !hidden &&
+        return id != null && !id.trim().isEmpty() && !retired(id) && !id.equals(self) && !hidden &&
                (classified || manual || known(id) || recognized(id));
     }
     public static String playUrl(String id) {
@@ -48,6 +59,6 @@ public final class LibraryRules {
         return v >= threshold ? 1 : v <= -threshold ? -1 : 0;
     }
     public static int next(int index, int delta, int count) {
-        return count <= 0 ? -1 : Math.floorMod(index + delta, count);
+        return count <= 0 ? -1 : (int)Math.floorMod((long)index + delta, (long)count);
     }
 }

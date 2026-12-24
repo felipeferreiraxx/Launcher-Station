@@ -60,11 +60,9 @@ final class AccessoryInput implements InputManager.InputDeviceListener {
     };
     private boolean dialogOpen(){return h.dialog!=null&&h.dialog.isShowing();}
     private void direction(int d){
-        if(h.arcade!=null){h.arcade.move(d);return;}
         h.sendDirection(d==-1?KEYCODE_DPAD_LEFT:d==1?KEYCODE_DPAD_RIGHT:d==-2?KEYCODE_DPAD_UP:KEYCODE_DPAD_DOWN);
     }
     private void tab(int d){
-        if(h.arcade!=null||h.pairs!=null)return;
         if(h.panel!=null){
             AccessoryPanel p=h.panel;
             if(p.testing||p.binding!=null)return;
@@ -74,8 +72,6 @@ final class AccessoryInput implements InputManager.InputDeviceListener {
     }
     private void shift(int d,int action){
         if(action==2||dialogOpen())return;
-        if(h.arcade!=null){direction(d);return;}
-        if(h.pairs!=null){direction(d);return;}
         if(h.panel!=null||h.page!=0||action==1)tab(d);
         else h.step(d);
     }
@@ -88,12 +84,7 @@ final class AccessoryInput implements InputManager.InputDeviceListener {
         }
     }
     private void mapped(Option binding){
-        if(h.panel!=null||h.pairs!=null||dialogOpen())return;
-        if(h.arcade!=null){
-            if(binding==PAD_START&&h.arcade.racing)h.arcade.performClick();
-            else if(binding==PAD_X&&!h.arcade.racing)h.arcade.extra();
-            return;
-        }
+        if(h.panel!=null||dialogOpen())return;
         MainActivity.Entry e=h.atHome()?h.current():null;
         switch(h.option(binding)){
             case 0:if(e!=null)h.gameOptions(e);break;
@@ -123,7 +114,6 @@ final class AccessoryInput implements InputManager.InputDeviceListener {
         }
     }
     private void confirm(){
-        if(h.arcade!=null){h.arcade.performClick();return;}
         View v=h.getCurrentFocus();
         if(v!=null&&v.isClickable()&&v.isEnabled()){v.performClick();return;}
         if(h.atHome()&&h.current()!=null){h.tone(h.openSound);h.launch(h.current());}
@@ -158,7 +148,7 @@ final class AccessoryInput implements InputManager.InputDeviceListener {
             if(first&&h.option(SHOULDERS)==1)tab(code==KEYCODE_BUTTON_L1?-1:1);
             return true;
         }
-        if(plain&&code==KEYCODE_TAB&&h.option(TABS)==1&&h.arcade==null&&h.pairs==null){
+        if(plain&&code==KEYCODE_TAB&&h.option(TABS)==1){
             if(first)tab(k.isShiftPressed()?-1:1);return true;
         }
         Option bind=code==KEYCODE_BUTTON_X?PAD_X:code==KEYCODE_BUTTON_Y?PAD_Y:
@@ -167,11 +157,7 @@ final class AccessoryInput implements InputManager.InputDeviceListener {
         if(bind!=null){if(first)mapped(bind);return true;}
         if(!down)return false;
         int ch=Character.toUpperCase(k.getUnicodeChar());
-        if(plain&&first&&h.arcade!=null){
-            if(ch=='H'&&!h.arcade.racing){h.arcade.extra();return true;}
-            if(ch==h.option(PLAY)){confirm();return true;}
-        }
-        if(plain&&first&&h.arcade==null&&h.pairs==null&&h.panel==null){
+        if(plain&&first&&h.panel==null){
             if(ch==h.option(MENU)){h.quick();return true;}
             if(ch==h.option(ADD)){h.choose();return true;}
             if(h.atHome()&&h.current()!=null){
@@ -190,8 +176,8 @@ final class AccessoryInput implements InputManager.InputDeviceListener {
             long now=SystemClock.uptimeMillis();
             if(!first&&now-lastArrow<InputRules.interval(h.option(pad?REPEAT:KEY_SPEED)))return true;
             lastArrow=now;
-            if(h.arcade!=null||code!=arrow){
-                direction(arrow==KEYCODE_DPAD_LEFT?-1:arrow==KEYCODE_DPAD_RIGHT?1:arrow==KEYCODE_DPAD_UP?-2:2);
+            if(code!=arrow){
+                    direction(arrow==KEYCODE_DPAD_LEFT?-1:arrow==KEYCODE_DPAD_RIGHT?1:arrow==KEYCODE_DPAD_UP?-2:2);
                 return true;
             }
             return h.arrows(arrow);
@@ -230,12 +216,12 @@ final class AccessoryInput implements InputManager.InputDeviceListener {
         if(!m.isFromSource(InputDevice.SOURCE_MOUSE)||dialogOpen())return false;
         if(m.getActionMasked()==ACTION_BUTTON_PRESS){
             int button=m.getActionButton();
-            if(button==BUTTON_TERTIARY&&h.panel==null&&h.pairs==null){mapped(MIDDLE);return true;}
+            if(button==BUTTON_TERTIARY&&h.panel==null){mapped(MIDDLE);return true;}
             if((button==BUTTON_BACK||button==BUTTON_FORWARD)&&h.option(SIDE)!=2){
                 shift(button==BUTTON_BACK?-1:1,h.option(SIDE));return true;
             }
         }
-        if(m.getActionMasked()==ACTION_SCROLL&&(h.atHome()||h.arcade!=null)&&h.option(WHEEL)==1){
+        if(m.getActionMasked()==ACTION_SCROLL&&h.atHome()&&h.option(WHEEL)==1){
             int d=InputRules.scroll(m.getAxisValue(AXIS_VSCROLL),m.getAxisValue(AXIS_HSCROLL),h.option(REVERSE)==1);
             long now=SystemClock.uptimeMillis();
             if(d!=0&&now-lastWheel>=InputRules.interval(h.option(WHEEL_SPEED))){

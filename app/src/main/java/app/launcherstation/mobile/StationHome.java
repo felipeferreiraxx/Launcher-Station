@@ -16,21 +16,6 @@ import static app.launcherstation.mobile.InputRules.Option.*;
 @SuppressLint("ViewConstructor")
 final class StationHome extends FrameLayout {
     static final int WHITE=0xfff9fbff, PALE=0xffd6e1ee, SKY=0xfface7ff, INK=0xff07101f;
-    static final String[] NAMES={"Orbital Eclipse","Nitro Shift","Vento Rubro","Lume","Street Rush","Altitude","Ilhas do Céu","Volt Runner"};
-    static final String[] SHORT={"ORBITAL","NITRO","VENTO","LUME","RUSH","ALTITUDE","ILHAS","VOLT"};
-    static final String[] TAG={"Ficção científica","Corrida","Samurai","Fantasia","Basquete","Montanha","Exploração","Ação"};
-    static final String[] DESC={"Encontre os quatro pares de cartas e complete a missão no espaço.",
-        "Desvie dos carros e colete energia nas ruas da cidade.",
-        "Descubra os pares escondidos no vale das cerejeiras.",
-        "Acenda todas as luzes da floresta em 16 desafios.",
-        "Memorize as cartas e marque pontos na quadra.",
-        "Revele os quatro pares para conquistar o cume.",
-        "Encontre os pares espalhados pelas ilhas flutuantes.",
-        "Complete o desafio de memória na cidade dos robôs."};
-    static final int[] COVERS={R.drawable.card0,R.drawable.card1,R.drawable.card2,R.drawable.card3,
-        R.drawable.card4,R.drawable.card5,R.drawable.card6,R.drawable.card7};
-    static final int[] SCENES={R.drawable.cosmos,R.drawable.bg1,R.drawable.bg2,R.drawable.bg3,
-        R.drawable.bg4,R.drawable.bg5,R.drawable.bg6,R.drawable.bg7};
     static final class Shade extends View {
         private final Paint p=new Paint();
         private LinearGradient vertical,horizontal;
@@ -45,28 +30,6 @@ final class StationHome extends FrameLayout {
         @Override protected void onDraw(Canvas c){
             p.setShader(vertical);c.drawRect(0,0,getWidth(),getHeight(),p);
             p.setShader(horizontal);c.drawRect(0,0,getWidth(),getHeight(),p);
-        }
-    }
-    static final class OrbitalMark extends View {
-        final Paint p=new Paint(Paint.ANTI_ALIAS_FLAG);
-        final RectF ring=new RectF(-6,22,55,37);
-        final MainActivity a;
-        OrbitalMark(MainActivity host){super(host);a=host;setContentDescription("Orbital Eclipse");}
-        @Override protected void onDraw(Canvas c){
-            float scale=Math.min(getWidth()/324f,getHeight()/84f);
-            c.save();c.scale(scale,scale);c.translate(4,0);p.setColor(WHITE);
-            p.setTextSize(56);p.setTypeface(a.bold);p.setLetterSpacing(.112f);
-            p.setStyle(Paint.Style.FILL);p.setTextScaleX(1.10f);
-            c.drawText("ORBITAL",1,49,p);
-            p.setStyle(Paint.Style.STROKE);p.setStrokeWidth(.9f);
-            c.save();c.rotate(-32,24,30);c.drawOval(ring,p);c.restore();
-            p.setStyle(Paint.Style.FILL);p.setTypeface(a.regular);
-            p.setTextScaleX(1);p.setLetterSpacing(.65f);p.setTextSize(16);
-            float x=143-p.measureText("ECLIPSE")*.5f;
-            c.drawText("ECLIPSE",x,72,p);
-            p.setColor(0x99ffffff);p.setStrokeWidth(.65f);
-            c.drawLine(6,66,x-9,66,p);c.drawLine(286-x+6,66,279,66,p);
-            c.restore();
         }
     }
     private final MainActivity h;
@@ -88,8 +51,8 @@ final class StationHome extends FrameLayout {
     }
     private int u(float value){return Math.round(unit*value);}
     @Override protected void onSizeChanged(int width,int height,int oldW,int oldH){
-        if(width==0||height==0)return;
-        w=width;ht=height;unit=Math.min(ht/450f,w/756f);
+        if(width<=0||height<=0){pending=true;return;}
+        w=width;ht=height;unit=Math.max(.08f,Math.min(ht/450f,w/756f));
         edge=Math.max(u(30),Math.round(w*.054f));
         small=u(57);big=u(88);gap=u(11);
         pending=true;post(this::refresh);
@@ -188,6 +151,8 @@ final class StationHome extends FrameLayout {
     void refresh(){
         if(w<=0){pending=true;return;}
         if(shift!=null)shift.cancel();
+        feature.animate().cancel();
+        feature.removeAllViews();caption=null;currentLabel=null;focusRing=null;
         pending=false;drawToken++;removeAllViews();covers.clear();rail=null;track=null;prev=-1;play=null;
         if(h.page!=0){
             View tint=new View(h);
@@ -217,8 +182,8 @@ final class StationHome extends FrameLayout {
         interactive(quick,"Menu rápido",0,0,u(13),h::quick);
         put(this,quick,edge-u(6),y,u(119),hh);
         if(h.option(TIPS)==1){
-            String label=h.page==0?"Deslize para navegar    ·    Toque para selecionar":h.page==2?"Versões Android   ·   Preços e requisitos na loja":"Selecione uma capa para abrir";
-            if(h.padMode)label="Direcional   Navegar      A   Selecionar      B   Voltar";
+            String label=h.page==0&&h.games.isEmpty()?"A biblioteca é atualizada automaticamente":h.page==0?"Deslize para navegar    ·    Toque para selecionar":h.page==2?"Versões Android   ·   Preços e requisitos na loja":"Selecione uma capa para abrir";
+            if(h.padMode)label=h.option(SWAP)==0?"Direcional   Navegar      A   Selecionar      B   Voltar":"Direcional   Navegar      B   Selecionar      A   Voltar";
             else if(h.keyMode)label="← →   Navegar      Enter   Selecionar      Esc   Voltar";
             TextView hint=text(label,11.6f,0xffe4ebf5,false);
             put(this,hint,edge+u(136),y,w-2*edge-u(337),hh);
@@ -234,33 +199,26 @@ final class StationHome extends FrameLayout {
             w-edge-u(34),y,hh,u(18),false,h::toggleSound);
     }
     private void empty(){
-        int x=edge+u(8),y=ht/2-u(40);
-        put(this,text("Sua biblioteca",29,WHITE,true),x,y,w-2*x,u(44));
-        put(this,text("Escolha um aplicativo ou restaure os jogos incluídos.",14,PALE,false),x,y+u(45),w-2*x,u(32));
-        button(this,"Adicionar",x,y+u(89),u(140),u(41),14,true,h::choose);
-        button(this,"Restaurar jogos",x+u(151),y+u(89),u(169),u(41),14,false,h::restoreThemes);
+        int x=edge+u(10),y=ht/2-u(93);
+        int ww=w-2*x;
+        ImageView pad=pic(R.drawable.ic_pad,SKY);
+        put(this,pad,x,y-u(15),u(42),u(42));
+        put(this,text(h.scanFailed?"Busca interrompida":"Sua biblioteca está vazia",31,WHITE,true),x,y+u(36),ww,u(44));
+        String help=h.scanFailed?"Tente atualizar para procurar os jogos deste aparelho.":
+            "Seus jogos instalados aparecerão aqui. Você também pode adicionar um app ou arquivo.";
+        TextView hint=text(help,15,PALE,false);hint.setMaxLines(2);
+        put(this,hint,x,y+u(85),Math.min(ww,u(450)),u(50));
+        TextView add=button(this,"Adicionar jogo",x,y+u(155),u(153),u(45),14,true,h::choose);
+        button(this,"Explorar jogos",x+u(165),y+u(155),u(148),u(45),14,false,()->h.tab(2));
+        icon(this,R.drawable.ic_refresh,"Atualizar jogos",x+u(325),y+u(155),u(45),u(20),true,h::scan);
+        add.post(()->{if(add.isAttachedToWindow()&&h.atHome())add.requestFocus();});
     }
     private FrameLayout tile(final Entry e,int side,boolean shelf){
         FrameLayout cell=new FrameLayout(h);
         cell.setFocusable(true);cell.setSoundEffectsEnabled(false);
         cell.setContentDescription(e.title);cell.setClipToOutline(true);
         cell.setBackground(shape(0xff18283c,0,Math.round(side*.16f)));
-        ImageView img=new ImageView(h);
-        img.setScaleType(ImageView.ScaleType.CENTER_CROP);
-        if(e.theme>=0)img.setImageResource(COVERS[e.theme]);
-        else {
-            h.loadCover(e,img);
-        }
-        cell.addView(img,new FrameLayout.LayoutParams(-1,-1));
-        if(e.theme>=0){
-            TextView name=text(SHORT[e.theme],shelf?11:8.2f,WHITE,true);
-            name.setGravity(Gravity.BOTTOM|Gravity.CENTER_HORIZONTAL);name.setLetterSpacing(.09f);
-            name.setShadowLayer(3,0,1,0xff000000);
-            name.setBackground(new GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM,
-                new int[]{0x00000611,0x04010611,0xc9000511}));
-            name.setPadding(0,0,0,side/10);
-            cell.addView(name,new FrameLayout.LayoutParams(-1,-1));
-        }
+        cell.addView(new GameCover(h,e),new FrameLayout.LayoutParams(-1,-1));
         StateListDrawable press=new StateListDrawable();
         press.addState(new int[]{android.R.attr.state_pressed},shape(0x38ffffff,WHITE,side/6));
         press.addState(new int[]{android.R.attr.state_focused},shape(0,SKY,side/6));
@@ -407,14 +365,9 @@ final class StationHome extends FrameLayout {
             boolean sel=i==at;
             cell.setSelected(sel);
             cell.setAlpha(sel?1f:.92f);
-            if(cell.getChildCount()>1){
-                TextView name=(TextView)cell.getChildAt(1);
-                name.setTextSize(TypedValue.COMPLEX_UNIT_PX,(sel?12:8.1f)*unit);
-                name.setPadding(0,0,0,sel?u(10):u(6));
-            }
             if(!motion||i!=at&&i!=old)setSide(cell,sel?big:small);
         }
-        ((TextView)caption.getChildAt(0)).setText(e.theme<0&&e.component==null?"ARQUIVO":"ANDROID");
+        ((TextView)caption.getChildAt(0)).setText(e.component==null?"ARQUIVO":"ANDROID");
         currentLabel.setText(e.title);
         if(motion&&old>=0&&old!=at){
             FrameLayout before=covers.get(old),after=covers.get(at);
@@ -459,22 +412,18 @@ final class StationHome extends FrameLayout {
         feature.removeAllViews();
         int x=edge+u(11),base=ht-u(95);
         int y=Math.max(u(176),base-u(154));
-        boolean local=e.theme>=0,file=!local&&e.component==null;
-        if(e.theme==0)put(feature,new OrbitalMark(h),x-u(7),y,u(319),u(81));
-        else {
+        boolean file=e.component==null;
             TextView heading=text(e.title,39,WHITE,true);
-            heading.setLetterSpacing(local?.043f:.003f);
+            heading.setLetterSpacing(.003f);
             heading.setShadowLayer(u(9),0,u(2),0xb0000717);
-            if(local){heading.setAllCaps(true);if(e.theme==1||e.theme==4)heading.setTypeface(h.bold,Typeface.BOLD_ITALIC);}
             heading.setAutoSizeTextTypeUniformWithConfiguration(Math.max(1,u(16)),u(45),1,TypedValue.COMPLEX_UNIT_PX);
             heading.setGravity(Gravity.BOTTOM|Gravity.START);
             put(feature,heading,x,y,u(443),u(71));
-        }
         int info=base-u(71);
-        String details=local?TAG[e.theme]+"     •     "+(e.theme==1?"Arcade":e.theme==3?"Quebra-cabeça":"Memória")+"     •     1 jogador":(file?"Arquivo local":"Android     •     Instalado")+"     •     "+h.profileName(e);
+        String details=(file?"Arquivo local":"Android     •     Instalado")+"     •     "+h.profileName(e);
         TextView meta=text(details,12.1f,WHITE,false);
         put(feature,meta,x,info,u(423),u(23));
-        String note=local?DESC[e.theme]:file?"Abre com um aplicativo compatível no aparelho.":"Mantenha a capa pressionada para personalizar o jogo.";
+        String note=file?"Abre com um aplicativo compatível no aparelho.":"Mantenha a capa pressionada para personalizar o jogo.";
         TextView desc=text(note,13.1f,PALE,false);desc.setMaxLines(2);desc.setLineSpacing(0,1.1f);
         put(feature,desc,x,base-u(48),u(369),u(39));
         int side=u(41);
@@ -484,24 +433,12 @@ final class StationHome extends FrameLayout {
         boolean liked=h.flag("star.",e.id);
         icon(feature,liked?R.drawable.ic_heart_on:R.drawable.ic_heart,liked?"Desfavoritar":"Favoritar",
             x+u(211),base,side,u(18),true,()->h.favorite(e));
-        if(!local){
             FrameLayout design=new FrameLayout(h);
             interactive(design,"Capa e fundo",0xa2071426,0x42ffffff,u(14),()->h.imports.design(e));
             put(feature,design,w-edge-u(150),base-u(5),u(150),u(49));
             put(design,pic(R.drawable.ic_display,WHITE),u(13),u(14),u(22),u(22));
             put(design,text("Capa e fundo",12.5f,WHITE,true),u(46),u(6),u(103),u(20));
             put(design,text("Personalizar",11,PALE,false),u(46),u(24),u(101),u(17));
-        }
-        if(local){
-            FrameLayout stats=new FrameLayout(h);
-            interactive(stats,"Conquistas",0xae071222,0,u(11),()->h.scores(e));
-            put(feature,stats,w-edge-u(124),base-u(6),u(124),u(48));
-            put(stats,pic(R.drawable.ic_trophy,WHITE),u(12),u(13),u(21),u(21));
-            put(stats,text("Conquistas",12.2f,WHITE,false),u(41),u(6),u(83),u(20));
-            int wins=h.prefs.getInt("wins."+e.id,0);
-            int medals=(wins>0?1:0)+(wins>=3?1:0)+(wins>=5?1:0);
-            put(stats,text(medals+" de 3",10.7f,PALE,false),u(41),u(24),u(70),u(17));
-        }
     }
     private void shelf(){
         boolean lib=h.page==1;
@@ -509,11 +446,11 @@ final class StationHome extends FrameLayout {
         String title=lib?"Biblioteca de jogos":"Explorar jogos";
         put(this,text(title,25,WHITE,false),edge,y,u(296),u(40));
         if(lib){
-            String[] tabs={"Todos","Favoritos","Instalados "+h.installedCount(),"Incluídos"};
+            String[] tabs={"Todos","Favoritos","Instalados "+h.installedCount(),"Arquivos"};
             int x=w-edge-u(384);
             for(int i=0;i<4;i++){
                 int index=i;
-                button(this,tabs[i],x,y+u(2),u(91),u(35),i==2?11.4f:12.3f,h.libraryFilter==i,()->{h.libraryFilter=index;refresh();});
+                button(this,tabs[i],x,y+u(2),u(91),u(35),i==2?11.4f:12.3f,h.libraryFilter==i,()->{h.libraryFilter=index;h.render();});
                 x+=u(97);
             }
         }else{
@@ -522,12 +459,12 @@ final class StationHome extends FrameLayout {
             for(int i=0;i<filters.length;i++){
                 int index=i;
                 button(this,filters[i],x,y+u(2),u(68),u(35),12.5f,h.catalogFilter==i,
-                    ()->{h.catalogFilter=index;h.tone(h.move);refresh();});
+                    ()->{h.catalogFilter=index;h.tone(h.move);h.render();});
                 x+=u(76);
             }
         }
         ScrollView list=new ScrollView(h);list.setVerticalScrollBarEnabled(false);
-        int visible=ht-u(160);
+        int visible=Math.max(1,ht-u(160));
         list.setClipBounds(new Rect(0,0,w-2*edge,visible));
         list.setClipChildren(true);list.setOutlineProvider(ViewOutlineProvider.BOUNDS);
         list.setClipToOutline(true);list.setOverScrollMode(OVER_SCROLL_NEVER);
@@ -550,8 +487,7 @@ final class StationHome extends FrameLayout {
                 fill.setCornerRadius(u(9));thumbnail.setBackground(fill);thumbnail.setClipToOutline(true);
                 put(card,thumbnail,u(7),u(7),u(112),hh-u(14));
                 if(match!=null){
-                    ImageView box=new ImageView(h);box.setScaleType(ImageView.ScaleType.CENTER_CROP);
-                    put(thumbnail,box,0,0,-1,-1);h.loadCover(match,box);
+                    put(thumbnail,new GameCover(h,match),0,0,-1,-1);
                 }else{
                     TextView era=text(row[3].toUpperCase(Locale.ROOT),18,WHITE,true);
                     era.setGravity(Gravity.CENTER);era.setLetterSpacing(.12f);put(thumbnail,era,0,0,-1,-1);
@@ -569,14 +505,14 @@ final class StationHome extends FrameLayout {
         int size=step-u(15);
         LinearLayout line=null;
         for(Entry e:h.games){
-            if(h.libraryFilter==1&&!h.flag("star.",e.id)||h.libraryFilter==2&&e.component==null||h.libraryFilter==3&&e.theme<0)continue;
+            if(!LibraryRules.onShelf(h.libraryFilter,e.component!=null,h.flag("star.",e.id)))continue;
             if(count++%cols==0){line=new LinearLayout(h);items.addView(line);}
             FrameLayout box=new FrameLayout(h);line.addView(box,new LinearLayout.LayoutParams(step,size+u(41)));
             put(box,tile(e,size,true),u(3),u(4),size,size);
             put(box,text(e.title,12.1f,WHITE,false),u(4),size+u(7),size,u(24));
         }
         if(count==0){
-            items.addView(text(h.libraryFilter==1?"Nenhum favorito ainda. Use o coração na tela Jogos.":h.libraryFilter==2?"Faltou um jogo? Use Adicionar jogo e escolha o app instalado.":"Nenhum jogo nesta categoria.",15,PALE,false));
+            items.addView(text(h.libraryFilter==3?"Importe um arquivo seu em Adicionar jogo.":h.libraryFilter==1?"Nenhum favorito ainda. Use o coração na tela Jogos.":h.libraryFilter==2?"Faltou um jogo? Use Adicionar jogo e escolha o app instalado.":"Nenhum jogo nesta categoria.",15,PALE,false));
             h.action(items,"Adicionar jogo",false,h::choose);
         }
     }

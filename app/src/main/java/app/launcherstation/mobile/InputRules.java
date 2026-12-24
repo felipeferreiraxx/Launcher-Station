@@ -36,7 +36,6 @@ public final class InputRules {
         TIPS(4,"Mostrar dicas de navegação",1,"Não","Sim"),
         INTRO(4,"Animação de abertura",1,"Não","Sim"),
         LAUNCH(3,"Som de abertura",1,"Não","Sim"),
-        DEMO(4,"Mostrar jogo da memória",1,"Não","Sim"),
         DIM(4,"Brilho do fundo",0,"Natural","Suave","Escuro"),
         FOCUS(4,"Destacar seleção",1,"Não","Sim");
         private static String[] actions(){

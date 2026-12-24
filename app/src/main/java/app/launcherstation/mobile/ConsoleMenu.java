@@ -150,6 +150,7 @@ final class ConsoleMenu {
         int height=Math.max(96,Math.min(306,a.getResources().getConfiguration().screenHeightDp-162));
         body.addView(list,new LinearLayout.LayoutParams(-1,dp(height)));
         ArrayList<Entry> data=new ArrayList<>(add?a.all:a.games);
+        if(add)data.removeIf(e->e.component==null);
         ArrayList<Entry> visible=new ArrayList<>();
         ArrayAdapter<String> adapter=new ArrayAdapter<String>(a,android.R.layout.simple_list_item_1,new ArrayList<>()){
             @Override public View getView(int i,View recycled,ViewGroup parent){
@@ -164,7 +165,7 @@ final class ConsoleMenu {
             String key=search.getText().toString().trim().toLowerCase(Locale.ROOT);
             for(Entry e:data)if(e.title.toLowerCase(Locale.ROOT).contains(key)||(add&&e.id.contains(key))){
                 visible.add(e);
-                adapter.add(e.title+(add?"   ·   "+(e.theme>=0?"Tema incluído":e.component==null?"Arquivo local":e.id):""));
+                adapter.add(e.title+(add?"   ·   "+(e.component==null?"Arquivo local":e.id):""));
             }
             if(visible.isEmpty())adapter.add("Nenhum resultado");
             adapter.notifyDataSetChanged();
@@ -178,7 +179,7 @@ final class ConsoleMenu {
         list.setOnItemClickListener((parent,v,i,id)->{
             if(i>=visible.size())return;
             Entry e=visible.get(i);
-            if(e.theme>=0)a.controls.put("",DEMO,1);
+            if(a.byId(e.id)==null){dialog.dismiss();a.tip("Este item saiu da biblioteca.");a.scan();return;}
             a.prefs.edit().putString("last",e.id).apply();
             if(add)a.prefs.edit().putBoolean("add."+e.id,true).remove("hide."+e.id).apply();
             dialog.dismiss();a.tone(a.click);

@@ -3,13 +3,13 @@ set -eu
 cd "$(dirname "$0")/.."
 out=$(mktemp -d)
 trap 'rm -rf "$out"' EXIT
-java com.sun.tools.javac.Main -source 17 -target 17 -Xlint:-options -d "$out" app/src/main/java/app/launcherstation/mobile/{LibraryRules,InputRules,PairRound,ImportRules,ArcadeRules,ControlPrefs}.java checks/{RulesTest,InputTest,PairTest,ImportTest,ArcadeTest,ProfileTest}.java checks/stubs/android/content/SharedPreferences.java
+java com.sun.tools.javac.Main -source 17 -target 17 -Xlint:-options -d "$out" app/src/main/java/app/launcherstation/mobile/{LibraryRules,InputRules,ImportRules,ControlPrefs}.java checks/{RulesTest,InputTest,ImportTest,RegressionTest,ProfileTest,ScenarioTest}.java checks/stubs/android/content/SharedPreferences.java
 java -cp "$out" RulesTest
 java -cp "$out" InputTest
 java -cp "$out" app.launcherstation.mobile.ImportTest
-java -cp "$out" app.launcherstation.mobile.PairTest
-java -cp "$out" app.launcherstation.mobile.ArcadeTest
+java -cp "$out" app.launcherstation.mobile.RegressionTest
 java -cp "$out" app.launcherstation.mobile.ProfileTest
+java -Xmx128m -cp "$out" app.launcherstation.mobile.ScenarioTest
 python3 - <<'PY'
 import xml.etree.ElementTree as xml
 from pathlib import Path

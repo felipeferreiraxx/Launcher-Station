@@ -9,6 +9,8 @@ class ProfileTest {
         Map<String,Object> data=new HashMap<>();
         public boolean getBoolean(String k,boolean def){return (Boolean)data.getOrDefault(k,def);}
         public int getInt(String k,int def){return (Integer)data.getOrDefault(k,def);}
+        public String getString(String k,String def){return (String)data.getOrDefault(k,def);}
+        public Map<String,?> getAll(){return new HashMap<>(data);}
         public Editor edit(){
             return new Editor(){
                 Map<String,Object> pending=new HashMap<>();
@@ -23,7 +25,16 @@ class ProfileTest {
     static void check(boolean pass){if(!pass)throw new AssertionError("Perfil "+checks);checks++;}
     public static void main(String[] args){
         Fake storage=new Fake();
-        String game="@nitro",other="@lume";
+        String game="example.runner",other="example.puzzle";
+        storage.data.put("last","@lume");
+        storage.data.put("label.@file.keep","Keep");
+        storage.data.put("own.@pairs.1",true);
+        storage.data.put("control.ZONE.@nitro",55);
+        storage.data.put("star."+game,true);
+        new ControlPrefs(storage).retireBuiltins();
+        check(storage.getString("last","").isEmpty()&&!storage.data.containsKey("own.@pairs.1"));
+        check(!storage.data.containsKey("control.ZONE.@nitro"));
+        check(storage.getString("label.@file.keep","").equals("Keep")&&storage.getBoolean("star."+game,false));
         ControlPrefs p=new ControlPrefs(storage);
         check(!p.custom(game)&&!p.put(game,ZONE,70));
         check(p.put("",ZONE,65)&&p.put("",PLAY,'8')&&p.put("",REVERSE,1));

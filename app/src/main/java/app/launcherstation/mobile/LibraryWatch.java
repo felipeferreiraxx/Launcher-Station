@@ -29,7 +29,7 @@ final class LibraryWatch extends LauncherApps.Callback {
         if(!active||!Process.myUserHandle().equals(user))return;
         for(String id:ids){
             host.art.covers.remove(id);host.scenery.remove(id);
-            if(host.lastScene.equals(id)){host.lastScene="";host.sceneTicket++;}
+            if(host.lastScene.equals(id))host.changeScene(null,false);
         }
         host.window.removeCallbacks(refresh);
         host.window.postDelayed(refresh,320);
