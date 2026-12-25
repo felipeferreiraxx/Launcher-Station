@@ -33,6 +33,8 @@ final class Hub extends FrameLayout {
     private final Runnable refresh=this::refreshMetrics;
     private void refreshMetrics(){if(a.hub==this&&section==6&&isShown()){if(a.hasWindowFocus())metrics();else postDelayed(refresh,10000);}}
     private final TextView heading;
+    private TextView controllerStatus;
+    void devices(){if(controllerStatus!=null&&section==7)controllerStatus.setText(a.input.devices(0));}
     private final View shade;
     Hub(MainActivity a){
         super(a);this.a=a;j=a.journal;
@@ -104,7 +106,7 @@ final class Hub extends FrameLayout {
         slot(content,card,-1,6);return card;
     }
     void start(String name,Runnable back){
-        revision++;parent=back;heading.setText(name);heading.setMaxLines(1);heading.setEllipsize(TextUtils.TruncateAt.END);
+        controllerStatus=null;revision++;parent=back;heading.setText(name);heading.setMaxLines(1);heading.setEllipsize(TextUtils.TruncateAt.END);
         removeCallbacks(refresh);content.removeAllViews();scroll.scrollTo(0,0);
     }
     void back(){a.tone(a.backSound);if(parent!=null)parent.run();else a.closeCentral();}
@@ -115,9 +117,10 @@ final class Hub extends FrameLayout {
             if(!down)back();return true;
         }
         if(c==KeyEvent.KEYCODE_BUTTON_A||c==KeyEvent.KEYCODE_BUTTON_B){
-            if(!down){
+            if(down&&event.getRepeatCount()==0){
                 if((c==KeyEvent.KEYCODE_BUTTON_A)==(a.option(SWAP)==1))back();
                 else if(findFocus()!=null)findFocus().performClick();
+                else tabs[section].requestFocusFromTouch();
             }
             return true;
         }
@@ -247,7 +250,8 @@ final class Hub extends FrameLayout {
     void console(){
         setting(TV,R.drawable.ic_display);
         note("Aumenta as capas e os textos e reserva margens para a TV. Conecte a saída de vídeo ou use o DeX pelo Android.");
-        row("Central de controles",a.input.devices(0),R.drawable.ic_pad,()->{a.closeCentral();a.settings();});
+        LinearLayout item=row("Central de controles",a.input.devices(0),R.drawable.ic_pad,()->{a.closeCentral();a.settings();});
+        controllerStatus=(TextView)((LinearLayout)item.getChildAt(1)).getChildAt(1);
         row("Testar e calibrar","Botões, gatilhos e desvio dos analógicos",R.drawable.ic_tune,()->{a.closeCentral();a.settings();a.panel.beginTest();});
         row("Teclado e mouse","Configurar atalhos e navegação",R.drawable.ic_keyboard,()->{a.closeCentral();a.openSettings("","",1);});
         note("Use L1 e R1 para trocar de seção e o direcional para navegar.");

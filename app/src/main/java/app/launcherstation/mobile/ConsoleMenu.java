@@ -20,8 +20,11 @@ final class ConsoleMenu {
     ConsoleMenu(MainActivity host){
         a=host;
         dialog=new Dialog(a,android.R.style.Theme_Material_NoActionBar){
+            @Override public boolean dispatchKeyEvent(KeyEvent k){
+                return super.dispatchKeyEvent(PadMapping.translate(a,k,getCurrentFocus()));
+            }
             @Override public boolean dispatchGenericMotionEvent(MotionEvent e){
-                return e.isFromSource(InputDevice.SOURCE_CLASS_JOYSTICK)&&a.input.motion(e)||super.dispatchGenericMotionEvent(e);
+                return AccessoryInput.padMotion(e)&&a.input.motion(e)||super.dispatchGenericMotionEvent(e);
             }
         };
         dialog.requestWindowFeature(Window.FEATURE_NO_TITLE);
@@ -61,9 +64,8 @@ final class ConsoleMenu {
         dialog.setOnKeyListener((d,code,k)->{
             code=AccessoryInput.normalize(code);
             if(code==KeyEvent.KEYCODE_ESCAPE||code==KeyEvent.KEYCODE_BUTTON_B||code==KeyEvent.KEYCODE_BUTTON_A){
-                if(k.getAction()==KeyEvent.ACTION_UP){
-                    code=AccessoryInput.normalize(code);
-            if(code==KeyEvent.KEYCODE_ESCAPE||(code==KeyEvent.KEYCODE_BUTTON_B)!=(a.option(SWAP)==1))back();
+                if(k.getAction()==KeyEvent.ACTION_DOWN&&k.getRepeatCount()==0){
+                    if(code==KeyEvent.KEYCODE_ESCAPE||(code==KeyEvent.KEYCODE_BUTTON_B)!=(a.option(SWAP)==1))back();
                     else{
                         View f=dialog.getCurrentFocus();
                         if(f!=null&&f.isClickable()&&!(f instanceof ListView))f.performClick();

@@ -479,7 +479,19 @@ final class StationHome extends FrameLayout {
         put(card,glyph,u(14),u(15),u(19),u(19));
         put(card,text(title,12.7f,WHITE,false),u(42),u(4),width-u(48),u(41));
     }
+    private TextView preference;
+    private Entry preferenceGame;
+    void devices(){
+        Entry e=preferenceGame;
+        if(preference==null||e==null)return;
+        boolean auto=h.input.connected&&!h.prefs.contains("input."+e.id);
+        int[] badges={R.drawable.ic_phone,R.drawable.ic_pad,R.drawable.ic_keyboard,R.drawable.ic_mouse};
+        preference.setText(auto?"Controle":h.profileName(e));
+        glyph(preference,badges[auto?1:h.profile(e)],16,WHITE);
+        preference.setContentDescription(auto?"Controle conectado · Acessório preferido":"Acessório preferido");
+    }
     private void hero(Entry e,Tool tool){
+        preference=null;preferenceGame=e;
         feature.removeAllViews();
         int x=edge+u(34),base=ht-u(118);
         int side=u(40);
@@ -519,13 +531,11 @@ final class StationHome extends FrameLayout {
             icon(feature,liked?R.drawable.ic_heart_on:R.drawable.ic_heart,liked?"Desfavoritar":"Favoritar",
                 x+u(211),base,side,u(18),true,()->h.favorite(e));
             int right=w-x-u(97);
-            TextView preference=text(h.profileName(e),12.5f,WHITE,false);
-            int[] badges={R.drawable.ic_phone,R.drawable.ic_pad,R.drawable.ic_keyboard,R.drawable.ic_mouse};
-            glyph(preference,badges[h.profile(e)],16,WHITE);
+            preference=text("",12.5f,WHITE,false);
             preference.setGravity(Gravity.CENTER);
             preference.setPadding(u(8),0,u(8),0);
             interactive(preference,"Acessório preferido",0xac10151c,0x26ffffff,u(5),()->h.profileDialog(e));
-            put(feature,preference,right,base+u(3),u(97),u(34));
+            put(feature,preference,right,base+u(3),u(97),u(34));devices();
         }else{
             icon(feature,R.drawable.ic_refresh,"Atualizar jogos",x+u(161),base,side,u(20),true,h::scan);
             icon(feature,R.drawable.ic_dots,"Mais opções",x+u(211),base,side,u(21),true,h::profileMenu);

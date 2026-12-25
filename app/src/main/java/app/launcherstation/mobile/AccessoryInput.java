@@ -27,27 +27,54 @@ final class AccessoryInput implements InputManager.InputDeviceListener {
         if(manager!=null)manager.unregisterInputDeviceListener(this);
         manager=null;
     }
-    private void refresh(){if(h.panel!=null)h.panel.devices();}
+    boolean connected;
+    void refresh(){
+        boolean now=false;
+        if(manager!=null)for(int id:manager.getInputDeviceIds()){
+            InputDevice d=manager.getInputDevice(id);
+            if(d!=null&&!d.isVirtual()&&PadRules.direct(d.getSources())){now=true;break;}
+        }
+        if(connected!=now){
+            connected=now;
+            if(!now)h.padMode=false;
+            if(h.home!=null)h.home.devices();
+        }
+        if(h.panel!=null)h.panel.devices();
+        if(h.hub!=null)h.hub.devices();
+    }
     @Override public void onInputDeviceAdded(int id){refresh();}
-    @Override public void onInputDeviceRemoved(int id){release();refresh();}
-    @Override public void onInputDeviceChanged(int id){if(id==owner)release();refresh();}
+    @Override public void onInputDeviceRemoved(int id){
+        if(owner==id)release();
+        if(h.panel!=null)h.panel.disconnected(id);
+        refresh();
+    }
+    @Override public void onInputDeviceChanged(int id){
+        if(id==owner)release();
+        if(h.panel!=null)h.panel.disconnected(id);
+        refresh();
+    }
     String devices(int group){
         if(manager==null)return "Conecte por Bluetooth ou USB";
         StringBuilder names=new StringBuilder();
+        String directional="";
         for(int id:manager.getInputDeviceIds()){
             InputDevice d=manager.getInputDevice(id);
             if(d==null||d.isVirtual())continue;
-            boolean pad=d.supportsSource(InputDevice.SOURCE_GAMEPAD)||d.supportsSource(InputDevice.SOURCE_JOYSTICK);
+            boolean pad=PadRules.direct(d.getSources());
+            if(group==0&&PadRules.directionOnly(d.getSources(),d.getKeyboardType()==InputDevice.KEYBOARD_TYPE_ALPHABETIC))
+                directional=d.getName();
             boolean match=group==0?pad:group==1?d.getKeyboardType()==InputDevice.KEYBOARD_TYPE_ALPHABETIC:
                 d.supportsSource(InputDevice.SOURCE_MOUSE)||d.supportsSource(InputDevice.SOURCE_TOUCHPAD);
             if(!match)continue;
             if(names.length()>0)names.append("  ·  ");
             names.append(d.getName());
         }
+        if(group==0&&names.length()==0)return directional.isEmpty()?"Android  ·  Nenhum controle identificado":"Direcional detectado  ·  "+directional;
         return names.length()==0?"Nenhum dispositivo detectado  ·  Bluetooth ou USB":"Conectado  ·  "+names;
     }
     void release(){
         held=0;owner=-1;
+        triggered[0]=triggered[1]=0;lastArrow=0;
         axes[0]=axes[1]=buttons[0]=buttons[1]=false;
         if(h.window!=null)h.window.removeCallbacks(repeat);
     }
@@ -143,7 +170,8 @@ final class AccessoryInput implements InputManager.InputDeviceListener {
             return true;
         }
         if(code==KEYCODE_BUTTON_L2||code==KEYCODE_BUTTON_R2){
-            owner=k.getDeviceId();trigger(code==KEYCODE_BUTTON_L2?0:1,false,down);return true;
+            if(owner!=k.getDeviceId()){release();owner=k.getDeviceId();}
+            trigger(code==KEYCODE_BUTTON_L2?0:1,false,down);return true;
         }
         if(code==KEYCODE_BUTTON_L1||code==KEYCODE_BUTTON_R1){
             if(first&&h.option(SHOULDERS)==1)tab(code==KEYCODE_BUTTON_L1?-1:1);
@@ -185,25 +213,52 @@ final class AccessoryInput implements InputManager.InputDeviceListener {
         }
         return false;
     }
-    static float axis(MotionEvent m,boolean right,boolean vertical){
-        if(!right)return m.getAxisValue(vertical?AXIS_Y:AXIS_X);
-        float x=m.getAxisValue(AXIS_Z),y=m.getAxisValue(AXIS_RZ);
-        if(x!=0||y!=0)return vertical?y:x;
-        return m.getAxisValue(vertical?AXIS_RY:AXIS_RX);
+    static boolean padMotion(MotionEvent m){
+        return PadRules.motion(m.getSource())&&!m.isFromSource(InputDevice.SOURCE_MOUSE)
+            &&!m.isFromSource(InputDevice.SOURCE_TOUCHSCREEN);
+    }
+    private static InputDevice.MotionRange range(MotionEvent e,int axis){
+        InputDevice d=e.getDevice();
+        if(d==null)return null;
+        InputDevice.MotionRange r=d.getMotionRange(axis,e.getSource());
+        if(r==null&&PadRules.direct(d.getSources()))r=d.getMotionRange(axis,InputDevice.SOURCE_JOYSTICK);
+        return r;
+    }
+    private static float value(MotionEvent e,int axis,boolean trigger,boolean useFlat){
+        float v=e.getAxisValue(axis);
+        InputDevice.MotionRange r=range(e,axis);
+        if(r==null)return trigger?PadRules.pressure(v,0,1):PadRules.signed(v,-1,1,0);
+        if(trigger)return PadRules.pressure(v,r.getMin(),r.getMax());
+        return PadRules.signed(v,r.getMin(),r.getMax(),useFlat?r.getFlat():0);
+    }
+    static float axis(MotionEvent e,boolean right,boolean vertical){return axis(e,right,vertical,false);}
+    private static float axis(MotionEvent e,boolean right,boolean vertical,boolean useFlat){
+        int key=vertical?AXIS_Y:AXIS_X;
+        if(right){
+            boolean pair=range(e,AXIS_Z)!=null&&range(e,AXIS_RZ)!=null;
+            boolean alternate=range(e,AXIS_RX)!=null&&range(e,AXIS_RY)!=null;
+            boolean useZ=pair||!alternate&&(e.getAxisValue(AXIS_Z)!=0||e.getAxisValue(AXIS_RZ)!=0);
+            key=useZ?(vertical?AXIS_RZ:AXIS_Z):(vertical?AXIS_RY:AXIS_RX);
+        }
+        return value(e,key,false,useFlat);
     }
     static float pressure(MotionEvent m,int side){
-        return Math.max(m.getAxisValue(side==0?AXIS_LTRIGGER:AXIS_RTRIGGER),m.getAxisValue(side==0?AXIS_BRAKE:AXIS_GAS));
+        return Math.max(value(m,side==0?AXIS_LTRIGGER:AXIS_RTRIGGER,true,false),
+            value(m,side==0?AXIS_BRAKE:AXIS_GAS,true,false));
     }
     boolean motion(MotionEvent m){
         if(h.panel!=null&&h.panel.motion(m))return true;
-        if(m.isFromSource(InputDevice.SOURCE_CLASS_JOYSTICK)){
-            if(m.getActionMasked()!=MotionEvent.ACTION_MOVE){release();return true;}
+        if(padMotion(m)){
+            if(m.getActionMasked()!=MotionEvent.ACTION_MOVE){
+                if(m.getActionMasked()==MotionEvent.ACTION_CANCEL&&m.getDeviceId()==owner)release();
+                return m.getActionMasked()==MotionEvent.ACTION_CANCEL;
+            }
             h.padMode=true;h.keyMode=false;
             if(owner!=m.getDeviceId()){release();owner=m.getDeviceId();}
             int stick=h.option(STICK);
-            int dir=InputRules.stick(m.getAxisValue(AXIS_HAT_X),m.getAxisValue(AXIS_HAT_Y),
-                axis(m,stick==1,false),axis(m,stick==1,true),stick,h.option(ZONE),
-                h.option(INVERT_X)==1,h.option(INVERT_Y)==1);
+            int dir=PadRules.choose(m.getAxisValue(AXIS_HAT_X),m.getAxisValue(AXIS_HAT_Y),
+                axis(m,stick==1,false,true),axis(m,stick==1,true,true),stick,h.option(ZONE),
+                h.option(INVERT_X)==1,h.option(INVERT_Y)==1,held);
             if(dir!=held){
                 h.window.removeCallbacks(repeat);held=dir;
                 if(dir!=0){
@@ -211,7 +266,9 @@ final class AccessoryInput implements InputManager.InputDeviceListener {
                     if(held!=0)h.window.postDelayed(repeat,Math.max(270,InputRules.interval(h.option(REPEAT))+130));
                 }
             }
-            for(int side=0;side<2;side++)trigger(side,true,InputRules.pressed(pressure(m,side),axes[side]));
+            if(owner==m.getDeviceId()&&h.hub==null&&h.userScreen==null&&!dialogOpen()){
+                for(int side=0;side<2;side++)trigger(side,true,InputRules.pressed(pressure(m,side),axes[side]));
+            }
             return true;
         }
         if(h.userScreen!=null||!m.isFromSource(InputDevice.SOURCE_MOUSE)||dialogOpen())return false;

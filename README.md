@@ -2,7 +2,7 @@
 
 Central de jogos para Android 8 ou posterior. Uma interface independente para organizar jogos instalados, com navegação por controle, teclado, mouse e toque. Funciona offline com perfis locais, sem cadastro online.
 
-**Versão 0.9.0-alpha para testes.** Este repositório contém o projeto Android nativo. Ainda não há lançamento oficial nem compatibilidade certificada com aparelhos ou controles. O app abre os jogos Android do usuário. Não emula consoles, não fornece jogos de console e não injeta comandos em outros aplicativos.
+**Versão 0.9.1-alpha para testes.** Este repositório contém o projeto Android nativo. Ainda não há lançamento oficial nem compatibilidade certificada com aparelhos ou controles. O app abre os jogos Android do usuário. Não emula consoles, não fornece jogos de console e não injeta comandos em outros aplicativos.
 
 ## Comece no celular
 
@@ -18,7 +18,7 @@ Abra **Central** ao lado de **Explorar**, pelo cartão da tela inicial ou pelo *
 - **Loja de temas** oferece quatro cores, três fundos fixos ou a arte do jogo, cinco avatares na edição de perfil e três versões sonoras dos efeitos incluídos. São variações de reprodução dos mesmos sons. A luz e as partículas móveis pausam fora da tela de jogos, com economia de bateria ou redução de animações.
 - **Capturas** vincula até 64 imagens e vídeos por perfil. Escolha o jogo e o arquivo no seletor do Android. A mídia fica onde está e abre em um visualizador externo. Se perder o acesso, desvincule e selecione de novo.
 - **Desempenho** consulta a carga e a temperatura da bateria, a RAM disponível e o espaço interno do Android. Os valores dependem do aparelho.
-- **TV e controles** amplia os alvos da fileira e ajusta as margens. A saída HDMI ou DeX depende do dispositivo. Para testar desvio, mova e solte os dois analógicos. Deixe o controle em repouso por 1,5 s. O botão de aplicar ou Y ajusta a zona morta de navegação. A sugestão é indicativa e não altera a calibração do Android ou do jogo.
+- **TV e controles** amplia os alvos da fileira e ajusta as margens. A saída HDMI ou DeX depende do dispositivo. Para testar desvio, mova e solte os dois analógicos. Deixe o controle em repouso por 1,5 s. O botão **Aplicar zona sugerida** ajusta a zona morta de navegação. A sugestão é indicativa e não altera a calibração do Android ou do jogo.
 - **Amigos** permite convites e recados entre perfis do aparelho. O perfil convidado aceita ou recusa. Cada dupla guarda até 30 recados, visíveis a quem abrir esses perfis. Compartilhar o último jogo é opcional. Desfazer a amizade remove os recados dos dois.
 - **Amigos online** vem inativo. A versão pública não inclui um serviço hospedado. O administrador de uma instância compatível pode configurar o domínio HTTPS. Use apenas um serviço de confiança. O perfil online é específico da instalação e não oferece recuperação após limpar os dados. Os recados online não têm criptografia de ponta a ponta.
 
@@ -83,6 +83,16 @@ Toque na engrenagem para testar controle, teclado e mouse. Em **Som** é possív
 2. Abra **Configurações → Controle**, **Teclado** ou **Mouse**. Confira o nome informado pelo Android e abra **Testar**. Mova o analógico, use as teclas ou gire a roda. Use Voltar para sair do teste.
 3. Repita desconectando e reconectando o dispositivo. Se o analógico se mover sozinho, aumente aos poucos a zona morta. O launcher só recebe eventos direcionados à sua janela. Alguns fabricantes reservam botões e atalhos ao sistema.
 
+### Diagnóstico de controle
+
+Em **Central → TV e controles → Testar e calibrar**, pressione um botão e mova os dois analógicos. A linha superior indica o que o Android reconhece. A leitura USB conta acessórios visíveis, inclusive teclados e mouses. Uma correspondência de fabricante e produto é apenas um indício. O teste não abre a conexão USB nem solicita acesso exclusivo ao dispositivo.
+
+- Use **Atualizar USB** após mudar de porta no hub. Teste uma conexão por vez. Para isolar o hub, compare com uma conexão direta usando um adaptador de dados compatível. No Bluetooth, confira o pareamento nas configurações do sistema.
+- Se aparecer **Tecla recebida**, toque em **Mapear botões**. Indique A, B e as quatro direções, sempre no mesmo dispositivo. Pule as setas se o direcional já aparecer como eixo. Os seis passos substituem o mapa daquele perfil ou jogo. Voltar cancela. **Restaurar padrão** na seção Controle apaga o mapa e restaura os ajustes dessa seção.
+- O mapa manual usa o identificador local do acessório. Ao mudar entre USB e Bluetooth o Android pode identificá-lo como outro dispositivo. Refaça o mapeamento se necessário. Campos de texto continuam recebendo as teclas normais.
+- B e Y aparecem no diagnóstico sem fechar a tela nem mudar a calibração. Segure B por um segundo, toque em **Encerrar teste** ou use Voltar para sair.
+- Se os comandos aparecem aqui e só falham na partida, verifique o suporte ao acessório e o mapeamento dentro do jogo. O launcher não envia ações a outros apps.
+
 ## Compilar
 
 Use JDK 17, Android SDK 36, Build Tools 35.0.0 e Gradle 8.13. Defina ANDROID_HOME ou configure o Android SDK no Android Studio. Abra a raiz deste repositório como projeto Gradle. A versão inicial requer Gradle instalado localmente.
@@ -95,7 +105,7 @@ O APK de desenvolvimento fica em `app/build/outputs/apk/debug/app-debug.apk`. Pa
 
 ## Validação
 
-O comando de testes cobre 132 mil cenários gerados com sementes fixas e casos de regressão individuais. São 24 mil cenários de atividade e calibração e 36 mil cenários para a fileira, os usuários locais e a abertura de jogos. Os outros 72 mil cobrem biblioteca, navegação, acessórios, imagens, importação e migração de perfis. A verificação do APK rejeita recursos dos jogos retirados. Testes locais das regras complementam os testes de uso no Android. A compatibilidade física de periféricos e a fluidez em cada aparelho precisam de validação própria.
+O comando de testes cobre 156 mil cenários gerados com sementes fixas e casos de regressão individuais. São 24 mil cenários de entrada, mapeamento e limites de eixos, 24 mil de atividade e calibração e 36 mil cenários para a fileira, os usuários locais e a abertura de jogos. Os outros 72 mil cobrem biblioteca, navegação, acessórios, imagens, importação e migração de perfis. A verificação do APK rejeita recursos dos jogos retirados. Testes locais das regras complementam os testes de uso no Android. A compatibilidade física de periféricos e a fluidez em cada aparelho precisam de validação própria.
 
 ## Privacidade e colaboração
 

@@ -150,6 +150,7 @@ public final class MainActivity extends Activity {
         if(state!=null){
             if(state.containsKey("panel"))openSettings(state.getString("panel",""),
                 state.getString("title",""),state.getInt("section"));
+            if(panel!=null&&panel.section==0&&state.getBoolean("padTest"))panel.beginTest();
         }
         render();
         if(state==null&&!players.auto())showUsers(false,false,null);
@@ -184,7 +185,7 @@ public final class MainActivity extends Activity {
         ambience.awake(false);launcher.pause();input.release();super.onPause();
     }
     @Override protected void onStop(){launcher.stop();watch.stop();input.stop();super.onStop();}
-    @Override protected void onResume(){super.onResume();input.release();immersive();launcher.resume();journal.returned();friends.returned();ambience.awake(true);scan();}
+    @Override protected void onResume(){super.onResume();input.release();input.refresh();immersive();launcher.resume();journal.returned();friends.returned();ambience.awake(true);scan();}
     boolean atHome(){return hub==null&&!launcher.busy()&&userScreen==null&&!switching&&panel==null&&page==0&&(dialog==null||!dialog.isShowing());}
     void changeScene(Entry item,boolean animate){
         if(option(WALL)!=0)item=null;
@@ -237,6 +238,7 @@ public final class MainActivity extends Activity {
         out.putString("selected",selected); out.putInt("page",page);
         out.putInt("libraryFilter",libraryFilter);out.putInt("catalogFilter",catalogFilter);
         if(panel!=null){
+            out.putBoolean("padTest",panel.testing&&panel.section==0);
             out.putString("panel",panel.game);out.putString("title",panel.title);out.putInt("section",panel.section);
         }
         super.onSaveInstanceState(out);
@@ -370,7 +372,7 @@ public final class MainActivity extends Activity {
     void profileDialog(Entry e){
         new ConsoleMenu(this).options("Acessório preferido",profiles,
             new int[]{R.drawable.ic_phone,R.drawable.ic_pad,R.drawable.ic_keyboard,R.drawable.ic_mouse},
-            i->{prefs.edit().putInt("input."+e.id,i).apply();render();tip(profiles[i]+" selecionado");});
+            i->{prefs.edit().putInt("input."+e.id,i).apply();render();tip(profiles[i]+" preferido. O jogo usa os próprios comandos.");});
     }
     void gameOptions(Entry e){
         boolean file=e.component==null;
@@ -489,19 +491,33 @@ public final class MainActivity extends Activity {
         }
         return false;
     }
+    // Events generated from axes never go through ViewRootImpl's focus fallback.
+    // Move focus inside the visible window when a child did not handle the key.
     void sendDirection(int code){
-        if(dialog!=null&&dialog.isShowing()){
-            Dialog d=dialog;
-            d.dispatchKeyEvent(new KeyEvent(KeyEvent.ACTION_DOWN,code));
-            d.dispatchKeyEvent(new KeyEvent(KeyEvent.ACTION_UP,code));return;
+        Dialog d=dialog!=null&&dialog.isShowing()?dialog:null;
+        KeyEvent press=new KeyEvent(KeyEvent.ACTION_DOWN,code);
+        if(d==null){
+            if(userScreen!=null&&userScreen.key(press))return;
+            if(arrows(code))return;
         }
-        if(hub!=null){super.dispatchKeyEvent(new KeyEvent(KeyEvent.ACTION_DOWN,code));super.dispatchKeyEvent(new KeyEvent(KeyEvent.ACTION_UP,code));return;}
-        if(userScreen!=null&&userScreen.key(new KeyEvent(KeyEvent.ACTION_DOWN,code)))return;
-        if(arrows(code))return;
-        super.dispatchKeyEvent(new KeyEvent(KeyEvent.ACTION_DOWN,code));
-        super.dispatchKeyEvent(new KeyEvent(KeyEvent.ACTION_UP,code));
+        View root=d==null?getWindow().getDecorView():d.getWindow().getDecorView();
+        View current=root.findFocus();
+        boolean used=d==null?super.dispatchKeyEvent(press):d.dispatchKeyEvent(press);
+        KeyEvent up=new KeyEvent(KeyEvent.ACTION_UP,code);
+        if(d==null)super.dispatchKeyEvent(up);else d.dispatchKeyEvent(up);
+        if(code==KeyEvent.KEYCODE_DPAD_CENTER||used||root.findFocus()!=current)return;
+        int dir=code==KeyEvent.KEYCODE_DPAD_LEFT?View.FOCUS_LEFT:code==KeyEvent.KEYCODE_DPAD_RIGHT?
+            View.FOCUS_RIGHT:code==KeyEvent.KEYCODE_DPAD_UP?View.FOCUS_UP:View.FOCUS_DOWN;
+        View next=current==null?null:current.focusSearch(dir);
+        if(current==null){
+            if(d==null&&panel!=null)next=panel.entries[panel.section];
+            else if(d==null&&hub!=null)next=hub.tabs[hub.section];
+            else if(root instanceof ViewGroup)next=FocusFinder.getInstance().findNextFocus((ViewGroup)root,null,View.FOCUS_FORWARD);
+        }
+        if(next!=null&&next!=current&&next.isShown()&&next.isEnabled())next.requestFocusFromTouch();
     }
     @Override public boolean dispatchKeyEvent(KeyEvent k){
+        k=PadMapping.translate(this,k,getCurrentFocus());
         if(intro!=null&&intro.isAttachedToWindow()&&k.getAction()==KeyEvent.ACTION_DOWN)intro.finish();
         if(launcher.busy())return launcher.key(k)||super.dispatchKeyEvent(k);
         if(switching)return true;
@@ -514,8 +530,8 @@ public final class MainActivity extends Activity {
         return super.dispatchTouchEvent(e);
     }
     @Override public boolean dispatchGenericMotionEvent(MotionEvent e){
-        if(launcher.busy())return true;
-        if(hub!=null&&!e.isFromSource(InputDevice.SOURCE_CLASS_JOYSTICK))return super.dispatchGenericMotionEvent(e);
+        if(launcher.busy()||switching)return true;
+        if(hub!=null&&!AccessoryInput.padMotion(e))return super.dispatchGenericMotionEvent(e);
         return input.motion(e)||super.dispatchGenericMotionEvent(e);
     }
 }

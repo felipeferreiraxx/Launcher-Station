@@ -22,8 +22,35 @@ final class AccessoryPanel extends FrameLayout {
     boolean testing;
     TextView feedback;
     TextView active,connected;
+    private TextView usb,axes;
+    private PadMapping map;
+    private int lastDevice=-1;
+    private long lastPaint;
+    private String lastKey="";
+    void disconnected(int id){
+        if(!testing||section!=0)return;
+        if(map!=null&&map.sourceId()==id){show(0);host.tip("Controle alterado. Refaça o mapeamento.");return;}
+        if(id==owner||id==lastDevice){
+            resetReading();
+            feedback.setText("Conexão alterada. Pressione um botão.");
+        }
+    }
+    private final Runnable exitOnHold=()->{
+        if(testing&&section==0&&isAttachedToWindow()&&hasWindowFocus()&&map==null)previous();
+    };
+    @Override public void onWindowFocusChanged(boolean focus){
+        super.onWindowFocusChanged(focus);if(!focus)removeCallbacks(exitOnHold);
+    }
+    private void resetReading(){
+        removeCallbacks(exitOnHold);
+        removeCallbacks(sample);owner=-1;lastDevice=-1;lastKey="";read=false;lastMovement=0;resting=0;lastPaint=0;
+        if(calibration!=null)calibration.setText("Mova os dois analógicos e solte por 1,5 s.");
+        if(axes!=null)axes.setText("Esquerdo  —     Direito  —     L2  —     R2  —");
+    }
+    @Override protected void onDetachedFromWindow(){removeCallbacks(exitOnHold);removeCallbacks(sample);super.onDetachedFromWindow();}
     void devices(){
         if(connected!=null&&section<3)connected.setText(host.input.devices(section));
+        if(usb!=null&&testing&&section==0)usb.setText(UsbStatus.inspect(host));
     }
     private void status(){
         connected=host.label(content,"",12,0xffc7dfff);
@@ -137,6 +164,7 @@ final class AccessoryPanel extends FrameLayout {
     }
     void show(int group){
         if(group<0||group>=entries.length||entries[group]==null)return;
+        removeCallbacks(exitOnHold);removeCallbacks(sample);map=null;usb=null;axes=null;calibration=null;
         host.input.release();connected=null;preview++;section=group;binding=null;testing=false;feedback=null;
         content.removeAllViews();body.scrollTo(0,0);
         for(int i=0;i<entries.length;i++)if(entries[i]!=null){
@@ -187,8 +215,9 @@ final class AccessoryPanel extends FrameLayout {
         if(group<3&&getResources().getConfiguration().screenWidthDp>=680){
             LinearLayout buttons=new LinearLayout(host);content.addView(buttons);
             tool(buttons,"Testar "+SECTIONS[group].toLowerCase(java.util.Locale.ROOT),R.drawable.ic_tune,()->beginTest());
-            tool(buttons,"Restaurar padrão",R.drawable.ic_reset,()->{prefs.reset(game,group);show(group);});
+            tool(buttons,"Restaurar padrão",R.drawable.ic_reset,()->restore(group));
         }else if(group<3)line("Testar "+SECTIONS[group].toLowerCase(java.util.Locale.ROOT),()->beginTest());
+        if(group==0)line("Mapear botões",this::beginMap);
         if(group==4){
             text(host.scanFailed?"Falha ao buscar aplicativos. Tente atualizar.":"Jogos instalados na biblioteca  ·  "+host.installedCount());
             line("Atualizar jogos",()->{host.closeSettings();host.scan();});
@@ -206,9 +235,29 @@ final class AccessoryPanel extends FrameLayout {
             }
         });
 
-        if(group>=3||getResources().getConfiguration().screenWidthDp<680)line("Restaurar padrão",()->{prefs.reset(game,group);show(group);});
-        if(!game.isEmpty())line("Usar ajustes gerais",()->{prefs.setCustom(game,false);show(group);});
+        if(group>=3||getResources().getConfiguration().screenWidthDp<680)line("Restaurar padrão",()->restore(group));
+        if(!game.isEmpty())line("Usar ajustes gerais",()->{prefs.setCustom(game,false);PadMapping.reset(host.prefs,game);show(group);});
         if(group<3)text("Jogos externos usam os próprios comandos. Para conexão com fio, use uma porta USB compatível com dados.");
+    }
+    private void restore(int group){
+        prefs.reset(game,group);if(group==0)PadMapping.reset(host.prefs,game);show(group);
+    }
+    private void beginMap(){
+        host.input.release();cancelBinding();removeCallbacks(exitOnHold);removeCallbacks(sample);map=new PadMapping(host,game);
+        testing=true;usb=null;axes=null;calibration=null;content.removeAllViews();status();
+        feedback=host.label(content,map.prompt(),17,0xffa4e8ff);
+        text("Use o mesmo controle. Para o direcional por eixo, pule as setas. Os atalhos só valem no launcher.");
+        text("O novo mapa substitui o anterior após o último passo. Voltar cancela.");
+        line("Pular este botão",()->{map.skip();nextButton();});
+        line("Cancelar",()->show(0));
+        body.scrollTo(0,0);
+    }
+    private void nextButton(){
+        if(map.done()){
+            boolean valid=!map.name().isEmpty();
+            if(valid)map.save();
+            show(0);host.tip(valid?"Botões salvos neste perfil.":"Nenhum botão alterado.");
+        }else feedback.setText(map.prompt());
     }
     private void tool(LinearLayout buttons,String label,int icon,Runnable action){
         Button button=host.action(buttons,label,false,action);
@@ -227,11 +276,11 @@ final class AccessoryPanel extends FrameLayout {
     private final Runnable sample=()->{
         if(!testing||section!=0||calibration==null||!isAttachedToWindow())return;
         long delta=android.os.SystemClock.uptimeMillis()-lastMovement;
-        if(delta<1500){postDelayed(this::checkRest,1500-delta);return;}
+        if(delta<1500){schedule(1500-delta);return;}
         int suggested=PlayRules.recommend(resting);
         calibration.setText(suggested<0?"Solte os analógicos e tente de novo.":"Desvio em repouso   "+Math.round(resting*100)+"%    ·    Zona sugerida   "+suggested+"%"+(resting>=.12f?"    ·    Possível drift":""));
     };
-    private void checkRest(){sample.run();}
+    private void schedule(long delay){removeCallbacks(sample);postDelayed(sample,delay);}
     private void applyZone(){
         if(!read||android.os.SystemClock.uptimeMillis()-lastMovement<1500){host.tip("Mova os analógicos e aguarde 1,5 s em repouso.");return;}
         int value=PlayRules.recommend(resting);
@@ -239,15 +288,25 @@ final class AccessoryPanel extends FrameLayout {
         if(prefs.put(game,ZONE,value)){host.tip("Zona morta ajustada para "+value+"%");show(section);}
     }
     void beginTest(){
-        host.input.release();cancelBinding();testing=true;content.removeAllViews();status();
-        text("Teste de "+SECTIONS[section]+". Use Voltar para encerrar.");
-        feedback=host.label(content,"Aguardando entrada…",19,0xffa4e8ff);
+        host.input.release();cancelBinding();testing=true;map=null;content.removeAllViews();status();
         if(section==0){
-            owner=-1;read=false;lastMovement=0;resting=0;
-            calibration=host.label(content,"Mova e solte os dois analógicos. Aguarde 1,5 s sem tocar.",14,0xffc8e1ff);
-            line("Aplicar zona sugerida   ·   Y / Triângulo",this::applyZone);
+            usb=host.label(content,UsbStatus.inspect(host),12,0xffc8d9ed);
+            feedback=host.label(content,"Aguardando entrada…   ·   Aperte um botão",16,0xffa4e8ff);
+            feedback.setMaxLines(2);feedback.setEllipsize(android.text.TextUtils.TruncateAt.END);
+            axes=host.label(content,"",13,0xfff2f5ff);
+            calibration=host.label(content,"",12,0xffc8e1ff);resetReading();
+            LinearLayout buttons=new LinearLayout(host);content.addView(buttons);
+            tool(buttons,"Atualizar USB",R.drawable.ic_refresh,()->{devices();host.tip("Leitura do Android atualizada.");});
+            tool(buttons,"Encerrar teste",R.drawable.ic_close,()->show(section));
+            line("Aplicar zona sugerida",this::applyZone);
+            line("Mapear botões",this::beginMap);
+            text("Segure B ou Círculo por 1 s para sair. Se aparecer uma tecla, use Mapear botões. Se nada chegar, confira o pareamento ou conecte sem o hub. O jogo lê os comandos diretamente pelo Android.");
+            line("Abrir Bluetooth do Android",this::bluetooth);
+        }else{
+            text("Teste de "+SECTIONS[section]+". Use Voltar para encerrar.");
+            feedback=host.label(content,"Aguardando entrada…",19,0xffa4e8ff);
+            line("Encerrar teste",()->show(section)).requestFocus();
         }
-        line("Encerrar teste",()->show(section)).requestFocus();
         body.scrollTo(0,0);
     }
     private void addOption(Option o){
@@ -345,39 +404,63 @@ final class AccessoryPanel extends FrameLayout {
             }
             return true;
         }
-        if(testing&&section==0&&calibration!=null&&AccessoryInput.normalize(code)==KeyEvent.KEYCODE_BUTTON_Y){
-            if(key.getAction()==KeyEvent.ACTION_DOWN&&key.getRepeatCount()==0)applyZone();return true;
-        }
-        if(testing && (section==1||section==0&&(KeyEvent.isGamepadButton(code)||
-                code>=KeyEvent.KEYCODE_DPAD_UP&&code<=KeyEvent.KEYCODE_DPAD_CENTER))){
-            if(key.getAction()==KeyEvent.ACTION_DOWN){
-                if(AccessoryInput.normalize(code)==KeyEvent.KEYCODE_BUTTON_B)previous();
-                else feedback.setText(KeyEvent.keyCodeToString(code).replace("KEYCODE_",""));
+        if(testing&&section==0){
+            if(!PadMapping.allowed(code)&&!key.isFromSource(InputDevice.SOURCE_GAMEPAD)
+                &&!key.isFromSource(InputDevice.SOURCE_DPAD))return false;
+            if(code==KeyEvent.KEYCODE_VOLUME_UP||code==KeyEvent.KEYCODE_VOLUME_DOWN||code==KeyEvent.KEYCODE_VOLUME_MUTE)return false;
+            if(key.getAction()==KeyEvent.ACTION_UP&&AccessoryInput.normalize(code)==KeyEvent.KEYCODE_BUTTON_B)removeCallbacks(exitOnHold);
+            if(key.getAction()==KeyEvent.ACTION_DOWN&&key.getRepeatCount()==0){
+                if(map!=null){
+                    if(map.accept(code,PadMapping.id(key),key.getDeviceId()))nextButton();
+                    else host.tip("Use outro botão livre do mesmo controle.");
+                }else{
+                    if(lastDevice!=key.getDeviceId())resetReading();
+                    lastDevice=key.getDeviceId();
+                    String raw=KeyEvent.keyCodeToString(code).replace("KEYCODE_","");
+                    int normal=AccessoryInput.normalize(code);
+                    String which=KeyEvent.isGamepadButton(code)?"Botão":code>=KeyEvent.KEYCODE_DPAD_UP&&code<=KeyEvent.KEYCODE_DPAD_CENTER?"Direcional":"Tecla";
+                    lastKey=which+" recebido   ·   "+raw+(normal==code?"":"   →   "+KeyEvent.keyCodeToString(normal).replace("KEYCODE_",""));
+                    if(which.equals("Tecla"))lastKey="Tecla recebida   ·   "+raw+"   ·   Use Mapear botões";
+                    if(normal==KeyEvent.KEYCODE_BUTTON_B){
+                        lastKey+="   ·   Segure 1 s para sair";removeCallbacks(exitOnHold);postDelayed(exitOnHold,1000);
+                    }
+                    feedback.setText(lastKey);
+                }
             }
+            return true;
+        }
+        if(testing&&section==1){
+            if(key.getAction()==KeyEvent.ACTION_DOWN)feedback.setText(KeyEvent.keyCodeToString(code).replace("KEYCODE_",""));
             return true;
         }
         return false;
     }
+    private static int percent(float f){return Math.round(f*100);}
     boolean motion(MotionEvent e){
         if(!testing)return false;
-        if(section==0&&e.isFromSource(InputDevice.SOURCE_CLASS_JOYSTICK)){
-            boolean right=host.option(STICK)==1;
-            owner=e.getDeviceId();read=true;
-            float leftPeak=Math.max(Math.abs(AccessoryInput.axis(e,false,false)),Math.abs(AccessoryInput.axis(e,false,true)));
-            float rightPeak=Math.max(Math.abs(AccessoryInput.axis(e,true,false)),Math.abs(AccessoryInput.axis(e,true,true)));
-            float peak=Math.max(leftPeak,rightPeak);
-            if(Math.abs(resting-peak)>.03f||lastMovement==0){
-                lastMovement=android.os.SystemClock.uptimeMillis();
+        if(section==0&&AccessoryInput.padMotion(e)){
+            if(map!=null)return true;
+            if(e.getActionMasked()==MotionEvent.ACTION_CANCEL){resetReading();feedback.setText("Comando cancelado.");return true;}
+            if(e.getActionMasked()!=MotionEvent.ACTION_MOVE)return false;
+            if(lastDevice!=e.getDeviceId())resetReading();
+            lastDevice=owner=e.getDeviceId();
+            float lx=AccessoryInput.axis(e,false,false),ly=AccessoryInput.axis(e,false,true);
+            float rx=AccessoryInput.axis(e,true,false),ry=AccessoryInput.axis(e,true,true);
+            int left=percent(AccessoryInput.pressure(e,0)),right=percent(AccessoryInput.pressure(e,1));
+            int hx=Math.round(e.getAxisValue(MotionEvent.AXIS_HAT_X)),hy=Math.round(e.getAxisValue(MotionEvent.AXIS_HAT_Y));
+            float peak=Math.max(Math.max(Math.abs(lx),Math.abs(ly)),Math.max(Math.abs(rx),Math.abs(ry)));
+            long now=android.os.SystemClock.uptimeMillis();
+            if((read||peak>0)&&(Math.abs(resting-peak)>.03f||!read)){
+                read=true;lastMovement=now;resting=peak;
                 calibration.setText("Solte os analógicos para medir o desvio…");
+                schedule(1500);
             }
-            resting=peak;
-            removeCallbacks(sample);
-            if(android.os.SystemClock.uptimeMillis()-lastMovement>=1500)sample.run();
-            else postDelayed(sample,1500);
-            feedback.setText((right?"Direito":"Esquerdo")+"     X  "+Math.round(AccessoryInput.axis(e,right,false)*100)+"%     Y  "+
-                Math.round(AccessoryInput.axis(e,right,true)*100)+"%\nL2  "+Math.round(AccessoryInput.pressure(e,0)*100)+
-                "%     R2  "+Math.round(AccessoryInput.pressure(e,1)*100)+"%     Direcional  "+
-                Math.round(e.getAxisValue(MotionEvent.AXIS_HAT_X))+" / "+Math.round(e.getAxisValue(MotionEvent.AXIS_HAT_Y)));
+            if(now-lastPaint>=32||peak==0||hx!=0||hy!=0){
+                lastPaint=now;
+                if(lastKey.isEmpty())feedback.setText("Movimento recebido   ·   Android");
+                axes.setText("Esquerdo  "+percent(lx)+" / "+percent(ly)+"%      Direito  "+percent(rx)+" / "+percent(ry)+
+                    "%\nL2  "+left+"%      R2  "+right+"%      Direcional  "+hx+" / "+hy);
+            }
             return true;
         }
         if(section==2&&e.isFromSource(InputDevice.SOURCE_MOUSE)){
