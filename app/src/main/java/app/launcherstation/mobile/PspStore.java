@@ -68,8 +68,21 @@ final class PspStore {
         InputStream stream=active;
         new Thread(()->{s.cancel();if(stream!=null)try{stream.close();}catch(IOException ignored){}},"PSP-cancel").start();
     }
+    boolean offerCopy(Uri uri){
+        // The native Path parser treats legacy raw: SAF documents as filesystem paths,
+        // losing their read grant. Keep access within ContentResolver instead.
+        if(!"content".equals(uri.getScheme())||uri.getLastPathSegment()==null||
+            !uri.getLastPathSegment().startsWith("raw:/"))return false;
+        new ConsoleMenu(a).options("Esta pasta exige uma cópia offline.",new String[]{
+            "Copiar para a Station","Cancelar"},new int[]{R.drawable.ic_library,R.drawable.ic_close},
+            i->{if(i==0)begin(new Intent().setData(uri),true);});
+        return true;
+    }
     void result(int result,Intent data){
-        if(result!=Activity.RESULT_OK||data==null||signal!=null)return;
+        if(result==Activity.RESULT_OK)begin(data,false);
+    }
+    private void begin(Intent data,boolean local){
+        if(data==null||signal!=null)return;
         Uri uri=data.getData();
         if(uri==null||!"content".equals(uri.getScheme())||uri.getAuthority()==null){a.tip("Selecione um documento válido.");return;}
         CancellationSignal job=new CancellationSignal();signal=job;
@@ -81,9 +94,9 @@ final class PspStore {
         Button cancel=a.action(menu.body,"Cancelar",false,menu.dialog::cancel);
         menu.show(false);cancel.requestFocusFromTouch();
         menu.dialog.setOnDismissListener(d->{a.input.release();if(a.dialog==menu.dialog)a.dialog=null;if(signal==job)cancel();});
-        new Thread(()->copy(uri,job,menu,status,bar),"PSP-cloud").start();
+        new Thread(()->copy(uri,job,menu,status,bar,local),"PSP-cloud").start();
     }
-    private void copy(Uri uri,CancellationSignal job,ConsoleMenu menu,TextView status,ProgressBar bar){
+    private void copy(Uri uri,CancellationSignal job,ConsoleMenu menu,TextView status,ProgressBar bar,boolean local){
         File tmp=null;
         String failure="Não foi possível baixar. Confira o acesso ao arquivo e o espaço no celular.";
         try{
@@ -95,7 +108,7 @@ final class PspStore {
             if(!allowed(name)||!ImportRules.allowedType(r.getType(uri))){
                 failure="Escolha o ISO ou CSO de PSP. Extraia o ZIP antes de baixar.";throw new IOException();
             }
-            if(!named(name)){
+            if(!local&&!named(name)){
                 failure="Confirme o título. Use um arquivo com Ghost of Sparta no nome.";throw new IOException();
             }
             File directory=dir();
@@ -123,7 +136,7 @@ final class PspStore {
                                 if(signal!=job||!menu.dialog.isShowing())return;
                                 int percent=total>0?(int)Math.min(100,pos*100/total):0;
                                 if(total>0){bar.setIndeterminate(false);bar.setProgress(percent);}
-                                status.setText("Baixando  ·  "+pos/1048576+" MB"+(total>0?"  ·  "+percent+"%":""));
+                                status.setText((local?"Copiando  ·  ":"Baixando  ·  ")+pos/1048576+" MB"+(total>0?"  ·  "+percent+"%":""));
                             });
                         }
                     }

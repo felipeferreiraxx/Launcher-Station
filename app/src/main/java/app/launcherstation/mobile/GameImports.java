@@ -56,6 +56,7 @@ final class GameImports {
         if(uri==null||!"content".equals(uri.getScheme())||uri.getAuthority()==null){
             a.tip("Escolha um documento no seletor do Android.");return;
         }
+        if(request==PSP&&a.psp.offerCopy(uri))return;
         String key=target;int slot=mode;target="";
         if(request==ART&&key.isEmpty()){a.tip("Selecione o jogo novamente.");return;}
         a.worker.execute(()->{

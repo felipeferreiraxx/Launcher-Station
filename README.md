@@ -12,7 +12,7 @@ Abra **Launcher Station** na horizontal. Em **Quem está jogando?**, escolha **J
 
 Em **Biblioteca → Todos**, o piloto tem um título, **God of War: Ghost of Sparta** (PSP). O motor faz parte do APK da Station. A biblioteca não instala outro aplicativo. Não há distribuição do jogo pela Station.
 
-- **Usar arquivo local** vincula sua imagem ISO ou CSO de PSP em modo de leitura, sem duplicá-la. Se mover o original, vincule novamente.
+- **Usar arquivo local** vincula sua imagem ISO ou CSO de PSP em modo de leitura, sem duplicá-la quando o provedor oferece acesso direto. Para certos endereços antigos da pasta Downloads, a Station pede confirmação para guardar uma cópia privada. Se mover o original, vincule novamente.
 - **Baixar da nuvem** abre o seletor de documentos do Android. Escolha sua cópia em um provedor já conectado ao aparelho. Inclua “Ghost of Sparta” no nome do arquivo. Mantenha o app aberto enquanto ele copia para o armazenamento privado. O limite é 2 GiB e o app reserva 64 MiB de espaço livre. Cancelar conserva o vínculo anterior. Substituir uma cópia offline remove a anterior da Station. O original fica no provedor.
 - **Jogar** abre o motor integrado. **Opções → Abrir ajustes do PSP** permite conferir a interface sem uma imagem. Os perfis organizam atalhos separados. Os dados do motor e os saves ficam na instalação e são compartilhados entre perfis. Antes de desinstalar ou limpar o app, preserve os arquivos originais. A desinstalação exclui saves e cópias privadas.
 - O teste do cabeçalho distingue os formatos. Não autentica o jogo nem garante que a imagem esteja completa. Use apenas cópias próprias e de procedência conhecida.

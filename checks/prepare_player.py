@@ -9,7 +9,8 @@ base.mkdir(parents=True,exist_ok=True)
 def artifact(file,url,digest):
     p=base/file
     if not p.exists():
-        with urllib.request.urlopen(url,timeout=120) as conn,p.with_suffix('.tmp').open('wb') as stream:
+        request=urllib.request.Request(url,headers={'User-Agent':'Launcher-Station/0.12.0 (Android build; +https://github.com/felipeferreiraxx/Launcher-Station)'})
+        with urllib.request.urlopen(request,timeout=120) as conn,p.with_suffix('.tmp').open('wb') as stream:
             shutil.copyfileobj(conn,stream)
         p.with_suffix('.tmp').replace(p)
     if hashlib.sha256(p.read_bytes()).hexdigest()!=digest:
