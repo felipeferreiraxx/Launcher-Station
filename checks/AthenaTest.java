@@ -13,6 +13,8 @@ public final class AthenaTest {
             reject(new ByteArrayInputStream(fake,0,len));
         fake[4096]=1;
         reject(new ByteArrayInputStream(fake,0,AthenaDisc.SIZE));
-        System.out.println("Athena • 7 imagens incorretas recusadas");
+        try{AthenaDisc.check(new ByteArrayInputStream(fake,0,AthenaDisc.SIZE));throw new AssertionError();}
+        catch(IOException good){}
+        System.out.println("Athena • 8 imagens incorretas recusadas");
     }
 }

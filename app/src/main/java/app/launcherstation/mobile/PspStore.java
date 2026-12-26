@@ -125,7 +125,7 @@ final class PspStore {
                 connection=c;c.setInstanceFollowRedirects(false);c.setUseCaches(false);
                 c.setConnectTimeout(15000);c.setReadTimeout(30000);
                 c.setRequestProperty("Accept-Encoding","identity");
-                c.setRequestProperty("User-Agent","LauncherStation/0.17 (Android)");
+                c.setRequestProperty("User-Agent","LauncherStation/0.19 (Android)");
                 job.throwIfCanceled();
                 int code=c.getResponseCode();
                 if(catalog?!disc.response(code,c.getContentLengthLong(),c.getHeaderField("ETag")):puzzle?(code!=200||(c.getContentLengthLong()!=-1&&c.getContentLengthLong()!=size)):mars?!MarsGame.accepted(code,c.getContentLengthLong()):web?!WebFest.accepted(code,c.getContentLengthLong()):
@@ -279,9 +279,10 @@ final class PspStore {
         Button cancel=a.action(menu.body,"Cancelar",false,menu.dialog::cancel);
         menu.show(false);cancel.requestFocusFromTouch();
         menu.dialog.setOnDismissListener(d->{a.input.release();if(a.dialog==menu.dialog)a.dialog=null;if(signal==job)cancel();});
-        new Thread(()->copy(uri,job,menu,status,bar,local),"PSP-cloud").start();
+        int owner=a.players.active;File directory=dir();
+        new Thread(()->copy(uri,job,menu,status,bar,local,owner,directory),"PSP-cloud").start();
     }
-    private void copy(Uri uri,CancellationSignal job,ConsoleMenu menu,TextView status,ProgressBar bar,boolean local){
+    private void copy(Uri uri,CancellationSignal job,ConsoleMenu menu,TextView status,ProgressBar bar,boolean local,int owner,File directory){
         File tmp=null;
         String failure="Não foi possível baixar. Confira o acesso ao arquivo e o espaço no celular.";
         try{
@@ -293,7 +294,7 @@ final class PspStore {
             if(!allowed(name)||!ImportRules.allowedType(r.getType(uri))){
                 failure="Escolha o ISO ou CSO de PSP. Extraia o ZIP antes de baixar.";throw new IOException();
             }
-            File directory=dir();
+
             if(!directory.isDirectory()&&!directory.mkdirs())throw new IOException();
             final String suffix=name.trim().toLowerCase(Locale.ROOT).endsWith(".iso")?".iso":".cso";
             tmp=File.createTempFile("psp-", ".part",directory);
@@ -333,10 +334,10 @@ final class PspStore {
             final String game=disc.id,key="doc."+game;
             job.throwIfCanceled();
             String id=LOCAL+UUID.randomUUID()+suffix;
-            File ready=file(id);
+            File ready=new File(directory,id.substring(LOCAL.length()));
             if(!tmp.renameTo(ready))throw new IOException();
             a.runOnUiThread(()->{
-                boolean ok=signal==job&&menu.dialog.isShowing()&&!job.isCanceled()&&!a.isDestroyed()&&!a.isFinishing();
+                boolean ok=a.players.active==owner&&signal==job&&menu.dialog.isShowing()&&!job.isCanceled()&&!a.isDestroyed()&&!a.isFinishing();
                 signal=null;menu.dialog.dismiss();
                 if(!ok){ready.delete();return;}
                 String previous=a.prefs.getString(key,"");

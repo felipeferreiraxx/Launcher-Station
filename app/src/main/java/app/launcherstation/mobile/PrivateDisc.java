@@ -14,24 +14,29 @@ final class PrivateDisc {
     private final MainActivity a;
     private CancellationSignal running;
     PrivateDisc(MainActivity host){a=host;}
-    void choose(Uri uri){
+    void choose(Uri uri,boolean specific){
+        int original=a.players.active;
         a.worker.execute(()->{
             String name="";
             try(Cursor c=a.getContentResolver().query(uri,new String[]{OpenableColumns.DISPLAY_NAME},null,null,null)){
                 if(c!=null&&c.moveToFirst()&&c.getString(0)!=null)name=c.getString(0).toLowerCase(Locale.ROOT);
             }catch(RuntimeException ignored){}
-            boolean rar=name.endsWith(".rar"),iso=name.endsWith(".iso");
+            final String display=name;boolean rar=name.endsWith(".rar"),iso=name.endsWith(".iso");
             a.runOnUiThread(()->{
-                if(a.isDestroyed()||a.isFinishing())return;
-                if(rar)password(uri);
-                else if(iso)start(uri,null);
+                if(a.isDestroyed()||a.isFinishing()||original!=a.players.active)return;
+                if(rar){
+                    String label=ImportRules.title(display.substring(0,display.length()-4)+".iso");
+                    if(label.isEmpty()){a.tip("Escolha um RAR com nome válido.");return;}
+                    password(uri,specific?null:label);
+                }
+                else if(iso&&specific)start(uri,null,null);
                 else a.tip("Escolha uma ISO de PS2 ou um RAR com um único disco.");
             });
         });
     }
-    private void password(Uri uri){
+    private void password(Uri uri,String label){
         ConsoleMenu menu=new ConsoleMenu(a);menu.heading("Station   •   Disco privado");
-        a.label(menu.body,"RAR com uma ISO de Infinite World. Reserve cerca de 5 GB livres. A cópia fica no seu aparelho.",14,0xffccdefb);
+        a.label(menu.body,"RAR com uma única ISO de PS2. Reserve espaço para o RAR e a ISO extraída.",14,0xffccdefb);
         EditText field=new EditText(a);
         field.setHint("Senha do RAR, se houver");field.setSingleLine(true);
         field.setInputType(android.text.InputType.TYPE_CLASS_TEXT|android.text.InputType.TYPE_TEXT_VARIATION_PASSWORD);
@@ -40,17 +45,17 @@ final class PrivateDisc {
         field.setFilters(new android.text.InputFilter[]{new android.text.InputFilter.LengthFilter(128)});
         field.setTextColor(0xffffffff);field.setHintTextColor(0xffbecde2);menu.body.addView(field);
         Button go=a.action(menu.body,"Importar para este perfil",true,()->{
-            String value=field.getText().toString();field.setText("");menu.dialog.dismiss();start(uri,value);
+            String value=field.getText().toString();field.setText("");menu.dialog.dismiss();start(uri,value,label);
         });
         field.setOnEditorActionListener((v,i,k)->{if(i==android.view.inputmethod.EditorInfo.IME_ACTION_DONE){go.performClick();return true;}return false;});
         menu.show(false);
     }
     void cancel(){if(running!=null)running.cancel();}
-    private void start(Uri uri,String password){
+    private void start(Uri uri,String password,String label){
         if(running!=null){a.tip("Aguarde a importação em andamento.");return;}
         boolean rar=password!=null;int owner=a.players.active;
         CancellationSignal job=new CancellationSignal();running=job;
-        ConsoleMenu m=new ConsoleMenu(a);m.heading("Dragon Ball Z: Infinite World");
+        ConsoleMenu m=new ConsoleMenu(a);m.heading(label==null?"Dragon Ball Z: Infinite World":label);
         TextView line=a.label(m.body,"Obtendo sua cópia…",15,0xffe2edff);
         ProgressBar bar=new ProgressBar(a,null,android.R.attr.progressBarStyleHorizontal);
         bar.setIndeterminate(true);m.body.addView(bar,new LinearLayout.LayoutParams(-1,a.dp(25)));
@@ -64,7 +69,7 @@ final class PrivateDisc {
         new Thread(()->{
             File packed=new File(folder,filename+".rar.part"),stage=new File(folder,filename+".part");
             String failure="Não foi possível ler o arquivo. Confira a conexão e o espaço livre.";
-            boolean saved=false;
+            boolean saved=false;DiscCatalog found=null;
             try{
                 if(!folder.isDirectory()&&!folder.mkdirs())throw new IOException();
                 long cap=Math.min(ArchiveReader.MAX,folder.getUsableSpace()-67108864L);
@@ -85,21 +90,26 @@ final class PrivateDisc {
                     DiscTransfer.unpack(a,packed,stage,password,job,progress(job,line,"Extraindo ISO",-1));
                 }
                 failure="O disco não corresponde a Infinite World para PS2.";
-                if(!DiscTransfer.infinite(stage))throw new IOException();
+                if(label!=null)failure="O RAR deve conter uma ISO válida de PS2.";
+                try(FileInputStream stream=new FileInputStream(stage)){
+                    found=DiscCatalog.ps2(Ps2Disc.boot(stream.getChannel()),stage.length());
+                }
+                if(label==null&&found!=DiscCatalog.INFINITE)throw new IOException();
+                if(found!=null&&found!=DiscCatalog.INFINITE)found.verify(stage);
                 job.throwIfCanceled();
                 if(!stage.renameTo(dest))throw new IOException();
                 saved=true;
             }catch(Exception|LinkageError ignored){}finally{
                 packed.delete();stage.delete();
             }
-            boolean ok=saved;String message=failure;
+            final DiscCatalog game=found;boolean ok=saved;String message=failure;
             a.runOnUiThread(()->{
                 boolean visible=!job.isCanceled()&&!a.isFinishing()&&!a.isDestroyed()&&owner==a.players.active&&m.dialog.isShowing();
                 running=null;m.dialog.dismiss();
                 if(!visible){if(ok)dest.delete();return;}
                 if(!ok){a.tip(message);return;}
-                String key=DiscCatalog.INFINITE.id,previous=a.prefs.getString("doc."+key,"");
-                a.prefs.edit().putString("doc."+key,PspRules.LOCAL+filename).putString("label."+key,DiscCatalog.INFINITE.title)
+                String key=game!=null?game.id:"@file.ps2.iso."+UUID.randomUUID(),previous=a.prefs.getString("doc."+key,"");
+                a.prefs.edit().putString("doc."+key,PspRules.LOCAL+filename).putString("label."+key,game!=null?game.title:label+" • PS2")
                     .putBoolean("add."+key,true).remove("hide."+key).putString("last",key).apply();
                 if(!previous.isEmpty()&&!a.usedByAnotherPlayer(key,previous))a.psp.release(previous);
                 a.selected=key;a.page=0;a.libraryFilter=0;a.scan();a.tip("Disco verificado e disponível offline.");

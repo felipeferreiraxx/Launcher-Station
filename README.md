@@ -2,13 +2,20 @@
 
 Central de jogos para Android 8 ou posterior. Uma interface independente para organizar jogos instalados, com navegação por controle, teclado, mouse e toque. Funciona offline com perfis locais, sem cadastro online.
 
-**Versão 0.18.0-alpha para testes.** Este repositório contém o projeto Android nativo. Ainda não há lançamento oficial nem compatibilidade certificada com aparelhos ou controles. O app abre os jogos Android do usuário. Inclui motores de PSP e PS2 (experimental) para dispositivos ARM64 ou x86_64. Nenhum jogo de console acompanha o APK.
+**Versão 0.19.0-alpha para testes.** Este repositório contém o projeto Android nativo. Ainda não há lançamento oficial nem compatibilidade certificada com aparelhos ou controles. O app abre os jogos Android do usuário. Inclui motores de PSP e PS2 (experimental) para dispositivos ARM64 ou x86_64. Nenhum jogo de console acompanha o APK.
+
+## Mudanças em 0.19
+
+- A opção **ISO/RAR · PS2** também recebe um RAR com uma única imagem de PS2 de até 5 GiB. O conteúdo é lido em processo isolado e o registro de inicialização é conferido. O cartão específico de Infinite World continua exigindo a edição correspondente.
+- A cópia de PSP iniciada em um perfil é descartada se esse perfil deixar de ser o ativo durante a importação.
+- O SHA-256 da edição v0.02 de Racing é verificado na instalação e de novo antes de abrir seus scripts.
+- Os downloads feitos no navegador são importados pelo seletor do Android. O catálogo próprio do site ainda não está integrado ao instalador nativo.
 
 ## Comece no celular
 
 Abra **Launcher Station** na horizontal. Em **Quem está jogando?**, escolha **Jogador 1** ou **Adicionar usuário**. Escolha um avatar, digite o nome e toque em **Criar usuário**. Use o avatar no canto superior direito para **Trocar usuário**, **Editar perfil** ou ativar a entrada automática no último perfil. Para fechar a tela inicial de seleção, use o botão de energia. Esse botão só fecha o launcher.
 
-### Instalação pela Biblioteca • 0.18
+### Instalação pela Biblioteca • 0.19
 
 Em **Biblioteca → Todos**, os cinco jogos abaixo têm o botão **Instalar**. A Station pede um link temporário à página do autor apenas ao tocar no cartão. A instalação fica no perfil atual. Se o site pedir confirmação adicional ou se o arquivo mudar, o download automático para e o usuário pode acessar a página do autor ou importar uma ISO local. Os arquivos são enviados pelo itch.io diretamente ao dispositivo. Nada é espelhado no repositório.
 

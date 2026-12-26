@@ -658,7 +658,7 @@ final class StationHome extends FrameLayout {
         put(tools,text("Meus discos",15,WHITE,true),u(14),u(6),x-u(17),u(25));
         put(tools,text("PSP integrado   •   PS2 beta",12,PALE,false),u(14),u(30),x-u(16),u(22));
         button(tools,"ISO ou CSO · PSP",x,u(9),u(164),u(42),13,false,h.imports::psp);
-        button(tools,"ISO · PS2",x+u(171),u(9),u(131),u(42),13,false,h.imports::ps2);
+        button(tools,"ISO/RAR · PS2",x+u(171),u(9),u(131),u(42),13,false,h.imports::ps2);
         button(tools,"Opções",x+u(309),u(9),u(95),u(42),13,false,h.psp::options);
         FrameLayout sample=new FrameLayout(h);
         sample.setBackground(shape(0xff251322,0,u(9)));sample.setClipToOutline(true);

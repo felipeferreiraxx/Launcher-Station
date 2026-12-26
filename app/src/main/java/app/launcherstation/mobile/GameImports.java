@@ -61,7 +61,7 @@ final class GameImports {
         }
         if(request==PSP&&a.psp.offerCopy(uri))return;
         String key=target;int slot=mode;target="";
-        if(request==PS2&&DiscCatalog.INFINITE.id.equals(key)){own.choose(uri);return;}
+        if(request==PS2&&DiscCatalog.INFINITE.id.equals(key)){own.choose(uri,true);return;}
         if(request==ART&&key.isEmpty()){a.tip("Selecione o jogo novamente.");return;}
         a.worker.execute(()->{
             try{
@@ -89,6 +89,10 @@ final class GameImports {
         String name="";
         try(Cursor cursor=r.query(uri,new String[]{OpenableColumns.DISPLAY_NAME},null,null,null)){
             if(cursor!=null&&cursor.moveToFirst())name=cursor.getString(0);
+        }
+        if(request==PS2&&name!=null&&name.toLowerCase(Locale.ROOT).endsWith(".rar")){
+            a.runOnUiThread(()->{if(!a.isDestroyed()&&!a.isFinishing())own.choose(uri,false);});
+            return;
         }
         String label=ImportRules.title(name);
         if(label.isEmpty()||!ImportRules.allowedType(r.getType(uri))){
@@ -168,7 +172,7 @@ final class GameImports {
     /** Prepare on the worker. The main thread checks that the ticket is still current. */
     Intent intentFor(Entry e,android.os.CancellationSignal cancel)throws IOException{
         String saved=a.prefs.getString("doc."+e.id,"");
-        if((DiscCatalog.byId(e.id)!=null||MarsGame.ID.equals(e.id)||PspDisc.isDisc(e.id)||PspRules.DEMO.equals(e.id))&&PspRules.privateCopy(saved))
+        if((e.id.startsWith("@file.ps2.iso.")||DiscCatalog.byId(e.id)!=null||MarsGame.ID.equals(e.id)||PspDisc.isDisc(e.id)||PspRules.DEMO.equals(e.id))&&PspRules.privateCopy(saved))
             return a.psp.offline(saved,e.id);
         Uri u=Uri.parse(saved);
         if(!"content".equals(u.getScheme())||u.getAuthority()==null)throw new IOException();

@@ -63,5 +63,8 @@ enum DiscCatalog {
             out.getFD().sync();
         }
         verify(stage);
+        if(this==RACING)try(FileInputStream input=new FileInputStream(stage)){
+            AthenaDisc.check(input);
+        }
     }
 }

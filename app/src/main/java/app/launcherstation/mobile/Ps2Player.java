@@ -74,6 +74,8 @@ public final class Ps2Player extends Activity implements SurfaceHolder.Callback 
                         if(disc==DiscCatalog.INFINITE){
                             if(!DiscTransfer.infinite(f))throw new IOException();
                         }else disc.verify(f);
+                    }else if(getIntent().getStringExtra("discKey")!=null&&getIntent().getStringExtra("discKey").startsWith("@file.ps2.iso.")){
+                        try(FileInputStream in=new FileInputStream(f)){Ps2Disc.validate(in.getChannel());}
                     }else try(FileInputStream in=new FileInputStream(f)){
                         MarsGame.copy(in,new OutputStream(){
                             public void write(int b){}

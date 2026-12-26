@@ -17,6 +17,20 @@ final class AthenaDisc {
         return (b[i]&255)|((b[i+1]&255)<<8)|((b[i+2]&255)<<16)|(b[i+3]<<24);
     }
     private static String name(String path){return path.toLowerCase(Locale.ROOT).replace(";1","");}
+    static void check(InputStream in)throws IOException{
+        try{
+            MessageDigest digest=MessageDigest.getInstance("SHA-256");
+            byte[] block=new byte[65536];
+            int total=0;
+            for(int n;(n=in.read(block))!=-1;){
+                if(n==0||n>SIZE-total)throw new IOException();
+                total+=n;digest.update(block,0,n);
+            }
+            if(total!=SIZE)throw new IOException();
+            byte[] hash=digest.digest();
+            for(int i=0;i<32;i++)if((hash[i]&255)!=Integer.parseInt(SHA.substring(2*i,2*i+2),16))throw new IOException();
+        }catch(NoSuchAlgorithmException e){throw new IOException(e);}
+    }
     AthenaDisc(InputStream in)throws IOException{
         byte[] data=new byte[SIZE];
         new DataInputStream(in).readFully(data);
