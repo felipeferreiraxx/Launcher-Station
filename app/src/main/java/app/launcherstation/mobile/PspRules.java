@@ -8,13 +8,11 @@ import java.util.Locale;
 final class PspRules {
     static final String TITLE="God of War: Ghost of Sparta";
     static final String GAME="@file.psp.ghost";
-    static final String EMULATOR="org.ppsspp.ppsspp";
-    static final String GOLD="org.ppsspp.ppssppgold";
-    static final String PLAY="com.android.vending";
-    static final String URL="https://play.google.com/d?id="+EMULATOR;
-    static final String LISTING="https://play.google.com/store/apps/details?id="+EMULATOR;
-    static String action(boolean installed,boolean linked){
-        return !installed?"Instalar PPSSPP":linked?"Jogar":"Importar minha cópia";
+    static final String PLAYER="org.ppsspp.ppsspp.PpssppActivity";
+    static final String LOCAL="station:psp/";
+    static String action(boolean linked){return linked?"Jogar":"Baixar da nuvem";}
+    static boolean privateCopy(String value){
+        return value!=null&&value.matches("station:psp/[a-f0-9-]{36}[.](iso|cso)");
     }
     static boolean allowed(String filename){
         if(ImportRules.title(filename).isEmpty())return false;

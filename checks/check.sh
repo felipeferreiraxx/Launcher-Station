@@ -26,8 +26,11 @@ assert root.find('queries/intent/action').get(a+'name')=='android.intent.action.
 assert root.find('queries/intent/category').get(a+'name')=='android.intent.category.LAUNCHER'
 assert root.find('application').get(a+'allowBackup')=='false'
 assert root.find('application').get(a+'usesCleartextTraffic')=='false'
-assert len(root.findall('application/activity'))==1
+activities=root.findall('application/activity')
+assert len(activities)==2 and activities[0].get(a+'exported')=='true'
+assert activities[1].get(a+'name')=='org.ppsspp.ppsspp.PpssppActivity'
+assert activities[1].get(a+'exported')=='false' and activities[1].get(a+'process')==':player'
 assert root.find('application').get(a+'enableOnBackInvokedCallback')=='true'
 assert root.find('application/activity').get(a+'screenOrientation')=='sensorLandscape'
-print('8 verificações do manifesto aprovadas')
+print('10 verificações do manifesto aprovadas')
 PY

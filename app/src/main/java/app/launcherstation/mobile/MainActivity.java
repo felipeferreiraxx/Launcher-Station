@@ -177,7 +177,7 @@ public final class MainActivity extends Activity {
     @Override protected void onActivityResult(int request,int result,Intent data){
         super.onActivityResult(request,result,data);
         switch(request){
-            case PspStore.INSTALL:scan();break;
+            case PspStore.CLOUD:psp.result(result,data);break;
             case Album.PICK:album.result(result,data);break;
             case GameImports.PSP:case GameImports.ART:case GameImports.GAME:
                 imports.result(request,result,data);break;
@@ -266,6 +266,7 @@ public final class MainActivity extends Activity {
         super.onSaveInstanceState(out);
     }
     @Override protected void onDestroy(){
+        psp.cancel();
         launcher.stop();friends.shutdown();
         if(dialog!=null)dialog.dismiss();
         if(releaseBack!=null){releaseBack.run();releaseBack=null;}
@@ -398,14 +399,18 @@ public final class MainActivity extends Activity {
     }
     void gameOptions(Entry e){
         boolean file=e.component==null;
-            new ConsoleMenu(this).options(e.title,new String[]{"Capa e fundo","Configurar acessórios",
+        boolean offline=file&&PspRules.privateCopy(prefs.getString("doc."+e.id,""));
+        new ConsoleMenu(this).options(e.title,new String[]{"Capa e fundo","Configurar acessórios",
                 "Acessório preferido · "+profileName(e),flag("star.",e.id)?"Desfavoritar":"Favoritar",
-                file?"Remover atalho":"Ocultar da biblioteca"},
+                offline?"Remover cópia baixada":file?"Remover atalho":"Ocultar da biblioteca"},
                 new int[]{R.drawable.ic_display,R.drawable.ic_gear,R.drawable.ic_pad,R.drawable.ic_heart,R.drawable.ic_close},i->{
                     if(i==0)imports.design(e);
                     else if(i==1)showSettings(e.id,e.title);
                     else if(i==2)profileDialog(e);
                     else if(i==3)favorite(e);
+                    else if(offline)new ConsoleMenu(this).options("Apagar só a cópia da Station?",
+                        new String[]{"Cancelar","Apagar cópia offline"},new int[]{R.drawable.ic_close,R.drawable.ic_library},
+                        choice->{if(choice==1)imports.remove(e);});
                     else if(file)imports.remove(e);
                     else{prefs.edit().putBoolean("hide."+e.id,true).apply();filter();render();tip("Restaure em Adicionar jogo");}
                 });
@@ -500,7 +505,6 @@ public final class MainActivity extends Activity {
         else super.onBackPressed();
     }
     void launch(Entry e){
-        if(e!=null&&PspRules.GAME.equals(e.id)&&psp.emulator()==null){psp.missing();return;}
         launcher.start(e);
     }
     void store(String id){

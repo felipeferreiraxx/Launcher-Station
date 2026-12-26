@@ -72,11 +72,6 @@ final class GameLauncher {
                     Intent launch=a.imports.intentFor(item,read);
                     a.runOnUiThread(()->{
                         if(!state.owns(id)||!state.waiting())return;
-                        if(PspRules.GAME.equals(item.id)){
-                            MainActivity.Entry player=a.psp.emulator();
-                            if(player==null||player.component==null){fail("Instale o PPSSPP em Explorar.");return;}
-                            launch.setComponent(player.component);
-                        }
                         target=launch;state.prepared(id);dispatch(id);
                     });
                 }catch(IOException|RuntimeException denied){

@@ -28,7 +28,7 @@ final class GameImports {
                     new String[]{"Escolher ISO, CHD, GBA, NES ou outro formato","Como abrir um arquivo?"},
                     new int[]{R.drawable.ic_add,R.drawable.ic_pad},n->{
                         if(n==0)browse();
-                        else a.tip("Use um arquivo seu e um app compatível já instalado. O launcher não emula consoles.");
+                        else a.tip("Para Ghost of Sparta, use o cartão de PSP na Biblioteca. Outros atalhos exigem um leitor compatível.");
                     });
                 else a.tab(2);
             });
@@ -124,7 +124,7 @@ final class GameImports {
         a.runOnUiThread(()->{
             if(a.isDestroyed())return;
             if(psp&&!previous.isEmpty()&&!previous.equals(uri.toString())&&!a.usedByAnotherPlayer(id,previous))
-                try{r.releasePersistableUriPermission(Uri.parse(previous),READ);}catch(RuntimeException ignored){}
+                a.psp.release(previous);
             a.selected=id;a.page=0;a.libraryFilter=0;a.scan();
             a.tip(psp?"Ghost of Sparta adicionado à biblioteca.":"Atalho importado. Use um app compatível para jogar.");
         });
@@ -137,8 +137,7 @@ final class GameImports {
     }
     void remove(Entry e){
         String path=a.prefs.getString("doc."+e.id,"");
-        if(!path.isEmpty()&&!a.usedByAnotherPlayer(e.id,path))try{a.getContentResolver().releasePersistableUriPermission(Uri.parse(path),READ);}
-        catch(RuntimeException ignored){}
+        if(!path.isEmpty()&&!a.usedByAnotherPlayer(e.id,path))a.psp.release(path);
         SharedPreferences.Editor edit=a.prefs.edit();
         for(String prefix:new String[]{"doc.","label.","add.","star.","hide.","input.","own."})edit.remove(prefix+e.id);
         for(InputRules.Option o:InputRules.Option.values())if(o.group<3)edit.remove(a.controls.key(e.id,o));
@@ -148,7 +147,9 @@ final class GameImports {
     }
     /** Prepare on the worker. The main thread checks that the ticket is still current. */
     Intent intentFor(Entry e,android.os.CancellationSignal cancel)throws IOException{
-        Uri u=Uri.parse(a.prefs.getString("doc."+e.id,""));
+        String saved=a.prefs.getString("doc."+e.id,"");
+        if(PspRules.GAME.equals(e.id)&&PspRules.privateCopy(saved))return a.psp.offline(saved);
+        Uri u=Uri.parse(saved);
         if(!"content".equals(u.getScheme())||u.getAuthority()==null)throw new IOException();
         ContentResolver cr=a.getContentResolver();
         cancel.throwIfCanceled();
@@ -159,6 +160,8 @@ final class GameImports {
             try(InputStream stream=fd.createInputStream()){if(stream.read()<0)throw new IOException();}
         }
         cancel.throwIfCanceled();
-        return new Intent(Intent.ACTION_VIEW).setDataAndType(u,type==null?"application/octet-stream":type).addFlags(READ);
+        Intent intent=new Intent(Intent.ACTION_VIEW).setDataAndType(u,type==null?"application/octet-stream":type).addFlags(READ);
+        if(PspRules.GAME.equals(e.id))intent.setClassName(a,PspRules.PLAYER);
+        return intent;
     }
 }

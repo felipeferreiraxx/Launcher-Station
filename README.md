@@ -2,22 +2,24 @@
 
 Central de jogos para Android 8 ou posterior. Uma interface independente para organizar jogos instalados, com navegação por controle, teclado, mouse e toque. Funciona offline com perfis locais, sem cadastro online.
 
-**Versão 0.11.0-alpha para testes.** Este repositório contém o projeto Android nativo. Ainda não há lançamento oficial nem compatibilidade certificada com aparelhos ou controles. O app abre os jogos Android do usuário. Não emula consoles, não fornece jogos de console e não injeta comandos em outros aplicativos.
+**Versão 0.12.0-alpha para testes.** Este repositório contém o projeto Android nativo. Ainda não há lançamento oficial nem compatibilidade certificada com aparelhos ou controles. O app abre os jogos Android do usuário. Inclui um motor de PSP para dispositivos ARM64 ou x86_64. Nenhum jogo de console acompanha o APK.
 
 ## Comece no celular
 
 Abra **Launcher Station** na horizontal. Em **Quem está jogando?**, escolha **Jogador 1** ou **Adicionar usuário**. Escolha um avatar, digite o nome e toque em **Criar usuário**. Use o avatar no canto superior direito para **Trocar usuário**, **Editar perfil** ou ativar a entrada automática no último perfil. Para fechar a tela inicial de seleção, use o botão de energia. Esse botão só fecha o launcher.
 
-### Station Store • Teste da versão 0.11
+### Biblioteca com PSP integrado • 0.12
 
-Em **Explorar → Todos**, há um único cartão de teste para **God of War: Ghost of Sparta** de PSP.
+Em **Biblioteca → Todos**, o piloto tem um título, **God of War: Ghost of Sparta** (PSP). O motor faz parte do APK da Station. A biblioteca não instala outro aplicativo. Não há distribuição do jogo pela Station.
 
-1. **Instalar PPSSPP** solicita a janela do Google Play para o emulador gratuito. O usuário confirma a instalação. Se o Google Play não exibir a janela, **Ver na loja** abre a ficha completa. O Android controla o download e a confirmação. A loja pode exigir que o próprio launcher tenha sido instalado pelo Google Play.
-2. Ao voltar, confira **PPSSPP instalado**. Se for o primeiro uso, abra o emulador para a configuração inicial e retorne. A edição Gold já instalada também é reconhecida.
-3. Selecione **Importar minha cópia** e escolha seu arquivo ISO ou CSO do jogo de PSP. O emulador não inclui o jogo. O launcher lê o início do arquivo para verificar o formato. Confirme o título se o nome do arquivo não identificar a edição. Essa verificação não comprova que o arquivo é completo ou jogável.
-4. O atalho com arte original fica no perfil local. **Jogar** encaminha o documento ao PPSSPP com acesso de leitura. Se você mover o arquivo, use **Trocar arquivo** no cartão. Remover um atalho preserva o arquivo de origem.
+- **Usar arquivo local** vincula sua imagem ISO ou CSO de PSP em modo de leitura, sem duplicá-la. Se mover o original, vincule novamente.
+- **Baixar da nuvem** abre o seletor de documentos do Android. Escolha sua cópia em um provedor já conectado ao aparelho. Inclua “Ghost of Sparta” no nome do arquivo. Mantenha o app aberto enquanto ele copia para o armazenamento privado. O limite é 2 GiB e o app reserva 64 MiB de espaço livre. Cancelar conserva o vínculo anterior. Substituir uma cópia offline remove a anterior da Station. O original fica no provedor.
+- **Jogar** abre o motor integrado. **Opções → Abrir ajustes do PSP** permite conferir a interface sem uma imagem. Os perfis organizam atalhos separados. Os dados do motor e os saves ficam na instalação e são compartilhados entre perfis. Antes de desinstalar ou limpar o app, preserve os arquivos originais. A desinstalação exclui saves e cópias privadas.
+- O teste do cabeçalho distingue os formatos. Não autentica o jogo nem garante que a imagem esteja completa. Use apenas cópias próprias e de procedência conhecida.
 
-A integração não hospeda nem redistribui o jogo. Nenhuma senha, conta do launcher ou permissão para instalar APKs é necessária para a integração.
+#### Motor de terceiros
+
+[PPSSPP 1.19.3](https://github.com/hrydgard/ppsspp/tree/v1.19.3) de Henrik Rydgård e colaboradores, [GPL 2.0 ou posterior](https://github.com/hrydgard/ppsspp/blob/v1.19.3/LICENSE.TXT). Esta é uma integração independente. O script [prepare_player.py](checks/prepare_player.py) registra os insumos, hashes SHA-256 e as mudanças no código Java, incluindo armazenamento privado. Os binários nativos e recursos vêm da versão Android do projeto. Os avisos de licença estão em `assets/licenses` no APK. Para obter os fontes nativos e dependências use `git clone --recursive --branch v1.19.3 https://github.com/hrydgard/ppsspp.git`. Veja as [instruções de compilação](https://github.com/hrydgard/ppsspp/wiki/Build-instructions). Antes de redistribuir a versão integrada, revise as licenças e disponibilize o código-fonte correspondente.
 
 ### Novidades da versão 0.10
 
@@ -115,7 +117,7 @@ Em **Central → TV e controles → Testar e calibrar**, pressione um botão e m
 
 ## Compilar
 
-Use JDK 17, Android SDK 36, Build Tools 35.0.0 e Gradle 8.13. Defina ANDROID_HOME ou configure o Android SDK no Android Studio. Abra a raiz deste repositório como projeto Gradle. A versão inicial requer Gradle instalado localmente.
+Use Python 3.9+, JDK 17, Android SDK 36, Build Tools 35.0.0 e Gradle 8.13. Defina ANDROID_HOME ou configure o Android SDK no Android Studio. Abra a raiz deste repositório como projeto Gradle. A versão inicial requer Gradle instalado localmente.
 
 ```sh
 gradle :app:assembleDebug :app:lintDebug

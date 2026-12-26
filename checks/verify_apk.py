@@ -55,9 +55,16 @@ def main():
         for name in banned:
             expect(not any(f.endswith('/'+name+'.webp') for f in files),'arte descontinuada '+name)
         dex=pkg.read('classes.dex')
+        if code>=14:
+            expect(b'Lorg/ppsspp/ppsspp/PpssppActivity;' in dex,'atividade de PSP ausente')
+            for abi in ('arm64-v8a','x86_64'):
+                lib='lib/'+abi+'/libppsspp_jni.so'
+                expect(pkg.read(lib)[:4]==b'\x7fELF','motor de PSP inválido')
+            expect({'assets/licenses/PPSSPP.txt','assets/licenses/Station.txt','assets/compat.ini'}<=files,'recursos do motor ausentes')
+            print('Motor integrado, licenças e duas arquiteturas verificadas.')
         for cls in ('PairPanel','PairRound','ArcadePanel','ArcadeRules'):
             expect(('Lapp/launcherstation/mobile/'+cls).encode() not in dex,'classe descontinuada '+cls)
-        expect(not any(f.lower().endswith(('.gba','.rom','.iso','.chd','.nes','.bin.game')) for f in files),'jogo incorporado')
+        expect(not any(f.lower().endswith(('.cso','.gba','.rom','.iso','.chd','.nes','.bin.game')) for f in files),'jogo incorporado')
         for name in ['card8','wave','horizon','ambient','portraits','mouse','pad','keyboard']:
             key=next(f for f in files if f.endswith('/'+name+'.webp'))
             expect(pkg.read(key)[8:12]==b'WEBP','arte inválida')

@@ -564,7 +564,7 @@ final class StationHome extends FrameLayout {
         put(this,title,x,y+u(2),width,u(35));
     }
     private void pilot(LinearLayout items){
-        boolean ready=h.psp.emulator()!=null,linked=h.psp.linked();
+        boolean linked=h.psp.linked();
         FrameLayout hero=new FrameLayout(h);
         hero.setBackground(shape(0xff251322,0,u(12)));hero.setClipToOutline(true);
         LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(-1,u(208));lp.bottomMargin=u(13);items.addView(hero,lp);
@@ -573,15 +573,13 @@ final class StationHome extends FrameLayout {
         TextView tag=text("STATION STORE    /    PSP",12,0xffffcb92,true);tag.setLetterSpacing(.15f);
         put(hero,tag,left,u(14),width,u(20));
         put(hero,text(PspRules.TITLE,26,WHITE,true),left,u(36),width,u(38));
-        String state=ready?(linked?"Arquivo vinculado   •   PPSSPP instalado":"PPSSPP instalado   •   Falta o jogo"):
-            (linked?"Arquivo vinculado   •   Falta o PPSSPP":"Etapa 1 de 2   •   Emulador gratuito");
+        String state=linked?"Na biblioteca    •    PSP integrado":"PSP integrado    •    Sem aplicativo adicional";
         put(hero,text(state,14,WHITE,true),left,u(80),width,u(23));
-        String hint=!ready?"O Google Play instala o emulador. O jogo é separado.":
-            linked?"Abra sua cópia de PSP com o emulador.":"Selecione sua cópia de Ghost of Sparta em ISO ou CSO.";
+        String hint=linked?"Jogue aqui ou gerencie a cópia do seu perfil.":"Use sua cópia ISO ou CSO. O jogo não está incluído.";
         put(hero,text(hint,13,0xfff1dfe5,false),left,u(105),width,u(21));
         int n=0;
-        String[] labels={PspRules.action(ready,linked),ready&&!linked?"Abrir PPSSPP":linked?"Trocar arquivo":"Importar minha cópia",ready?"":"Ver na loja"};
-        Runnable[] actions={h.psp::primary,ready&&!linked?h.psp::openEmulator:h.imports::psp,h.psp::listing};
+        String[] labels={PspRules.action(linked),linked?"Trocar arquivo":"Usar arquivo local","Opções"};
+        Runnable[] actions={h.psp::primary,h.imports::psp,h.psp::options};
         for(int i=0;i<3;i++){
             if(labels[i].isEmpty())continue;
             int bw=u(i==2?107:labels[i].length()>16?185:155);
@@ -622,6 +620,7 @@ final class StationHome extends FrameLayout {
         put(this,list,edge,u(114),w-2*edge,visible);
         LinearLayout items=new LinearLayout(h);items.setOrientation(LinearLayout.VERTICAL);
         list.addView(items,new ScrollView.LayoutParams(-1,-2));
+        if(lib&&h.libraryFilter==0)pilot(items);
         if(!lib){
             String[] filters={"Todos","PS2","PS3","PS4","Livres"};
             if(h.catalogFilter==0)pilot(items);
@@ -664,7 +663,7 @@ final class StationHome extends FrameLayout {
             put(box,tile(e,size,true),u(3),u(4),size,size);
             put(box,text(e.title,12.1f,WHITE,false),u(4),size+u(7),size,u(24));
         }
-        if(count==0){
+        if(count==0&&h.libraryFilter!=0){
             LinearLayout center=new LinearLayout(h);
             center.setOrientation(LinearLayout.VERTICAL);center.setGravity(Gravity.CENTER);
             items.addView(center,new LinearLayout.LayoutParams(-1,visible));

@@ -1,0 +1,68 @@
+"""Prepare the Android player from pinned upstream PPSSPP 1.19.3 inputs.
+All downloads are build-time dependencies. No game, BIOS or private signing key.
+"""
+from pathlib import Path
+import hashlib, re, shutil, sys, urllib.request, zipfile
+
+base=Path(__file__).resolve().parents[1]/'app'/'build'/'player'
+base.mkdir(parents=True,exist_ok=True)
+def artifact(file,url,digest):
+    p=base/file
+    if not p.exists():
+        with urllib.request.urlopen(url,timeout=120) as conn,p.with_suffix('.tmp').open('wb') as stream:
+            shutil.copyfileobj(conn,stream)
+        p.with_suffix('.tmp').replace(p)
+    if hashlib.sha256(p.read_bytes()).hexdigest()!=digest:
+        raise ValueError("Wrong input hash: "+file)
+    return zipfile.ZipFile(p)
+src=artifact('source.zip','https://codeload.github.com/hrydgard/ppsspp/zip/refs/tags/v1.19.3','834882a579da41e741f6d8a94613cd8e303ab68bce2eb55a6bd01e98e13fa1eb')
+apk=artifact('player.apk','https://www.ppsspp.org/files/1_19_3/ppsspp.apk','d5b67a078587b96404f346b4b233c69f1f44016fd78943c6b59eb6ac4cf31f95')
+out=base/'generated'
+if out.exists():shutil.rmtree(out)
+def write(path,data):
+    p=(out/path).resolve()
+    if out.resolve() not in p.parents:raise ValueError(path)
+    p.parent.mkdir(parents=True,exist_ok=True)
+    p.write_bytes(data)
+prefix='ppsspp-1.19.3/'
+write('assets/licenses/PPSSPP.txt',src.read(prefix+'LICENSE.TXT'))
+write('assets/licenses/Station.txt',b'PPSSPP 1.19.3 by Henrik Rydgard and contributors, GPL-2.0-or-later. Modified Java frontend, private storage and launcher integration, 2026-12-25. Upstream: https://github.com/hrydgard/ppsspp/tree/v1.19.3 . Integration: https://github.com/felipeferreiraxx/Launcher-Station .')
+for item in src.namelist():
+    rel=item.removeprefix(prefix+'android/')
+    if not rel.endswith('.java') or not rel.startswith(('src/','libs/MogaStubs/')):continue
+    if rel.endswith(('ShortcutActivity.java','MogaHack.java')):continue
+    text=src.read(item).decode('utf8').replace('\r\n','\n')
+    text=re.sub('import androidx\\.annotation\\..*?;\n','',text)
+    text=re.sub('@RequiresApi\\(.*?\\)','',text).replace('@NonNull ','')
+    text=text.replace('MogaHack.init(mController, activity);','mController.init();')
+    text=text.replace('BuildConfig.FLAVOR.startsWith("vr")','false')
+    text=text.replace('DocumentFile documentFile = DocumentFile.fromTreeUri(this, selectedDirectoryUri);','').replace('documentFile.getUri()','selectedDirectoryUri')
+    if rel.endswith('/NativeActivity.java'):
+        # The PSP memory stick is app-private. Check its actual availability on older
+        # Android versions too, without requesting access to shared storage.
+        text=text.replace('this.checkSelfPermission(Manifest.permission.WRITE_EXTERNAL_STORAGE) == PackageManager.PERMISSION_GRANTED',
+                          'new File(getFilesDir(), "player/memory").canWrite()')
+        text=text.replace('askForPermissions(permissionsForStorage, REQUEST_CODE_STORAGE_PERMISSION)',
+                          '!new File(getFilesDir(), "player/memory").canWrite()')
+        text=text.replace('NativeApp.sendMessageFromJava("permission_pending", "storage");',
+                          'NativeApp.sendMessageFromJava("permission_denied", "storage");')
+        text=text.replace('File filesDir = this.getFilesDir();','''File filesDir = new File(getFilesDir(), "player");
+        File save = new File(filesDir,"memory");
+        if (save.isDirectory() || save.mkdirs()) {
+            File pointer=new File(filesDir,"memstick_dir.txt");
+            if (!pointer.exists()) try (java.io.FileOutputStream f=new java.io.FileOutputStream(pointer)) {
+                f.write(save.getAbsolutePath().getBytes(java.nio.charset.StandardCharsets.UTF_8));
+            } catch (java.io.IOException ex) { Log.w(TAG,"Storage unavailable"); }
+            extStorageDir=save.getAbsolutePath();
+            externalFilesDir=extStorageDir;
+        }''')
+    text=re.sub(r'(?m)^\s*Log\.[ivd]\(TAG, .*?\);\s*$',lambda m:m.group() if not any(t in m.group() for t in ('shortcutParam',' + param',' + path',' + value',' + url',' + uri')) else ';',text)
+    text='// Adapted by Launcher Station, 2026-12-25. See checks/prepare_player.py.\n'+text
+    write('java/'+rel.removeprefix('src/').removeprefix('libs/MogaStubs/'),text.encode())
+for f in apk.namelist():
+    if f.endswith('/'):continue
+    if f.startswith('assets/') and not f.startswith(('assets/debugger/','assets/vr/')):
+        write(f,apk.read(f))
+for abi in ('arm64-v8a','x86_64'):
+    path='lib/'+abi+'/libppsspp_jni.so'
+    write(path,apk.read(path))

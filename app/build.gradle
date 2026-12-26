@@ -7,12 +7,29 @@ android {
         applicationId 'app.launcherstation.mobile'
         minSdk 26
         targetSdk 36
-        versionCode 13
-        versionName '0.11.0-alpha'
+        versionCode 14
+        versionName '0.12.0-alpha'
     }
     compileOptions {
         sourceCompatibility JavaVersion.VERSION_17
         targetCompatibility JavaVersion.VERSION_17
     }
+    sourceSets.main {
+        java.srcDir 'build/player/generated/java'
+        assets.srcDir 'build/player/generated/assets'
+        jniLibs.srcDir 'build/player/generated/lib'
+    }
+    packaging { jniLibs { useLegacyPackaging true } }
     lint { abortOnError true }
 }
+
+dependencies {
+    implementation 'androidx.documentfile:documentfile:1.0.1'
+}
+
+def player = tasks.register('prepareStationPlayer', Exec) {
+    inputs.file rootProject.file('checks/prepare_player.py')
+    outputs.dir layout.buildDirectory.dir('player/generated')
+    commandLine 'python3', rootProject.file('checks/prepare_player.py').absolutePath
+}
+tasks.named('preBuild').configure { dependsOn player }

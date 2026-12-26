@@ -17,10 +17,13 @@ public final class PspTest {
         check(!valid("demo.cso",iso));check(PspRules.named(title));check(!PspRules.named("Outro jogo.iso"));
         check(!PspRules.allowed(null));check(!PspRules.allowed("teste.apk.iso"));
         check(!PspRules.allowed("jogo.zip"));check(!PspRules.allowed("foo.chd"));
-        check(PspRules.action(false,false).equals("Instalar PPSSPP"));
-        check(PspRules.action(false,true).equals("Instalar PPSSPP"));
-        check(PspRules.action(true,false).equals("Importar minha cópia"));
-        check(PspRules.action(true,true).equals("Jogar"));
+        check(PspRules.action(false).equals("Baixar da nuvem"));
+        check(PspRules.action(true).equals("Jogar"));
+        String id="21895783-094d-4997-8670-126f74b924a9";
+        check(PspRules.privateCopy(PspRules.LOCAL+id+".iso"));
+        check(PspRules.privateCopy(PspRules.LOCAL+id+".cso"));
+        for(String invalid:new String[]{null,"","content://x","../"+id+".iso",PspRules.LOCAL+"../"+id+".iso",PspRules.LOCAL+id+".apk",PspRules.LOCAL+id+".iso/"})
+            check(!PspRules.privateCopy(invalid));
         Random random=new Random(260011);
         for(int i=0;i<12000;i++){
             boolean disc=random.nextBoolean();byte[] data=disc?iso:cso;
