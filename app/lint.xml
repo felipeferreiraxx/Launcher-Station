@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<lint>
+    <!-- PPSSPP handles hardware Back key down/up as controller input, including mouse
+         and gamepads. Its private activity explicitly opts out of predictive back.
+         MainActivity retains predictive back and normal lint checks. -->
+    <issue id="GestureBackNavigation">
+        <ignore path="build/player/generated/java/org/ppsspp/ppsspp/NativeActivity.java" />
+    </issue>
+</lint>
