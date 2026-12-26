@@ -563,6 +563,34 @@ final class StationHome extends FrameLayout {
         interactive(title,name,active?0x1affffff:0,active?0xc5ffffff:0,u(5),open);
         put(this,title,x,y+u(2),width,u(35));
     }
+    private void pilot(LinearLayout items){
+        boolean ready=h.psp.emulator()!=null,linked=h.psp.linked();
+        FrameLayout hero=new FrameLayout(h);
+        hero.setBackground(shape(0xff251322,0,u(12)));hero.setClipToOutline(true);
+        LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(-1,u(208));lp.bottomMargin=u(13);items.addView(hero,lp);
+        put(hero,new PspLandscape(h),0,0,-1,-1);
+        int left=u(25),width=w-edge*2-left-u(12);
+        TextView tag=text("STATION STORE    /    PSP",12,0xffffcb92,true);tag.setLetterSpacing(.15f);
+        put(hero,tag,left,u(14),width,u(20));
+        put(hero,text(PspRules.TITLE,26,WHITE,true),left,u(36),width,u(38));
+        String state=ready?(linked?"Arquivo vinculado   •   PPSSPP instalado":"PPSSPP instalado   •   Falta o jogo"):
+            (linked?"Arquivo vinculado   •   Falta o PPSSPP":"Etapa 1 de 2   •   Emulador gratuito");
+        put(hero,text(state,14,WHITE,true),left,u(80),width,u(23));
+        String hint=!ready?"O Google Play instala o emulador. O jogo é separado.":
+            linked?"Abra sua cópia de PSP com o emulador.":"Selecione sua cópia de Ghost of Sparta em ISO ou CSO.";
+        put(hero,text(hint,13,0xfff1dfe5,false),left,u(105),width,u(21));
+        int n=0;
+        String[] labels={PspRules.action(ready,linked),ready&&!linked?"Abrir PPSSPP":linked?"Trocar arquivo":"Importar minha cópia",ready?"":"Ver na loja"};
+        Runnable[] actions={h.psp::primary,ready&&!linked?h.psp::openEmulator:h.imports::psp,h.psp::listing};
+        for(int i=0;i<3;i++){
+            if(labels[i].isEmpty())continue;
+            int bw=u(i==2?107:labels[i].length()>16?185:155);
+            TextView action=text(labels[i],14,i==0?INK:WHITE,true);action.setGravity(Gravity.CENTER);
+            interactive(action,labels[i],i==0?WHITE:0xb82b2331,i==0?0:0x559b98a9,u(24),actions[i]);
+            if(i==0)action.setOnFocusChangeListener((v,on)->{v.setScaleX(on?1.045f:1);v.setScaleY(on?1.045f:1);});
+            put(hero,action,left+n,u(141),bw,u(46));n+=bw+u(10);
+        }
+    }
     private void shelf(){
         boolean lib=h.page==1;
         int y=u(64);
@@ -596,6 +624,7 @@ final class StationHome extends FrameLayout {
         list.addView(items,new ScrollView.LayoutParams(-1,-2));
         if(!lib){
             String[] filters={"Todos","PS2","PS3","PS4","Livres"};
+            if(h.catalogFilter==0)pilot(items);
             int[] palette={0xff245786,0xff246883,0xff984636,0xff563984,0xff38726c,0xff904f2e,0xff164798};
             for(String[] row:LibraryRules.CATALOG){
                 if(h.catalogFilter!=0&&!row[3].equals(filters[h.catalogFilter]))continue;

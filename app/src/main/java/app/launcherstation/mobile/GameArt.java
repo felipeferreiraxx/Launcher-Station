@@ -85,6 +85,7 @@ final class GameArt {
     Bitmap load(Entry e,boolean wide){
         Bitmap result=local(e.id,wide);
         if(result!=null)return wide?result:fit(result,300);
+        if(PspRules.GAME.equals(e.id))return wide?PspLandscape.drawScene(1280,640,false):PspLandscape.drawScene(384,384,true);
         PackageManager pm=host.getPackageManager();
         Bitmap mark=null;
         if(e.component!=null){

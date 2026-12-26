@@ -12,11 +12,12 @@ import static app.launcherstation.mobile.MainActivity.Entry;
 /** Only documents explicitly selected in Android's picker. Never installs packages. */
 final class GameImports {
     final MainActivity a;
-    static final int GAME=702, ART=703;
+    static final int GAME=702, ART=703, PSP=705;
     private static final int READ=Intent.FLAG_GRANT_READ_URI_PERMISSION;
     String target="";
     int mode;
     GameImports(MainActivity host){a=host;}
+    void psp(){target="";mode=0;pick(PSP);}
     void browse(){target="";mode=0;pick(GAME);}
     void addMenu(){
         new ConsoleMenu(a).options("Adicionar jogo",
@@ -43,14 +44,14 @@ final class GameImports {
     private void pick(int request){
         Intent pick=new Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE)
             .setType(request==ART?"image/*":"*/*").addFlags(READ);
-        if(request==GAME)pick.addFlags(Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION);
+        if(request!=ART)pick.addFlags(Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION);
         else pick.putExtra(Intent.EXTRA_MIME_TYPES,new String[]{"image/jpeg","image/png","image/webp"});
         try{a.startActivityForResult(pick,request);}
         catch(ActivityNotFoundException ex){a.tip("Ative o seletor Arquivos do Android nas configurações de aplicativos.");}
         catch(RuntimeException ex){a.tip("Não foi possível abrir o seletor de arquivos.");}
     }
     void result(int request,int code,Intent data){
-        if(code!=Activity.RESULT_OK||data==null||(request!=ART&&request!=GAME))return;
+        if(code!=Activity.RESULT_OK||data==null||(request!=ART&&request!=GAME&&request!=PSP))return;
         Uri uri=data.getData();
         if(uri==null||!"content".equals(uri.getScheme())||uri.getAuthority()==null){
             a.tip("Escolha um documento no seletor do Android.");return;
@@ -61,7 +62,7 @@ final class GameImports {
             try{
                 if(request==ART){
                     a.art.save(key,uri,slot);refresh(key,"Arte salva no celular");
-                }else addFile(uri);
+                }else addFile(uri,request==PSP);
             }catch(IOException|RuntimeException|OutOfMemoryError err){
                 a.runOnUiThread(()->{if(!a.isDestroyed())a.tip(request==ART?
                     "Escolha JPEG, PNG ou WebP de até 12 MB.":"Arquivo incompatível ou sem acesso. Use um jogo local, não um APK.");});
@@ -77,7 +78,7 @@ final class GameImports {
     private void warn(String message){
         a.runOnUiThread(()->{if(!a.isDestroyed())a.tip(message);});
     }
-    private void addFile(Uri uri)throws IOException{
+    private void addFile(Uri uri,boolean psp)throws IOException{
         ContentResolver r=a.getContentResolver();
         String name="";
         try(Cursor cursor=r.query(uri,new String[]{OpenableColumns.DISPLAY_NAME},null,null,null)){
@@ -92,17 +93,40 @@ final class GameImports {
             else warn("Formato incompatível. Escolha um jogo como ISO, CHD, CSO, NES ou GBA.");
             return;
         }
+        if(psp&&!PspRules.allowed(name)){warn("Para este jogo, selecione sua cópia de PSP em ISO ou CSO.");return;}
         try(InputStream stream=r.openInputStream(uri)){
-            if(stream==null||stream.read()<0)throw new IOException();
+            if(psp){
+                if(!PspRules.format(name,stream)){warn("Arquivo de PSP inválido ou incompleto. Confira sua cópia ISO ou CSO.");return;}
+            }else if(stream==null||stream.read()<0)throw new IOException();
         }
-        String id="@file."+UUID.nameUUIDFromBytes(uri.toString().getBytes(java.nio.charset.StandardCharsets.UTF_8));
+        if(psp&&!PspRules.named(name)){
+            a.runOnUiThread(()->{
+                if(a.isDestroyed()||a.isFinishing())return;
+                new ConsoleMenu(a).options("É Ghost of Sparta?",
+                    new String[]{"Sim, vincular "+label,"Cancelar"},
+                    new int[]{R.drawable.ic_check,R.drawable.ic_reset},i->{
+                        if(i==0)a.worker.execute(()->save(uri,PspRules.TITLE,true));
+                    });
+            });
+            return;
+        }
+        save(uri,psp?PspRules.TITLE:label,psp);
+    }
+    private void save(Uri uri,String label,boolean psp){
+        if(a.isDestroyed()||a.isFinishing())return;
+        ContentResolver r=a.getContentResolver();
+        String id=psp?PspRules.GAME:"@file."+UUID.nameUUIDFromBytes(uri.toString().getBytes(java.nio.charset.StandardCharsets.UTF_8));
+        String previous=a.prefs.getString("doc."+id,"");
         try{r.takePersistableUriPermission(uri,READ);}
-        catch(SecurityException ex){warn("O provedor não permite salvar o acesso. Copie para Downloads e selecione o arquivo lá.");return;}
+        catch(RuntimeException ex){warn("O provedor não permite salvar o acesso. Copie para Downloads e selecione o arquivo lá.");return;}
         a.prefs.edit().putString("doc."+id,uri.toString()).putString("label."+id,label)
             .putBoolean("add."+id,true).remove("hide."+id).putString("last",id).apply();
         a.runOnUiThread(()->{
             if(a.isDestroyed())return;
-            a.selected=id;a.page=0;a.libraryFilter=0;a.scan();a.tip("Atalho importado. Use um app compatível para jogar.");
+            if(psp&&!previous.isEmpty()&&!previous.equals(uri.toString())&&!a.usedByAnotherPlayer(id,previous))
+                try{r.releasePersistableUriPermission(Uri.parse(previous),READ);}catch(RuntimeException ignored){}
+            a.selected=id;a.page=0;a.libraryFilter=0;a.scan();
+            a.tip(psp?"Ghost of Sparta adicionado à biblioteca.":"Atalho importado. Use um app compatível para jogar.");
         });
     }
     void collect(List<Entry> entries){

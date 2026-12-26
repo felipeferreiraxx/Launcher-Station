@@ -7,8 +7,8 @@ android {
         applicationId 'app.launcherstation.mobile'
         minSdk 26
         targetSdk 36
-        versionCode 12
-        versionName '0.10.0-alpha'
+        versionCode 13
+        versionName '0.11.0-alpha'
     }
     compileOptions {
         sourceCompatibility JavaVersion.VERSION_17

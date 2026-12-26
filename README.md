@@ -2,11 +2,22 @@
 
 Central de jogos para Android 8 ou posterior. Uma interface independente para organizar jogos instalados, com navegação por controle, teclado, mouse e toque. Funciona offline com perfis locais, sem cadastro online.
 
-**Versão 0.10.0-alpha para testes.** Este repositório contém o projeto Android nativo. Ainda não há lançamento oficial nem compatibilidade certificada com aparelhos ou controles. O app abre os jogos Android do usuário. Não emula consoles, não fornece jogos de console e não injeta comandos em outros aplicativos.
+**Versão 0.11.0-alpha para testes.** Este repositório contém o projeto Android nativo. Ainda não há lançamento oficial nem compatibilidade certificada com aparelhos ou controles. O app abre os jogos Android do usuário. Não emula consoles, não fornece jogos de console e não injeta comandos em outros aplicativos.
 
 ## Comece no celular
 
 Abra **Launcher Station** na horizontal. Em **Quem está jogando?**, escolha **Jogador 1** ou **Adicionar usuário**. Escolha um avatar, digite o nome e toque em **Criar usuário**. Use o avatar no canto superior direito para **Trocar usuário**, **Editar perfil** ou ativar a entrada automática no último perfil. Para fechar a tela inicial de seleção, use o botão de energia. Esse botão só fecha o launcher.
+
+### Station Store • Teste da versão 0.11
+
+Em **Explorar → Todos**, há um único cartão de teste para **God of War: Ghost of Sparta** de PSP.
+
+1. **Instalar PPSSPP** solicita a janela do Google Play para o emulador gratuito. O usuário confirma a instalação. Se o Google Play não exibir a janela, **Ver na loja** abre a ficha completa. O Android controla o download e a confirmação. A loja pode exigir que o próprio launcher tenha sido instalado pelo Google Play.
+2. Ao voltar, confira **PPSSPP instalado**. Se for o primeiro uso, abra o emulador para a configuração inicial e retorne. A edição Gold já instalada também é reconhecida.
+3. Selecione **Importar minha cópia** e escolha seu arquivo ISO ou CSO do jogo de PSP. O emulador não inclui o jogo. O launcher lê o início do arquivo para verificar o formato. Confirme o título se o nome do arquivo não identificar a edição. Essa verificação não comprova que o arquivo é completo ou jogável.
+4. O atalho com arte original fica no perfil local. **Jogar** encaminha o documento ao PPSSPP com acesso de leitura. Se você mover o arquivo, use **Trocar arquivo** no cartão. Remover um atalho preserva o arquivo de origem.
+
+A integração não hospeda nem redistribui o jogo. Nenhuma senha, conta do launcher ou permissão para instalar APKs é necessária para a integração.
 
 ### Novidades da versão 0.10
 
@@ -78,7 +89,7 @@ Toque na engrenagem para testar controle, teclado e mouse. Em **Som** é possív
 
 - Consulta atividades iniciáveis, filtra jogos classificados pelo sistema ou reconhecidos pelo catálogo e permite incluir manualmente apps visíveis.
 - Busca jogos em segundo plano enquanto a interface está aberta. Favoritos, jogos ocultos, perfis e preferências são privados do aplicativo.
-- A seção Explorar reúne 15 links para o Google Play, incluindo SuperTuxKart, Shattered Pixel Dungeon e Unciv. A instalação fica a cargo da loja.
+- A seção Explorar reúne 16 jogos Android com links para o Google Play, incluindo SuperTuxKart, Shattered Pixel Dungeon e Unciv. A instalação fica a cargo da loja.
 - Navegação pelo direcional, analógico e teclas de seta. A e B confirmam e voltam. L1 e R1 alternam abas. Start abre o menu rápido. O padrão dos gatilhos L2 e R2 navega entre capas e atalhos. É possível inverter cada eixo e atribuir ações de menu a X, Y, Start, Select, L3 e R3. O mapeamento real dos botões depende do Android.
 - Em Configurações, escolha Controle, Teclado, Mouse, Som ou Tela e biblioteca. O launcher permite escolher o analógico, regular a zona morta entre 10% e 80%, ajustar a velocidade de repetição e trocar confirmação e retorno.
 - As teclas J, F, P e M abrem o jogo, alternam o favorito, adicionam um aplicativo e abrem o menu rápido. Use Enter, espaço ou Enter numérico para confirmar, Esc para voltar e Tab ou Shift + Tab para alternar abas. Escolha um atalho para atribuir outra letra ou dígito. As teclas W, A, S e D ficam reservadas para navegação opcional.
@@ -114,7 +125,7 @@ O APK de desenvolvimento fica em `app/build/outputs/apk/debug/app-debug.apk`. Pa
 
 ## Validação
 
-O comando de testes cobre 156 mil cenários gerados com sementes fixas e casos de regressão individuais. São 24 mil cenários de entrada, mapeamento e limites de eixos, 24 mil de atividade e calibração e 36 mil cenários para a fileira, os usuários locais e a abertura de jogos. Os outros 72 mil cobrem biblioteca, navegação, acessórios, imagens, importação e migração de perfis. A verificação do APK rejeita recursos dos jogos retirados. Testes locais das regras complementam os testes de uso no Android. A compatibilidade física de periféricos e a fluidez em cada aparelho precisam de validação própria.
+O comando de testes cobre 168 mil cenários gerados com sementes fixas e casos de regressão individuais. São 24 mil cenários de entrada, mapeamento e limites de eixos, 24 mil de atividade e calibração e 36 mil cenários para a fileira, os usuários locais e a abertura de jogos. Há mais 12 mil cenários para a verificação de arquivos no cartão de PSP. Os outros 72 mil cobrem biblioteca, navegação, acessórios, imagens, importação e migração de perfis. A verificação do APK rejeita recursos dos jogos retirados. Testes locais das regras complementam os testes de uso no Android. A compatibilidade física de periféricos e a fluidez em cada aparelho precisam de validação própria.
 
 ## Privacidade e colaboração
 

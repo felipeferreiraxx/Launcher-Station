@@ -30,6 +30,7 @@ public final class MainActivity extends Activity {
     final List<Entry> all=new ArrayList<>(), games=new ArrayList<>();
     final GameArt art=new GameArt(this);
     final GameImports imports=new GameImports(this);
+    final PspStore psp=new PspStore(this);
     final ExecutorService images=Executors.newSingleThreadExecutor();
     StationIntro intro;
     private boolean chimeLoaded;
@@ -174,7 +175,14 @@ public final class MainActivity extends Activity {
         if(splash)previewIntro();
     }
     @Override protected void onActivityResult(int request,int result,Intent data){
-        super.onActivityResult(request,result,data);if(request==Album.PICK)album.result(result,data);else imports.result(request,result,data);
+        super.onActivityResult(request,result,data);
+        switch(request){
+            case PspStore.INSTALL:scan();break;
+            case Album.PICK:album.result(result,data);break;
+            case GameImports.PSP:case GameImports.ART:case GameImports.GAME:
+                imports.result(request,result,data);break;
+            default:break;
+        }
     }
     private void immersive(){immersive(getWindow());}
     void immersive(Window window){
@@ -404,8 +412,11 @@ public final class MainActivity extends Activity {
     }
     boolean usedByAnotherPlayer(String id,String uri){
         for(int i=0;i<players.count();i++)if(album.store(i).getAll().containsValue(uri))return true;
-        for(int i=0;i<players.count();i++)if(i!=players.active&&
-                uri.equals(getSharedPreferences(Players.library(i),MODE_PRIVATE).getString("doc."+id,"")))return true;
+        for(int i=0;i<players.count();i++){
+            for(Map.Entry<String,?> f:getSharedPreferences(Players.library(i),MODE_PRIVATE).getAll().entrySet())
+                if(f.getKey().startsWith("doc.")&&uri.equals(f.getValue())&&
+                    (i!=players.active||!f.getKey().equals("doc."+id)))return true;
+        }
         return false;
     }
     void showUsers(boolean back,boolean edit,Bundle state){
@@ -488,7 +499,10 @@ public final class MainActivity extends Activity {
         else if(page!=0)tab(0);
         else super.onBackPressed();
     }
-    void launch(Entry e){launcher.start(e);}
+    void launch(Entry e){
+        if(e!=null&&PspRules.GAME.equals(e.id)&&psp.emulator()==null){psp.missing();return;}
+        launcher.start(e);
+    }
     void store(String id){
         Uri uri=Uri.parse(playUrl(id));
         if(id.equals("com.shatteredpixel.shatteredpixeldungeon")){
@@ -501,7 +515,7 @@ public final class MainActivity extends Activity {
         }
         openStore(uri);
     }
-    private void openStore(Uri uri){
+    void openStore(Uri uri){
         try{startActivity(new Intent(Intent.ACTION_VIEW,uri).setPackage("com.android.vending"));}
         catch(ActivityNotFoundException|SecurityException ex){
             try{startActivity(new Intent(Intent.ACTION_VIEW,uri));}
