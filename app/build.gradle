@@ -20,7 +20,7 @@ android {
         jniLibs.srcDir 'build/player/generated/lib'
     }
     packaging { jniLibs { useLegacyPackaging true } }
-    lint { abortOnError true }
+    lint { abortOnError true; textReport true; textOutput = new File("stdout") }
 }
 
 dependencies {

@@ -38,7 +38,39 @@ for item in src.namelist():
     text=text.replace('MogaHack.init(mController, activity);','mController.init();')
     text=text.replace('BuildConfig.FLAVOR.startsWith("vr")','false')
     text=text.replace('DocumentFile documentFile = DocumentFile.fromTreeUri(this, selectedDirectoryUri);','').replace('documentFile.getUri()','selectedDirectoryUri')
+    # Station deliberately has no access to location, camera, recording or IR.
+    # Replace optional hardware drivers with inactive interfaces for this build.
+    if rel.endswith('/LocationHelper.java'):
+        text="""package org.ppsspp.ppsspp;
+final class LocationHelper {
+    LocationHelper(android.content.Context context) {}
+    void startLocationUpdates() {}
+    void stopLocationUpdates() {}
+}
+"""
+    if rel.endswith('/CameraHelper.java'):
+        text="""package org.ppsspp.ppsspp;
+final class CameraHelper {
+    CameraHelper(android.content.Context context) {}
+    void setCameraSize(int width,int height) {}
+    void startCamera() {}
+    void stopCamera() {}
+    void pause() {}
+    void resume() {}
+}
+"""
+    if rel.endswith('/InfraredHelper.java'):
+        text="""package org.ppsspp.ppsspp;
+final class InfraredHelper {
+    InfraredHelper(android.content.Context context) {}
+    void sendSircCommand(int version,int command,int address,int count) {}
+}
+"""
     if rel.endswith('/NativeActivity.java'):
+        text=re.sub(r'boolean askForPermissions\(String\[\] permissions, int requestCode\) \{.*?\n\t\}',
+                    'boolean askForPermissions(String[] permissions, int requestCode) { return true; }',text,flags=re.S)
+        text=text.replace('mCameraHelper = new CameraHelper(this);','mCameraHelper = null;')
+        text=text.replace('mInfraredHelper = new InfraredHelper(this);','mInfraredHelper = null;')
         # The PSP memory stick is app-private. Check its actual availability on older
         # Android versions too, without requesting access to shared storage.
         text=text.replace('this.checkSelfPermission(Manifest.permission.WRITE_EXTERNAL_STORAGE) == PackageManager.PERMISSION_GRANTED',

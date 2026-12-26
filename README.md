@@ -131,7 +131,7 @@ O comando de testes cobre 168 mil cenários gerados com sementes fixas e casos d
 
 ## Privacidade e colaboração
 
-O manifesto solicita apenas INTERNET para a opção social. O perfil online só é ativado por uma ação explícita. O serviço recebe o apelido, os convites e as mensagens. Mostrar o jogo aos contatos começa desligado. O seletor do Android concede acesso só aos documentos escolhidos. O atalho retém o acesso de leitura ao arquivo e compartilha a leitura com o aplicativo usado para abri-lo. A lista local não é transmitida. O acesso ao Google Play é uma ação explícita e abre outro aplicativo. Os serviços e jogos externos têm políticas próprias.
+O manifesto solicita apenas INTERNET. A área social e funções de rede do motor integrado podem usar essa conexão. A integração não solicita localização, câmera, microfone ou acesso global ao armazenamento. O perfil online só é ativado por uma ação explícita. O serviço recebe o apelido, os convites e as mensagens. Mostrar o jogo aos contatos começa desligado. O seletor do Android concede acesso só aos documentos escolhidos. O atalho retém o acesso de leitura ao arquivo e compartilha a leitura com o aplicativo usado para abri-lo. A lista local não é transmitida. O acesso ao Google Play é uma ação explícita e abre outro aplicativo. Os serviços e jogos externos têm políticas próprias.
 
 Ao relatar bugs, inclua o modelo do aparelho, a versão do Android, o acessório e os passos para reproduzir. Oculte nomes de apps e outras informações particulares nas capturas. Não envie credenciais, chaves, registros pessoais ou relatos de vulnerabilidades em issues públicas.
 
