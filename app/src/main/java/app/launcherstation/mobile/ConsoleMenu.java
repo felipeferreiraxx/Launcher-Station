@@ -20,6 +20,10 @@ final class ConsoleMenu {
     ConsoleMenu(MainActivity host){
         a=host;
         dialog=new Dialog(a,android.R.style.Theme_Material_NoActionBar){
+            @android.annotation.SuppressLint("GestureBackNavigation")
+            @Override public void onBackPressed(){
+                if(a.editor!=null)a.editor.cancel();else super.onBackPressed();
+            }
             @Override public boolean dispatchKeyEvent(KeyEvent k){
                 return super.dispatchKeyEvent(PadMapping.translate(a,k,getCurrentFocus()));
             }
@@ -62,6 +66,7 @@ final class ConsoleMenu {
         dialog.setOnCancelListener(d->a.tone(a.backSound));
         dialog.setOnDismissListener(d->{a.input.release();if(a.dialog==dialog)a.dialog=null;});
         dialog.setOnKeyListener((d,code,k)->{
+            if(ProfileKeys.route(a,frame,k))return true;
             code=AccessoryInput.normalize(code);
             if(code==KeyEvent.KEYCODE_ESCAPE||code==KeyEvent.KEYCODE_BUTTON_B||code==KeyEvent.KEYCODE_BUTTON_A){
                 if(k.getAction()==KeyEvent.ACTION_DOWN&&k.getRepeatCount()==0){
@@ -200,7 +205,7 @@ final class ConsoleMenu {
         heading(add?"Adicionar jogo":"Pesquisar jogos");
         EditText search=new EditText(a);
         search.setTypeface(a.regular);search.setHint(add?"Nome do aplicativo":"Nome do jogo");
-        search.setSingleLine();search.setTextColor(Color.WHITE);search.setHintTextColor(0xaaffffff);
+        search.setContentDescription(search.getHint());search.setSingleLine();search.setTextColor(Color.WHITE);search.setHintTextColor(0xaaffffff);
         search.setTextSize(16);
         search.setInputType(InputType.TYPE_CLASS_TEXT|InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS);
         search.setImeOptions(android.view.inputmethod.EditorInfo.IME_FLAG_NO_EXTRACT_UI);
@@ -245,5 +250,7 @@ final class ConsoleMenu {
             a.selected=e.id;a.libraryFilter=0;a.tab(0);
         });
         show(false);
+        dialog.getWindow().setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_STATE_ALWAYS_HIDDEN|WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE);
+        search.post(()->{if(dialog.isShowing()&&a.editor==null)search.requestFocusFromTouch();});
     }
 }

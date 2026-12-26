@@ -116,7 +116,7 @@ final class Friends {
     }
     boolean configured(){return valid(host());}
     EditText input(Hub h,String hint,int max){
-        EditText t=new EditText(a);t.setSingleLine();t.setHint(hint);t.setTextColor(Hub.WHITE);t.setHintTextColor(Hub.SOFT);
+        EditText t=new EditText(a);t.setSingleLine();t.setHint(hint);t.setContentDescription(hint);t.setTextColor(Hub.WHITE);t.setHintTextColor(Hub.SOFT);
         t.setTypeface(a.regular);t.setTextSize(android.util.TypedValue.COMPLEX_UNIT_PX,h.px(16));
         t.setFilters(new InputFilter[]{new InputFilter.LengthFilter(max)});
         t.setImeOptions(android.view.inputmethod.EditorInfo.IME_FLAG_NO_EXTRACT_UI|android.view.inputmethod.EditorInfo.IME_ACTION_DONE);
@@ -141,7 +141,7 @@ final class Friends {
             }
             h.note("Opcional   ·   "+host());
             h.note("O serviço guarda apelido, amizades e as últimas 30 mensagens de cada conversa. Mensagens não têm criptografia de ponta a ponta. O perfil é deste aparelho e pode ser acessado por quem usar este perfil local.");
-            EditText nick=input(h,"Escolha um apelido",24);
+            EditText nick=input(h,"Escolha um apelido",16);
             nick.setText(a.players.name(a.players.active));
             h.row("Ativar perfil online","Sem e-mail. Mostrar o jogo começa desligado.",R.drawable.ic_people,()->{
                 String name=Players.normalize(nick.getText().toString());

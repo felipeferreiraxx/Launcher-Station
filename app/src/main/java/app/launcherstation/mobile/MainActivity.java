@@ -107,6 +107,7 @@ public final class MainActivity extends Activity {
     String selected="";
     
     FrameLayout window;
+    ProfileKeys editor;
     Dialog dialog;
 
     @Override public void onCreate(Bundle state) {
@@ -194,6 +195,7 @@ public final class MainActivity extends Activity {
     @Override protected void onStart(){super.onStart();watch.start();input.start();}
     @Override protected void onPause(){
         if(intro!=null)intro.finish();
+        if(editor!=null)editor.cancel();
         skipped=-1;ambience.awake(false);launcher.pause();input.release();super.onPause();
     }
     @Override protected void onStop(){launcher.stop();watch.stop();input.stop();super.onStop();}
@@ -477,7 +479,8 @@ public final class MainActivity extends Activity {
     @android.annotation.SuppressLint("GestureBackNavigation")
     @Override public void onBackPressed(){navigateBack();}
     void navigateBack(){
-        if(intro!=null)intro.finish();
+        if(editor!=null)editor.cancel();
+        else if(intro!=null)intro.finish();
         else if(hub!=null)hub.back();
         else if(launcher.busy())launcher.cancel();
         else if(userScreen!=null)userScreen.back();
@@ -521,6 +524,7 @@ public final class MainActivity extends Activity {
     void sendDirection(int code){
         Dialog d=dialog!=null&&dialog.isShowing()?dialog:null;
         KeyEvent press=new KeyEvent(KeyEvent.ACTION_DOWN,code);
+        if(editor!=null){editor.key(press);return;}
         if(d==null){
             if(userScreen!=null&&userScreen.key(press))return;
             if(arrows(code))return;
@@ -556,7 +560,8 @@ public final class MainActivity extends Activity {
         }
         if(launcher.busy())return launcher.key(k)||super.dispatchKeyEvent(k);
         if(switching)return true;
-        if(hub!=null)return hub.key(k)||super.dispatchKeyEvent(k);
+        if(editor!=null)return editor.key(k)||super.dispatchKeyEvent(k);
+        if(hub!=null)return ProfileKeys.route(this,window,k)||hub.key(k)||super.dispatchKeyEvent(k);
         if(userScreen!=null)return userScreen.key(k)||super.dispatchKeyEvent(k);
         return input.key(k)||super.dispatchKeyEvent(k);
     }

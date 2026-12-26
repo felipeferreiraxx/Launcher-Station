@@ -8,11 +8,13 @@ import java.util.Locale;
 import static android.view.KeyEvent.*;
 import static app.launcherstation.mobile.InputRules.Option.*;
 
-/** Self-contained name entry. The OS keyboard remains available for touch. */
+/** Controller text entry for local profiles, search dialogs and the hub. The OS keyboard remains available for touch. */
 @android.annotation.SuppressLint("ViewConstructor")
 final class ProfileKeys extends LinearLayout {
     private final MainActivity a;
-    private final UserScreen screen;
+    private final java.util.function.Consumer<String> finish;
+    private final int limit;
+    private final boolean profile;
     private final TextView preview,count;
     private final StringBuilder draft;
     private final TextView[][] keys=new TextView[5][];
@@ -23,13 +25,17 @@ final class ProfileKeys extends LinearLayout {
     private static final String[] ALT={"1234567890","áàãâéêíóôõ","úüçñèìòùäö","zxcvbnm-_."};
     private static final String[] ACTIONS={"Maiúsculas","Acentos","Espaço","Apagar","Concluir"};
     ProfileKeys(MainActivity a,UserScreen screen,String name,float scale){
-        super(a);this.a=a;this.screen=screen;unit=scale;
+        this(a,screen::closeKeys,"Nome de usuário",name,scale,16,true);
+    }
+    private ProfileKeys(MainActivity a,java.util.function.Consumer<String> done,String hint,String name,float scale,int max,boolean isName){
+        super(a);this.a=a;finish=done;unit=scale;limit=max;profile=isName;
         setOrientation(VERTICAL);setGravity(Gravity.CENTER);setBackgroundColor(0xf707101f);setClickable(true);
-        draft=new StringBuilder(name);upper=name.isEmpty();
+        draft=new StringBuilder(name);upper=profile&&name.isEmpty();
         LinearLayout heading=bar();
-        put(heading,"Nome de usuário",21,388,38,Gravity.START|Gravity.CENTER_VERTICAL);
+        put(heading,hint,21,388,38,Gravity.START|Gravity.CENTER_VERTICAL).setEllipsize(android.text.TextUtils.TruncateAt.END);
         count=put(heading,"",14,242,38,Gravity.END|Gravity.CENTER_VERTICAL);
         preview=put(bar(),"",22,630,47,Gravity.CENTER);
+        preview.setEllipsize(android.text.TextUtils.TruncateAt.START);
         preview.setBackground(shape(0x163ecaff,0x6698ccff));
         for(int r=0;r<5;r++){
             LinearLayout line=bar();
@@ -44,10 +50,56 @@ final class ProfileKeys extends LinearLayout {
         }
         put(bar(),"L1   Aa      R1   Acentos      X   Apagar      Y   Espaço      Options   Concluir",13,630,30,Gravity.CENTER);
         TextView cancel=put(bar(),"Cancelar",14,154,35,Gravity.CENTER);
-        cancel.setBackground(shape(0x1cffffff,0));cancel.setOnClickListener(v->screen.closeKeys(null));
+        cancel.setBackground(shape(0x1cffffff,0));cancel.setOnClickListener(v->finish.accept(null));
         labels();refresh();style(keys[row][col],true);
         post(()->{if(isAttachedToWindow())keys[row][col].requestFocusFromTouch();});
     }
+    private static EditText field(View parent){
+        if(!parent.isShown())return null;
+        if(parent instanceof EditText&&parent.isEnabled())return (EditText)parent;
+        if(parent instanceof ViewGroup){
+            ViewGroup group=(ViewGroup)parent;
+            for(int i=0;i<group.getChildCount();i++){
+                EditText text=field(group.getChildAt(i));if(text!=null)return text;
+            }
+        }
+        return null;
+    }
+    static boolean route(MainActivity a,FrameLayout layer,KeyEvent event){
+        if(a.editor!=null)return a.editor.key(event);
+        int code=AccessoryInput.normalize(event.getKeyCode());
+        boolean start=code==KEYCODE_BUTTON_START;
+        if(!start&&code!=KEYCODE_DPAD_CENTER&&code!=(a.option(SWAP)==1?KEYCODE_BUTTON_B:KEYCODE_BUTTON_A))return false;
+        View focus=layer.findFocus();
+        EditText t=focus instanceof EditText?(EditText)focus:start?field(layer):null;
+        if(t==null||!t.isEnabled()||!t.isShown())return false;
+        if(event.getAction()!=KeyEvent.ACTION_DOWN||event.getRepeatCount()!=0)return true;
+        int max=128;
+        for(android.text.InputFilter f:t.getFilters())if(f instanceof android.text.InputFilter.LengthFilter)
+            max=((android.text.InputFilter.LengthFilter)f).getMax();
+        android.view.inputmethod.InputMethodManager ime=a.getSystemService(android.view.inputmethod.InputMethodManager.class);
+        if(ime!=null)ime.hideSoftInputFromWindow(t.getWindowToken(),0);
+        a.input.release();
+        float scale=Math.min(layer.getWidth()/708f,layer.getHeight()/412f);
+        if(scale<=0)return true;
+        ProfileKeys keys=new ProfileKeys(a,value->{
+            ProfileKeys current=a.editor;
+            if(current==null)return;
+            a.editor=null;a.input.release();layer.removeView(current);
+            if(!t.isAttachedToWindow())return;
+            if(value!=null){t.setText(value);t.setSelection(t.length());}
+            View next=value==null?null:t.focusSearch(FOCUS_DOWN);
+            if(next==null||!next.requestFocusFromTouch())t.requestFocusFromTouch();
+            a.tone(value==null?a.backSound:a.tabSound);
+        },t.getHint()==null?"Digitar":t.getHint().toString(),t.getText().toString(),scale,max,false);
+        a.editor=keys;layer.addView(keys,new FrameLayout.LayoutParams(-1,-1));
+        return true;
+    }
+    @Override protected void onDetachedFromWindow(){
+        if(a.editor==this){a.editor=null;a.input.release();}
+        super.onDetachedFromWindow();
+    }
+    void cancel(){finish.accept(null);}
     private int px(float n){return Math.max(1,Math.round(n*unit));}
     private LinearLayout bar(){
         LinearLayout l=new LinearLayout(a);l.setGravity(Gravity.CENTER);
@@ -71,6 +123,7 @@ final class ProfileKeys extends LinearLayout {
     private void labels(){
         for(int r=0;r<5;r++)for(int c=0;c<keys[r].length;c++){
             String s=r==4?ACTIONS[c]:String.valueOf((accent?ALT:BASIC)[r].charAt(c));
+            if(!profile&&accent&&r==0)s=String.valueOf("!?@#$%&+,:".charAt(c));
             if(r!=4&&upper)s=s.toUpperCase(Locale.ROOT);
             if(r==4&&c==0&&upper)s="Minúsculas";
             if(r==4&&c==1&&accent)s="Letras";
@@ -89,11 +142,11 @@ final class ProfileKeys extends LinearLayout {
     }
     private int length(){return draft.codePointCount(0,draft.length());}
     private void refresh(){
-        preview.setText(draft.toString()+"▏");count.setText(length()+" / 16");
-        count.setTextColor(length()==16?0xffffd198:0xffacdfff);
+        preview.setText(draft.toString()+"▏");count.setText(length()+" / "+limit);
+        count.setTextColor(length()>=limit?0xffffd198:0xffacdfff);
     }
     private void append(String s){
-        if(length()<16){draft.append(s);if(upper&&!s.equals(" ")){upper=false;labels();}refresh();}
+        if(profile?length()<limit:draft.length()+s.length()<=limit){draft.append(s);if(upper&&!s.equals(" ")){upper=false;labels();}refresh();}
     }
     private void action(int index){
         if(index==0){upper=!upper;labels();}
@@ -101,8 +154,8 @@ final class ProfileKeys extends LinearLayout {
         if(index==2)append(" ");
         if(index==3&&draft.length()>0){draft.setLength(draft.offsetByCodePoints(draft.length(),-1));refresh();}
         if(index==4){
-            if(Players.normalize(draft.toString()).isEmpty()){count.setText("Digite um nome válido");return;}
-            screen.closeKeys(draft.toString());
+            if(profile&&Players.normalize(draft.toString()).isEmpty()){count.setText("Digite um nome válido");return;}
+            finish.accept(draft.toString());
         }
     }
     private void press(){
@@ -112,6 +165,10 @@ final class ProfileKeys extends LinearLayout {
     boolean key(KeyEvent k){
         int c=AccessoryInput.normalize(k.getKeyCode());
         if(c==KEYCODE_VOLUME_DOWN||c==KEYCODE_VOLUME_UP||c==KEYCODE_VOLUME_MUTE)return false;
+        if(c==KEYCODE_ESCAPE||c==KEYCODE_BACK){
+            if(k.getAction()==KeyEvent.ACTION_UP&&!k.isCanceled())finish.accept(null);
+            return true;
+        }
         if(k.getAction()!=KeyEvent.ACTION_DOWN)return true;
         boolean repeat=k.getRepeatCount()!=0;
         if(c==KEYCODE_DPAD_LEFT)move(-1,0);
@@ -121,7 +178,7 @@ final class ProfileKeys extends LinearLayout {
         else if(c==KEYCODE_DEL||c==KEYCODE_BUTTON_X)action(3);
         else if(!repeat){
             boolean swap=a.option(SWAP)==1;
-            if(c==KEYCODE_ESCAPE||c==KEYCODE_BACK||c==(swap?KEYCODE_BUTTON_A:KEYCODE_BUTTON_B))screen.closeKeys(null);
+            if(c==(swap?KEYCODE_BUTTON_A:KEYCODE_BUTTON_B))finish.accept(null);
             else if(c==(swap?KEYCODE_BUTTON_B:KEYCODE_BUTTON_A)||c==KEYCODE_DPAD_CENTER)press();
             else if(c==KEYCODE_BUTTON_L1)action(0);
             else if(c==KEYCODE_BUTTON_R1)action(1);
