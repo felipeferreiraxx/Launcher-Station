@@ -16,7 +16,6 @@ import static app.launcherstation.mobile.PspRules.*;
 final class PspStore {
     static final int CLOUD=706;
     private final MainActivity a;
-    private final String key="doc."+GAME;
     private volatile CancellationSignal signal;
     private volatile InputStream active;
     PspStore(MainActivity host){a=host;}
@@ -222,9 +221,6 @@ final class PspStore {
             if(!allowed(name)||!ImportRules.allowedType(r.getType(uri))){
                 failure="Escolha o ISO ou CSO de PSP. Extraia o ZIP antes de baixar.";throw new IOException();
             }
-            if(!local&&!named(name)){
-                failure="Confirme o título. Use um arquivo com Ghost of Sparta no nome.";throw new IOException();
-            }
             File directory=dir();
             if(!directory.isDirectory()&&!directory.mkdirs())throw new IOException();
             final String suffix=name.trim().toLowerCase(Locale.ROOT).endsWith(".iso")?".iso":".cso";
@@ -258,9 +254,11 @@ final class PspStore {
                 }
                 if(total>=0&&bytes!=total)throw new IOException();
             }
-            try(InputStream in=new FileInputStream(tmp)){
-                if(!format(name,in)){failure="Arquivo de PSP inválido ou incompleto.";throw new IOException();}
-            }
+            final PspDisc disc;
+            try(FileInputStream in=new FileInputStream(tmp)){
+                disc=new PspDisc(in.getChannel(),name);
+            }catch(IOException ex){failure="Imagem de PSP inválida ou incompleta. Verifique o ISO ou CSO.";throw ex;}
+            final String game=disc.id,key="doc."+game;
             job.throwIfCanceled();
             String id=LOCAL+UUID.randomUUID()+suffix;
             File ready=file(id);
@@ -270,10 +268,10 @@ final class PspStore {
                 signal=null;menu.dialog.dismiss();
                 if(!ok){ready.delete();return;}
                 String previous=a.prefs.getString(key,"");
-                a.prefs.edit().putString(key,id).putString("label."+GAME,TITLE)
-                    .putBoolean("add."+GAME,true).remove("hide."+GAME).putString("last",GAME).apply();
-                if(!previous.isEmpty()&&!a.usedByAnotherPlayer(GAME,previous))release(previous);
-                a.selected=GAME;a.page=0;a.libraryFilter=0;a.scan();a.tip("Cópia disponível offline.");
+                a.prefs.edit().putString(key,id).putString("label."+game,disc.title)
+                    .putBoolean("add."+game,true).remove("hide."+game).putString("last",game).apply();
+                if(!previous.isEmpty()&&!a.usedByAnotherPlayer(game,previous))release(previous);
+                a.selected=game;a.page=0;a.libraryFilter=0;a.scan();a.tip("Disponível offline • "+disc.title);
             });
             return;
         }catch(IOException|RuntimeException ex){

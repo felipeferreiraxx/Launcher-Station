@@ -2,13 +2,13 @@
 
 Central de jogos para Android 8 ou posterior. Uma interface independente para organizar jogos instalados, com navegação por controle, teclado, mouse e toque. Funciona offline com perfis locais, sem cadastro online.
 
-**Versão 0.13.0-alpha para testes.** Este repositório contém o projeto Android nativo. Ainda não há lançamento oficial nem compatibilidade certificada com aparelhos ou controles. O app abre os jogos Android do usuário. Inclui um motor de PSP para dispositivos ARM64 ou x86_64. Nenhum jogo de console acompanha o APK.
+**Versão 0.14.0-alpha para testes.** Este repositório contém o projeto Android nativo. Ainda não há lançamento oficial nem compatibilidade certificada com aparelhos ou controles. O app abre os jogos Android do usuário. Inclui um motor de PSP para dispositivos ARM64 ou x86_64. Nenhum jogo de console acompanha o APK.
 
 ## Comece no celular
 
 Abra **Launcher Station** na horizontal. Em **Quem está jogando?**, escolha **Jogador 1** ou **Adicionar usuário**. Escolha um avatar, digite o nome e toque em **Criar usuário**. Use o avatar no canto superior direito para **Trocar usuário**, **Editar perfil** ou ativar a entrada automática no último perfil. Para fechar a tela inicial de seleção, use o botão de energia. Esse botão só fecha o launcher.
 
-### Instalação pela Biblioteca • 0.13
+### Instalação pela Biblioteca • 0.14
 
 Em **Biblioteca → Todos**, o cartão em destaque é **God of War: Chains of Olympus – Battle of Attica**, demonstração de PSP em inglês. A [PlayStation anunciou essa demo](https://blog.playstation.com/2007/09/27/god-of-war-chains-of-olympus-special-edition-demo-disc/). O arquivo vem do [PlayDreamCreate](https://playdreamcreate.com/), catálogo independente citado na [documentação do PPSSPP](https://www.ppsspp.org/docs/getting-started/how-to-get-demos-and-homebrew/).
 
@@ -18,12 +18,12 @@ Em **Biblioteca → Todos**, o cartão em destaque é **God of War: Chains of Ol
 
 A Station aceita somente a versão cadastrada do pacote de demonstração UCUS98713 por HTTPS, sem redirecionamentos. Confere a versão do servidor (ETag), os tamanhos, o SHA-256 dos metadados iniciais e do diretório do ZIP, e o CRC32 do arquivo interno durante a transferência. Essas verificações detectam alterações de formato e corrupção. Não representam uma assinatura digital do editor. A instalação usa um arquivo temporário em pasta privada e não instala outro APK. Nenhum jogo é incluído no APK ou neste repositório. A disponibilidade do serviço de terceiros pode mudar.
 
-#### God of War: Ghost of Sparta
+#### Meus discos de PSP
 
-A versão completa de Ghost of Sparta continua separada. Use sua cópia privada.
+**Importar ISO ou CSO** lê o identificador de disco e a estrutura PSP da imagem. Aceita ISO e CSO v1 de até 2 GiB. Chains of Olympus e Ghost of Sparta têm cartões próprios para edições reconhecidas. A demo fica separada. Use uma cópia sua de uma fonte confiável. O identificador não garante autenticidade, integridade nem compatibilidade com o motor. Outras imagens com identificador de PSP podem ser adicionadas, inclusive o teste de controle Station Pad (STAT00001).
 
 - **Usar arquivo local** vincula sua imagem ISO ou CSO de PSP em modo de leitura, sem duplicá-la quando o provedor oferece acesso direto. Para certos endereços antigos da pasta Downloads, a Station pede confirmação para guardar uma cópia privada. Se mover o original, vincule novamente.
-- **Opções → Baixar minha cópia da nuvem** abre o seletor de documentos do Android. Escolha sua cópia em um provedor já conectado ao aparelho. Inclua “Ghost of Sparta” no nome do arquivo. Mantenha o app aberto enquanto ele copia para o armazenamento privado. O limite é 2 GiB e o app reserva 64 MiB de espaço livre. Cancelar conserva o vínculo anterior. Substituir uma cópia offline remove a anterior da Station. O original fica no provedor.
+- **Opções → Baixar minha cópia da nuvem** abre o seletor de documentos do Android. Escolha sua cópia em um provedor já conectado ao aparelho. Mantenha o app aberto enquanto ele copia para o armazenamento privado. O limite é 2 GiB e o app reserva 64 MiB de espaço livre. Cancelar conserva o vínculo anterior. Substituir uma cópia offline remove a anterior da Station. O original fica no provedor.
 - **Jogar** abre o motor integrado. **Opções → Abrir ajustes do PSP** permite conferir a interface sem uma imagem. Os perfis organizam atalhos separados. Os dados do motor e os saves ficam na instalação e são compartilhados entre perfis. Antes de desinstalar ou limpar o app, preserve os arquivos originais. A desinstalação exclui saves e cópias privadas.
 - O teste do cabeçalho distingue os formatos. Não autentica o jogo nem garante que a imagem esteja completa. Use apenas cópias próprias e de procedência conhecida.
 

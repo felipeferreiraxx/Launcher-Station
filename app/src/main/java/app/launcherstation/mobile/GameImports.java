@@ -95,28 +95,27 @@ final class GameImports {
             return;
         }
         if(psp&&!PspRules.allowed(name)){warn("Para este jogo, selecione sua cópia de PSP em ISO ou CSO.");return;}
-        try(InputStream stream=r.openInputStream(uri)){
-            if(psp){
-                if(!PspRules.format(name,stream)){warn("Arquivo de PSP inválido ou incompleto. Confira sua cópia ISO ou CSO.");return;}
-            }else if(stream==null||stream.read()<0)throw new IOException();
-        }
-        if(psp&&!PspRules.named(name)){
-            a.runOnUiThread(()->{
-                if(a.isDestroyed()||a.isFinishing())return;
-                new ConsoleMenu(a).options("É Ghost of Sparta?",
-                    new String[]{"Sim, vincular "+label,"Cancelar"},
-                    new int[]{R.drawable.ic_check,R.drawable.ic_reset},i->{
-                        if(i==0)a.worker.execute(()->save(uri,PspRules.TITLE,true));
-                    });
-            });
+        if(psp){
+            try(android.content.res.AssetFileDescriptor fd=r.openAssetFileDescriptor(uri,"r")){
+                if(fd==null||fd.getStartOffset()!=0)throw new IOException();
+                try(FileInputStream stream=fd.createInputStream()){
+                    PspDisc disc=new PspDisc(stream.getChannel(),name);
+                    save(uri,disc.title,disc.id);
+                }
+            }catch(IOException ex){
+                warn("Verifique a imagem de PSP. Para arquivos da nuvem, use Opções e baixe a cópia.");
+            }
             return;
         }
-        save(uri,psp?PspRules.TITLE:label,psp);
+        try(InputStream stream=r.openInputStream(uri)){
+            if(stream==null||stream.read()<0)throw new IOException();
+        }
+        save(uri,label,"@file."+UUID.nameUUIDFromBytes(uri.toString().getBytes(java.nio.charset.StandardCharsets.UTF_8)));
     }
-    private void save(Uri uri,String label,boolean psp){
+    private void save(Uri uri,String label,String id){
         if(a.isDestroyed()||a.isFinishing())return;
+        boolean psp=PspDisc.isDisc(id);
         ContentResolver r=a.getContentResolver();
-        String id=psp?PspRules.GAME:"@file."+UUID.nameUUIDFromBytes(uri.toString().getBytes(java.nio.charset.StandardCharsets.UTF_8));
         String previous=a.prefs.getString("doc."+id,"");
         try{r.takePersistableUriPermission(uri,READ);}
         catch(RuntimeException ex){warn("O provedor não permite salvar o acesso. Copie para Downloads e selecione o arquivo lá.");return;}
@@ -127,7 +126,7 @@ final class GameImports {
             if(psp&&!previous.isEmpty()&&!previous.equals(uri.toString())&&!a.usedByAnotherPlayer(id,previous))
                 a.psp.release(previous);
             a.selected=id;a.page=0;a.libraryFilter=0;a.scan();
-            a.tip(psp?"Ghost of Sparta adicionado à biblioteca.":"Atalho importado. Use um app compatível para jogar.");
+            a.tip(psp?"PSP na biblioteca • "+label:"Atalho importado. Use um app compatível para jogar.");
         });
     }
     void collect(List<Entry> entries){
@@ -149,7 +148,7 @@ final class GameImports {
     /** Prepare on the worker. The main thread checks that the ticket is still current. */
     Intent intentFor(Entry e,android.os.CancellationSignal cancel)throws IOException{
         String saved=a.prefs.getString("doc."+e.id,"");
-        if((PspRules.GAME.equals(e.id)||PspRules.DEMO.equals(e.id))&&PspRules.privateCopy(saved))
+        if((PspDisc.isDisc(e.id)||PspRules.DEMO.equals(e.id))&&PspRules.privateCopy(saved))
             return a.psp.offline(saved);
         Uri u=Uri.parse(saved);
         if(!"content".equals(u.getScheme())||u.getAuthority()==null)throw new IOException();
@@ -163,7 +162,7 @@ final class GameImports {
         }
         cancel.throwIfCanceled();
         Intent intent=new Intent(Intent.ACTION_VIEW).setDataAndType(u,type==null?"application/octet-stream":type).addFlags(READ);
-        if(PspRules.GAME.equals(e.id))intent.setClassName(a,PspRules.PLAYER);
+        if(PspDisc.isDisc(e.id))intent.setClassName(a,PspRules.PLAYER);
         return intent;
     }
 }

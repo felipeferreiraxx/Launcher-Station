@@ -26,7 +26,7 @@ final class GameLauncher {
     private boolean foreground(){return resumed&&!a.isFinishing()&&!a.isDestroyed()&&a.hasWindowFocus();}
     void start(MainActivity.Entry item){
         if(a.hub!=null||item==null||busy()||!foreground()||a.panel!=null||a.userScreen!=null||a.switching)return;
-        if(PspRules.GAME.equals(item.id)&&a.psp.offerCopy(android.net.Uri.parse(a.prefs.getString("doc."+item.id,""))))return;
+        if(PspDisc.isDisc(item.id)&&a.psp.offerCopy(android.net.Uri.parse(a.prefs.getString("doc."+item.id,""))))return;
         int duration=LaunchState.duration(a.option(GAME_INTRO),a.option(REDUCE)==1,ValueAnimator.areAnimatorsEnabled());
         animated=duration>0;
         Object id=state.begin(animated);

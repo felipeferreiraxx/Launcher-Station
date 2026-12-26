@@ -16,7 +16,8 @@ final class PspLandscape extends View {
         c.drawBitmap(art,0,0,null);
     }
     static Bitmap drawScene(int w,int h,boolean square){return drawScene(w,h,square,false);}
-    static Bitmap drawScene(int w,int h,boolean square,boolean demo){
+    static Bitmap drawScene(int w,int h,boolean square,boolean demo){return drawScene(w,h,square,demo?"OLYMPUS • DEMO":"GHOST OF SPARTA");}
+    static Bitmap drawScene(int w,int h,boolean square,String subtitle){
         Bitmap out=Bitmap.createBitmap(w,h,Bitmap.Config.ARGB_8888);
         Canvas c=new Canvas(out);Paint p=new Paint(Paint.ANTI_ALIAS_FLAG);
         float k=h/300f;c.scale(k,k);float right=w/k;
@@ -61,7 +62,7 @@ final class PspLandscape extends View {
         p.setShader(new LinearGradient(0,176,0,300,0x00170919,0xff0c0914,Shader.TileMode.CLAMP));c.drawPaint(p);p.setShader(null);
         for(int i=0;i<64;i++){p.setColor(0xbef6ac62);c.drawCircle(x+r.nextFloat()*500-250,180+r.nextFloat()*120,.3f+r.nextFloat(),p);}
         if(square){p.setTextAlign(Paint.Align.CENTER);p.setTypeface(Typeface.DEFAULT_BOLD);p.setTextSize(30);p.setColor(0xffffebc1);
-            c.drawText("GOD OF WAR",150,247,p);p.setTextSize(14);p.setLetterSpacing(.18f);c.drawText(demo?"OLYMPUS • DEMO":"GHOST OF SPARTA",150,272,p);}
+            c.drawText("GOD OF WAR",150,247,p);p.setTextSize(14);p.setLetterSpacing(.18f);c.drawText(subtitle,150,272,p);}
         return out;
     }
 }

@@ -564,7 +564,7 @@ final class StationHome extends FrameLayout {
         put(this,title,x,y+u(2),width,u(35));
     }
     private void pilot(LinearLayout items){
-        boolean demo=h.psp.demoReady(),linked=h.psp.linked();
+        boolean demo=h.psp.demoReady();
         FrameLayout hero=new FrameLayout(h);
         hero.setBackground(shape(0xff251322,0,u(12)));hero.setClipToOutline(true);
         LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(-1,u(170));lp.bottomMargin=u(8);items.addView(hero,lp);
@@ -585,20 +585,28 @@ final class StationHome extends FrameLayout {
         TextView settings=text("Ajustes do PSP",14,WHITE,true);settings.setGravity(Gravity.CENTER);
         interactive(settings,"Ajustes do PSP",0x8f271927,0x62ffffff,u(23),h.psp::settings);
         put(hero,settings,left+u(165),u(105),u(162),u(45));
-        FrameLayout ghost=new FrameLayout(h);
-        ghost.setBackground(shape(0x202b354e,0x24c7d2ef,u(9)));
-        lp=new LinearLayout.LayoutParams(-1,u(55));lp.bottomMargin=u(12);items.addView(ghost,lp);
-        String[] labels={linked?"Jogar":"Usar arquivo local","Opções"};
-        Runnable[] actions={linked?h.psp::primary:h.imports::psp,h.psp::options};
-        int x=width-u(275);
-        put(ghost,text(PspRules.TITLE,15,WHITE,true),u(17),u(7),x-u(24),u(23));
-        put(ghost,text(linked?"Minha cópia    •    PSP":"Sua cópia ISO ou CSO",12,PALE,false),u(17),u(28),x-u(24),u(20));
-        for(int i=0;i<2;i++){
-            int bw=u(i==0?157:92);
-            TextView other=text(labels[i],13,WHITE,true);other.setGravity(Gravity.CENTER);
-            interactive(other,labels[i],0x17ffffff,0x36ffffff,u(21),actions[i]);
-            put(ghost,other,x,u(7),bw,u(41));x+=bw+u(10);
-        }
+        FrameLayout tools=new FrameLayout(h);
+        tools.setBackground(shape(0x302b354e,0x31c7d2ef,u(9)));
+        lp=new LinearLayout.LayoutParams(-1,u(55));lp.bottomMargin=u(10);items.addView(tools,lp);
+        int x=width-u(295);
+        put(tools,text("Meus discos de PSP",15,WHITE,true),u(17),u(7),x-u(21),u(23));
+        put(tools,text("Arquivos próprios do aparelho ou da nuvem",12,PALE,false),u(17),u(28),x-u(21),u(20));
+        button(tools,"Importar ISO ou CSO",x,u(7),u(177),u(41),13,true,h.imports::psp);
+        button(tools,"Opções",x+u(185),u(7),u(97),u(41),13,false,h.psp::options);
+        disc(items,width,PspDisc.CHAINS,PspRules.DEMO_NAME);
+        disc(items,width,PspRules.GAME,PspRules.TITLE);
+    }
+    private void disc(LinearLayout items,int width,String id,String title){
+        Entry e=h.byId(id);
+        FrameLayout row=new FrameLayout(h);
+        row.setBackground(shape(0x2524354b,0x1dbed5ed,u(9)));
+        LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(-1,u(58));lp.bottomMargin=u(8);
+        items.addView(row,lp);
+        put(row,text(title,15,WHITE,true),u(17),u(6),width-u(203),u(25));
+        put(row,text(e==null?"Versão completa    •    Requer sua cópia":"Disco vinculado    •    PSP",12,PALE,false),
+            u(17),u(29),width-u(202),u(22));
+        button(row,e==null?"Usar arquivo local":"Jogar",width-u(171),u(8),u(158),u(42),13,false,
+            e==null?h.imports::psp:()->h.launch(e));
     }
     private void shelf(){
         boolean lib=h.page==1;
