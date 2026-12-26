@@ -54,7 +54,7 @@ def main():
         banned=['card'+str(n) for n in range(8)]+['cosmos']+['bg'+str(n) for n in range(1,8)]
         for name in banned:
             expect(not any(f.endswith('/'+name+'.webp') for f in files),'arte descontinuada '+name)
-        dex=pkg.read('classes.dex')
+        dex=b''.join(pkg.read(f) for f in files if re.fullmatch(r'classes[0-9]*\.dex',f))
         if code>=14:
             expect(b'Lorg/ppsspp/ppsspp/PpssppActivity;' in dex,'atividade de PSP ausente')
             for abi in ('arm64-v8a','x86_64'):
