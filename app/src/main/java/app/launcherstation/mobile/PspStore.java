@@ -47,11 +47,42 @@ final class PspStore {
     void demo(){install(DEMO);}
     void web(){install(WebFest.ID);}
     void mars(){install(MarsGame.ID);}
+    boolean ready(DiscCatalog disc){
+        String path=a.prefs.getString("doc."+disc.id,"");
+        return path.startsWith("content://")||privateCopy(path)&&disc.size>0&&file(path).length()==disc.size;
+    }
+    void select(DiscCatalog disc){
+        if(ready(disc)){
+            MainActivity.Entry e=a.byId(disc.id);
+            if(e!=null)a.launch(e);else a.scan();
+        }else if(disc.upload==0)a.imports.infinite();
+        else install(disc.id);
+    }
+    private void fallback(DiscCatalog disc){
+        new ConsoleMenu(a).options("Não foi possível baixar",new String[]{
+            "Tentar de novo","Página do autor no itch.io","Importar ISO do celular"},
+            new int[]{R.drawable.ic_download,R.drawable.ic_bag,R.drawable.ic_library},i->{
+                if(i==0)select(disc);
+                if(i==1)try{a.startActivity(new Intent(Intent.ACTION_VIEW,Uri.parse(disc.page)));}
+                    catch(RuntimeException ex){a.tip("Instale um navegador para abrir a página.");}
+                if(i==2){if(disc.psp)a.imports.psp();else a.imports.ps2();}
+            });
+    }
+    private static String publicLink(String response)throws IOException{
+        try{
+            org.json.JSONObject obj=new org.json.JSONObject(response);
+            if(obj.has("errors")||obj.has("lightbox")||obj.optBoolean("external",true))throw new IOException();
+            return obj.getString("url");
+        }catch(org.json.JSONException e){throw new IOException();}
+    }
     private void install(String key){
+        DiscCatalog disc=DiscCatalog.byId(key);
+        boolean catalog=disc!=null;
+        if(catalog&&disc.upload==0)return;
         boolean puzzle=key.equals(PuzzleGame.ID),web=key.equals(WebFest.ID),mars=key.equals(MarsGame.ID),demo=key.equals(DEMO);
-        String title=puzzle?PuzzleGame.TITLE:mars?MarsGame.TITLE:web?WebFest.TITLE:DEMO_TITLE;
-        int size=puzzle?PuzzleGame.SIZE:mars?MarsGame.SIZE:web?WebFest.ARCHIVE:DemoPackage.SIZE;
-        if(puzzle?puzzleReady():mars?marsReady():web?webReady():demoReady()){
+        String title=catalog?disc.title:puzzle?PuzzleGame.TITLE:mars?MarsGame.TITLE:web?WebFest.TITLE:DEMO_TITLE;
+        int size=catalog?disc.size:puzzle?PuzzleGame.SIZE:mars?MarsGame.SIZE:web?WebFest.ARCHIVE:DemoPackage.SIZE;
+        if(catalog?ready(disc):puzzle?puzzleReady():mars?marsReady():web?webReady():demoReady()){
             MainActivity.Entry e=a.byId(key);
             if(e!=null)a.launch(e);else a.scan();
             return;
@@ -59,13 +90,14 @@ final class PspStore {
         if(signal!=null){a.tip("Já existe um download em andamento.");return;}
         int owner=a.players.active;
         File folder=dir();
-        String id=LOCAL+UUID.randomUUID()+(mars?".ps2.iso":".pbp");
+        boolean single=mars||catalog;
+        String id=LOCAL+UUID.randomUUID()+(single?(catalog&&disc.psp?".iso":".ps2.iso"):".pbp");
         File executable=file(id);
         CancellationSignal job=new CancellationSignal();signal=job;
         ConsoleMenu menu=new ConsoleMenu(a);
-        menu.heading(puzzle?"Instalando PSP 2048":mars?"Instalando Mars Colony":web?"Instalando WebFest":"Instalando a demo");
-        a.label(menu.body,puzzle?"PSP   •   Quebra-cabeça":mars?"PS2   •   Estratégia   •   3,30 MB":web?"Jogo completo   •   20 fases   •   PSP":DEMO_NAME,17,0xfff0f5ff);
-        TextView status=a.label(menu.body,(mars||puzzle)?"Conectando ao GitHub…":web?"Conectando ao site de James Higgs…":"Conectando ao PlayDreamCreate…",14,0xffb5cae9);
+        menu.heading(catalog?"Instalando "+title:puzzle?"Instalando PSP 2048":mars?"Instalando Mars Colony":web?"Instalando WebFest":"Instalando a demo");
+        a.label(menu.body,catalog?(disc.psp?"PSP":"PS2 beta")+"   •   "+(size/1048576)+" MB   •   "+java.net.URI.create(disc.page).getHost():puzzle?"PSP   •   Quebra-cabeça":mars?"PS2   •   Estratégia   •   3,30 MB":web?"Jogo completo   •   20 fases   •   PSP":DEMO_NAME,17,0xfff0f5ff);
+        TextView status=a.label(menu.body,catalog?"Conectando ao itch.io…":(mars||puzzle)?"Conectando ao GitHub…":web?"Conectando ao site de James Higgs…":"Conectando ao PlayDreamCreate…",14,0xffb5cae9);
         if(mars)a.label(menu.body,"PS2 experimental. O controle pode não responder na escolha do idioma.",14,0xffffcb9a);
         ProgressBar bar=new ProgressBar(a,null,android.R.attr.progressBarStyleHorizontal);
         bar.setIndeterminate(true);menu.body.addView(bar,new LinearLayout.LayoutParams(-1,a.dp(26)));
@@ -83,19 +115,20 @@ final class PspStore {
             boolean committed=false;
             try{
                 if(!folder.isDirectory()&&!folder.mkdirs())throw new IOException();
-                if(folder.getUsableSpace()<(!demo?4194304L:DemoPackage.SIZE+33554432L)){
-                    failure=!demo?"Libere pelo menos 4 MB.":"Libere pelo menos 205 MB para instalar a demo.";throw new IOException();
+                if(folder.getUsableSpace()<(catalog||demo?size+33554432L:4194304L)){
+                    failure=catalog?"Libere "+(size/1048576+33)+" MB para continuar.":!demo?"Libere pelo menos 4 MB.":"Libere pelo menos 205 MB para instalar a demo.";throw new IOException();
                 }
                 job.throwIfCanceled();
-                javax.net.ssl.HttpsURLConnection c=(javax.net.ssl.HttpsURLConnection)
-                    new java.net.URL(puzzle?PuzzleGame.URL:mars?MarsGame.URL:web?WebFest.URL:DemoPackage.URL).openConnection();
+                javax.net.ssl.HttpsURLConnection c=catalog?
+                    new ItchSource(current->{connection=current;job.throwIfCanceled();}).resolve(disc,PspStore::publicLink):
+                    (javax.net.ssl.HttpsURLConnection)new java.net.URL(puzzle?PuzzleGame.URL:mars?MarsGame.URL:web?WebFest.URL:DemoPackage.URL).openConnection();
                 connection=c;c.setInstanceFollowRedirects(false);c.setUseCaches(false);
                 c.setConnectTimeout(15000);c.setReadTimeout(30000);
                 c.setRequestProperty("Accept-Encoding","identity");
-                c.setRequestProperty("User-Agent","LauncherStation/0.16 (Android)");
+                c.setRequestProperty("User-Agent","LauncherStation/0.17 (Android)");
                 job.throwIfCanceled();
                 int code=c.getResponseCode();
-                if(puzzle?(code!=200||(c.getContentLengthLong()!=-1&&c.getContentLengthLong()!=size)):mars?!MarsGame.accepted(code,c.getContentLengthLong()):web?!WebFest.accepted(code,c.getContentLengthLong()):
+                if(catalog?!disc.response(code,c.getContentLengthLong(),c.getHeaderField("ETag")):puzzle?(code!=200||(c.getContentLengthLong()!=-1&&c.getContentLengthLong()!=size)):mars?!MarsGame.accepted(code,c.getContentLengthLong()):web?!WebFest.accepted(code,c.getContentLengthLong()):
                     !DemoPackage.accepted(code,c.getContentLengthLong(),c.getHeaderField("ETag"))){
                     failure=title+" está indisponível ou o pacote mudou.";
                     throw new IOException();
@@ -113,12 +146,14 @@ final class PspStore {
                             a.runOnUiThread(()->{
                                 if(signal!=job||!menu.dialog.isShowing())return;
                                 bar.setIndeterminate(false);bar.setProgress(percent);
+                                if(catalog){status.setText(percent==100?"Verificando disco…":"Baixando   "+percent+"%");return;}
                                 status.setText(percent==100?(puzzle?"Verificando PSP 2048…":mars?"Verificando Mars Colony…":web?"Verificando WebFest…":"Verificando a demo…"):
                                     "Baixando   "+((mars||puzzle)?bytes/1024+" / "+size/1024+" KiB":web?bytes/1024+" / 640 KiB":bytes/1000000+" / 169 MB")+"    ·    "+percent+"%");
                             });
                         }
                     };
-                    if(web)WebFest.install(in,stage,progress);
+                    if(catalog)disc.transfer(in,stage,progress);
+                    else if(web)WebFest.install(in,stage,progress);
                     else try(FileOutputStream out=new FileOutputStream(stage)){
                         if(puzzle)MarsGame.copy(in,out,progress,size,PuzzleGame.HASH);
                         else if(mars)MarsGame.copy(in,out,progress);else DemoPackage.install(in,out,progress);
@@ -127,7 +162,7 @@ final class PspStore {
                 }
                 job.throwIfCanceled();
                 File dest=executable.getParentFile();
-                if(mars){
+                if(single){
                     if(executable.exists()||!stage.renameTo(executable))throw new IOException();
                 }else if(web){
                     if(dest.exists()||!stage.renameTo(dest))throw new IOException();
@@ -151,13 +186,13 @@ final class PspStore {
                 signal=null;menu.dialog.dismiss();
                 if(!saved||!visible){
                     if(saved)release(id);
-                    if(visible)a.tip(message);
+                    if(visible){a.tip(message);if(catalog&&!message.startsWith("Libere"))fallback(disc);}
                     return;
                 }
                 String previous=a.prefs.getString("doc."+key,"");
                 a.prefs.edit().putString("doc."+key,id).putString("label."+key,title)
                     .putBoolean("add."+key,true).remove("hide."+key).putString("last",key).apply();
-                if(privateCopy(previous)&&(previous.endsWith(".pbp")||previous.endsWith(".ps2.iso"))&&!a.usedByAnotherPlayer(key,previous))release(previous);
+                if(!previous.isEmpty()&&!a.usedByAnotherPlayer(key,previous))release(previous);
                 a.selected=key;a.page=demo?1:0;a.libraryFilter=0;a.scan();
                 a.tip(!demo?title+" instalado. Selecione Jogar.":"Demo instalada. Selecione Jogar.");
             });
@@ -189,10 +224,12 @@ final class PspStore {
         try{a.startActivityForResult(i,CLOUD);}
         catch(RuntimeException ex){a.tip("Ative o seletor de arquivos do Android.");}
     }
-    Intent offline(String id)throws IOException{
+    Intent offline(String id,String key)throws IOException{
         File f=file(id);
         if(!f.isFile()||!f.canRead()||f.length()==0)throw new FileNotFoundException();
-        if(id.endsWith(".ps2.iso"))return new Intent(a,Ps2Player.class).putExtra("game",f.getAbsolutePath());
+        if(id.endsWith(".ps2.iso"))return new Intent(a,Ps2Player.class).putExtra("game",f.getAbsolutePath()).putExtra("discKey",key);
+        DiscCatalog disc=DiscCatalog.byId(key);
+        if(disc!=null)disc.verify(f);
         return new Intent(Intent.ACTION_VIEW).setClassName(a,PLAYER)
             .putExtra("org.ppsspp.ppsspp.Shortcuts",f.getAbsolutePath());
     }
@@ -300,7 +337,7 @@ final class PspStore {
                 signal=null;menu.dialog.dismiss();
                 if(!ok){ready.delete();return;}
                 String previous=a.prefs.getString(key,"");
-                a.prefs.edit().putString(key,id).putString("label."+game,disc.title)
+                a.prefs.edit().putString(key,id).putString("label."+game,DiscCatalog.byId(game)!=null?DiscCatalog.byId(game).title:disc.title)
                     .putBoolean("add."+game,true).remove("hide."+game).putString("last",game).apply();
                 if(!previous.isEmpty()&&!a.usedByAnotherPlayer(game,previous))release(previous);
                 a.selected=game;a.page=0;a.libraryFilter=0;a.scan();a.tip("Disponível offline • "+disc.title);

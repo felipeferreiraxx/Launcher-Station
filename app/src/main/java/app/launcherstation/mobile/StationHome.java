@@ -588,7 +588,48 @@ final class StationHome extends FrameLayout {
         action.setPadding(u(23),0,u(23),0);
         action.setContentDescription((ready?"Jogar ":"Instalar ")+name);
     }
+    private void discs(LinearLayout items,boolean ps2Only){
+        int width=w-edge*2,gutter=u(9),tileW=(width-2*gutter)/3;
+        int index=0;
+        FrameLayout strip=null;
+        for(DiscCatalog game:DiscCatalog.values()){
+            if(ps2Only&&game.psp)continue;
+            int slot=index++%3;
+            if(slot==0){
+                strip=new FrameLayout(h);
+                LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(-1,u(137));
+                lp.bottomMargin=u(8);items.addView(strip,lp);
+            }
+            FrameLayout tile=new FrameLayout(h);
+            tile.setBackground(shape(0xff101a2a,0,u(11)));tile.setClipToOutline(true);
+            put(strip,tile,slot*(tileW+gutter),0,tileW,u(137));
+            ImageView art=new ImageView(h);
+            int pixels=Math.max(1,Math.min(tileW,720));
+            art.setImageBitmap(DiscArt.draw(game,pixels,Math.max(1,Math.round(pixels*u(137)/(float)tileW)),true));
+            art.setScaleType(ImageView.ScaleType.FIT_XY);put(tile,art,0,0,-1,-1);
+            View shade=new View(h);
+            shade.setBackground(new GradientDrawable(GradientDrawable.Orientation.TL_BR,new int[]{0xe4071021,0x78071222,0x00000000}));
+            put(tile,shade,0,0,-1,-1);
+            boolean ready=h.psp.ready(game);
+            int pad=u(13);
+            String state=ready?"Na biblioteca":game.size==0?"Importação":Math.round(game.size/1048576f)+" MB";
+            put(tile,text((game.psp?"PSP":"PS2 beta")+"   /   "+state,12,game.color,true),pad,u(7),tileW-pad,u(21));
+            TextView title=text(game.title,game==DiscCatalog.INFINITE?16:18,WHITE,true);
+            title.setAutoSizeTextTypeUniformWithConfiguration(Math.max(1,u(11)),Math.max(2,u(18)),1,TypedValue.COMPLEX_UNIT_PX);
+            put(tile,title,pad,u(29),tileW-2*pad,u(26));
+            put(tile,text(game.genre,12,PALE,false),pad,u(54),tileW-u(58),u(19));
+            String label=ready?"Jogar":game.upload==0?"Usar minha ISO":"Instalar";
+            TextView action=button(tile,label,pad,u(82),u(127),u(42),13,true,()->h.psp.select(game));
+            action.setContentDescription(label+" "+game.title);
+            if(game.upload>0){
+                glyph(action,ready?R.drawable.ic_play:R.drawable.ic_download,16,INK);
+                action.setPadding(u(17),0,u(17),0);
+            }
+            tile.setOnClickListener(v->action.performClick());
+        }
+    }
     private void pilot(LinearLayout items){
+        discs(items,false);
         int width=w-edge*2,third=(width-u(20))/3;
         boolean demo=h.psp.demoReady();
         FrameLayout strip=new FrameLayout(h);
@@ -661,7 +702,7 @@ final class StationHome extends FrameLayout {
         if(lib&&h.libraryFilter==0)pilot(items);
         if(!lib){
             String[] filters={"Todos","PS2","PS3","PS4","Livres"};
-            if(h.catalogFilter==0)pilot(items);
+            if(h.catalogFilter==0)pilot(items);else if(h.catalogFilter==1)discs(items,true);
             int[] palette={0xff245786,0xff246883,0xff984636,0xff563984,0xff38726c,0xff904f2e,0xff164798};
             for(String[] row:LibraryRules.CATALOG){
                 if(h.catalogFilter!=0&&!row[3].equals(filters[h.catalogFilter]))continue;

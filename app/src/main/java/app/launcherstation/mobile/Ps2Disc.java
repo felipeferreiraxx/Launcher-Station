@@ -21,7 +21,8 @@ final class Ps2Disc {
     private static String text(ByteBuffer data,int start,int count){
         return new String(data.array(),start,count,StandardCharsets.US_ASCII);
     }
-    static void validate(FileChannel src)throws IOException{
+    static void validate(FileChannel src)throws IOException{boot(src);}
+    static String boot(FileChannel src)throws IOException{
         valid(src.size()%SECTOR==0&&src.size()<=10L*1024*1024*1024);
         ByteBuffer p=read(src,16,SECTOR);
         valid(p.get(0)==1&&text(p,1,5).equals("CD001")&&p.get(6)==1&&p.getShort(128)==SECTOR);
@@ -40,7 +41,7 @@ final class Ps2Disc {
                 String cfg=text(read(src,root.getInt(pos+2),len),0,len);
                 Matcher match=BOOT.matcher(cfg);
                 valid(match.find()&&!match.group(1).trim().isEmpty()&&!match.group(1).contains(".."));
-                return;
+                return match.group(1).trim();
             }
             pos+=n;
         }

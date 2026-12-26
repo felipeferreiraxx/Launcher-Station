@@ -3,7 +3,8 @@ set -eu
 cd "$(dirname "$0")/.."
 out=$(mktemp -d)
 trap 'rm -rf "$out"' EXIT
-java com.sun.tools.javac.Main -source 17 -target 17 -Xlint:-options -d "$out" app/src/main/java/app/launcherstation/mobile/{LibraryRules,DemoPackage,WebFest,MarsGame,PuzzleGame,Ps2Disc,PspDisc,PspRules,PadRules,InputRules,ImportRules,ControlPrefs,Rail,Players,LaunchState,PlayRules}.java checks/{RulesTest,DemoTest,WebFestTest,StoreGamesTest,DiscTest,PspTest,PadTest,InputTest,ImportTest,RegressionTest,ProfileTest,ScenarioTest,PlayerTest,LaunchTest,PlayTest}.java checks/stubs/android/content/SharedPreferences.java
+java com.sun.tools.javac.Main -source 17 -target 17 -Xlint:-options -d "$out" app/src/main/java/app/launcherstation/mobile/{DiscCatalog,ItchSource,LibraryRules,DemoPackage,WebFest,MarsGame,PuzzleGame,Ps2Disc,PspDisc,PspRules,PadRules,InputRules,ImportRules,ControlPrefs,Rail,Players,LaunchState,PlayRules}.java checks/{CatalogTest,RulesTest,DemoTest,WebFestTest,StoreGamesTest,DiscTest,PspTest,PadTest,InputTest,ImportTest,RegressionTest,ProfileTest,ScenarioTest,PlayerTest,LaunchTest,PlayTest}.java checks/stubs/android/content/SharedPreferences.java
+java -Xmx128m -cp "$out" app.launcherstation.mobile.CatalogTest
 java -Xmx128m -cp "$out" app.launcherstation.mobile.PlayTest
 java -Xmx128m -cp "$out" app.launcherstation.mobile.PspTest
 java -Xmx128m -cp "$out" app.launcherstation.mobile.DiscTest

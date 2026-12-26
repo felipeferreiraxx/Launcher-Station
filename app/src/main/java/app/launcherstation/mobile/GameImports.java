@@ -17,6 +17,7 @@ final class GameImports {
     String target="";
     int mode;
     GameImports(MainActivity host){a=host;}
+    void infinite(){target=DiscCatalog.INFINITE.id;mode=0;pick(PS2);}
     void ps2(){target="";mode=0;pick(PS2);}
     void psp(){target="";mode=0;pick(PSP);}
     void browse(){target="";mode=0;pick(GAME);}
@@ -64,7 +65,7 @@ final class GameImports {
             try{
                 if(request==ART){
                     a.art.save(key,uri,slot);refresh(key,"Arte salva no celular");
-                }else addFile(uri,request);
+                }else addFile(uri,request,key);
             }catch(IOException|RuntimeException|OutOfMemoryError err){
                 a.runOnUiThread(()->{if(!a.isDestroyed())a.tip(request==ART?
                     "Escolha JPEG, PNG ou WebP de até 12 MB.":"Arquivo incompatível ou sem acesso. Use um jogo local, não um APK.");});
@@ -80,7 +81,7 @@ final class GameImports {
     private void warn(String message){
         a.runOnUiThread(()->{if(!a.isDestroyed())a.tip(message);});
     }
-    private void addFile(Uri uri,int request)throws IOException{
+    private void addFile(Uri uri,int request,String targetId)throws IOException{
         boolean psp=request==PSP;
         ContentResolver r=a.getContentResolver();
         String name="";
@@ -99,8 +100,15 @@ final class GameImports {
         if(request==PS2){
             try(android.content.res.AssetFileDescriptor fd=r.openAssetFileDescriptor(uri,"r")){
                 if(fd==null||fd.getStartOffset()!=0||!name.toLowerCase(Locale.ROOT).endsWith(".iso"))throw new IOException();
-                try(FileInputStream stream=fd.createInputStream()){Ps2Disc.validate(stream.getChannel());}
-                save(uri,label+" • PS2","@file.ps2.iso."+UUID.nameUUIDFromBytes(uri.toString().getBytes(java.nio.charset.StandardCharsets.UTF_8)));
+                DiscCatalog found;
+                try(FileInputStream stream=fd.createInputStream()){
+                    found=DiscCatalog.ps2(Ps2Disc.boot(stream.getChannel()),stream.getChannel().size());
+                }
+                if(DiscCatalog.INFINITE.id.equals(targetId)&&found!=DiscCatalog.INFINITE){
+                    warn("O disco não corresponde a Dragon Ball Z: Infinite World. Confira sua ISO de PS2.");return;
+                }
+                if(found!=null)save(uri,found.title,found.id);
+                else save(uri,label+" • PS2","@file.ps2.iso."+UUID.nameUUIDFromBytes(uri.toString().getBytes(java.nio.charset.StandardCharsets.UTF_8)));
             }catch(IOException ex){warn("Escolha uma ISO local de PS2 com SYSTEM.CNF e BOOT2.");}
             return;
         }
@@ -110,7 +118,7 @@ final class GameImports {
                 if(fd==null||fd.getStartOffset()!=0)throw new IOException();
                 try(FileInputStream stream=fd.createInputStream()){
                     PspDisc disc=new PspDisc(stream.getChannel(),name);
-                    save(uri,disc.title,disc.id);
+                    save(uri,DiscCatalog.byId(disc.id)!=null?DiscCatalog.byId(disc.id).title:disc.title,disc.id);
                 }
             }catch(IOException ex){
                 warn("Verifique a imagem de PSP. Para arquivos da nuvem, use Opções e baixe a cópia.");
@@ -133,7 +141,7 @@ final class GameImports {
             .putBoolean("add."+id,true).remove("hide."+id).putString("last",id).apply();
         a.runOnUiThread(()->{
             if(a.isDestroyed())return;
-            if(psp&&!previous.isEmpty()&&!previous.equals(uri.toString())&&!a.usedByAnotherPlayer(id,previous))
+            if(!previous.isEmpty()&&!previous.equals(uri.toString())&&!a.usedByAnotherPlayer(id,previous))
                 a.psp.release(previous);
             a.selected=id;a.page=0;a.libraryFilter=0;a.scan();
             a.tip(id.startsWith("@file.ps2.")?"PS2 na biblioteca • "+label:psp?"PSP na biblioteca • "+label:"Atalho importado. Use um app compatível para jogar.");
@@ -158,8 +166,8 @@ final class GameImports {
     /** Prepare on the worker. The main thread checks that the ticket is still current. */
     Intent intentFor(Entry e,android.os.CancellationSignal cancel)throws IOException{
         String saved=a.prefs.getString("doc."+e.id,"");
-        if((MarsGame.ID.equals(e.id)||PspDisc.isDisc(e.id)||PspRules.DEMO.equals(e.id))&&PspRules.privateCopy(saved))
-            return a.psp.offline(saved);
+        if((DiscCatalog.byId(e.id)!=null||MarsGame.ID.equals(e.id)||PspDisc.isDisc(e.id)||PspRules.DEMO.equals(e.id))&&PspRules.privateCopy(saved))
+            return a.psp.offline(saved,e.id);
         Uri u=Uri.parse(saved);
         if(!"content".equals(u.getScheme())||u.getAuthority()==null)throw new IOException();
         ContentResolver cr=a.getContentResolver();
@@ -175,7 +183,11 @@ final class GameImports {
         if(e.id.startsWith("@file.ps2.iso.")){
             try(android.content.res.AssetFileDescriptor fd=cr.openAssetFileDescriptor(u,"r",cancel)){
                 if(fd==null||fd.getStartOffset()!=0)throw new IOException();
-                try(FileInputStream in=fd.createInputStream()){Ps2Disc.validate(in.getChannel());}
+                try(FileInputStream in=fd.createInputStream()){
+                    String boot=Ps2Disc.boot(in.getChannel());
+                    DiscCatalog expected=DiscCatalog.byId(e.id);
+                    if(expected!=null&&DiscCatalog.ps2(boot,in.getChannel().size())!=expected)throw new IOException();
+                }
             }
             return new Intent(a,Ps2Player.class).putExtra("game",saved);
         }

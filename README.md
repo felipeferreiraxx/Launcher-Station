@@ -2,15 +2,31 @@
 
 Central de jogos para Android 8 ou posterior. Uma interface independente para organizar jogos instalados, com navegação por controle, teclado, mouse e toque. Funciona offline com perfis locais, sem cadastro online.
 
-**Versão 0.16.0-alpha para testes.** Este repositório contém o projeto Android nativo. Ainda não há lançamento oficial nem compatibilidade certificada com aparelhos ou controles. O app abre os jogos Android do usuário. Inclui motores de PSP e PS2 (experimental) para dispositivos ARM64 ou x86_64. Nenhum jogo de console acompanha o APK.
+**Versão 0.17.0-alpha para testes.** Este repositório contém o projeto Android nativo. Ainda não há lançamento oficial nem compatibilidade certificada com aparelhos ou controles. O app abre os jogos Android do usuário. Inclui motores de PSP e PS2 (experimental) para dispositivos ARM64 ou x86_64. Nenhum jogo de console acompanha o APK.
 
 ## Comece no celular
 
 Abra **Launcher Station** na horizontal. Em **Quem está jogando?**, escolha **Jogador 1** ou **Adicionar usuário**. Escolha um avatar, digite o nome e toque em **Criar usuário**. Use o avatar no canto superior direito para **Trocar usuário**, **Editar perfil** ou ativar a entrada automática no último perfil. Para fechar a tela inicial de seleção, use o botão de energia. Esse botão só fecha o launcher.
 
-### Instalação pela Biblioteca • 0.16
+### Instalação pela Biblioteca • 0.17
 
-Em **Biblioteca → Todos**, escolha **Instalar** no cartão desejado. Depois do download, abra **Jogar**. Os atalhos são locais por perfil. O instalador confere o tamanho e o SHA-256 de cada jogo gratuito antes de disponibilizá-lo. Os arquivos vêm das publicações dos desenvolvedores, sem espelho no repositório da Station.
+Em **Biblioteca → Todos**, os cinco jogos abaixo têm o botão **Instalar**. A Station pede um link temporário à página do autor apenas ao tocar no cartão. A instalação fica no perfil atual. Se o site pedir confirmação adicional ou se o arquivo mudar, o download automático para e o usuário pode acessar a página do autor ou importar uma ISO local. Os arquivos são enviados pelo itch.io diretamente ao dispositivo. Nada é espelhado no repositório.
+
+| Jogo | Motor | Arquivo do autor |
+| --- | --- | --- |
+| [Dragon Ball Racing](https://goldenpsp.itch.io/dragon-ball-racing-ps2) | PS2 experimental | Protótipo v0.02 |
+| [Giraffes Volleyball](https://nazdev32.itch.io/gvc2016-psp) | PSP | GVC2016 |
+| [Zoth](https://megadrivermaniax.itch.io/zoth-zombie-invasion) | PS2 experimental | Versão PS2 |
+| [Mazinger Z](https://megadrivermaniax.itch.io/mazinger-z-for-ps2) | PS2 experimental | Versão PS2 |
+| [Sailor Moon RevengeX](https://megadrivermaniax.itch.io/sailor-moon-revengex) | PS2 experimental | Versão 3 |
+
+**Dragon Ball Z: Infinite World** é uma entrada para importar uma ISO própria do PS2. Selecione **Usar minha ISO** e escolha o arquivo. O launcher confere a identificação de inicialização das edições SLUS-21842, SLES-55347 e SLPS-25905. O jogo não acompanha o APK nem tem download aqui. O comportamento do motor de PS2 depende de cada título e dispositivo.
+
+O instalador confere a origem HTTPS, o caminho do arquivo, o ETag, o tamanho e os metadados do disco. Essas verificações identificam a versão esperada e arquivos incompletos, mas não autenticam o conteúdo com uma assinatura do autor. Os testes com discos simulados verificam instalação e seleção do motor. A jogabilidade no aparelho continua em avaliação.
+
+### Outros jogos disponíveis
+
+Em **Biblioteca → Todos**, escolha **Instalar** no cartão desejado. Depois do download, abra **Jogar**. Os atalhos são locais por perfil. O instalador confere o tamanho e o SHA-256 de PSP 2048 e Mars Colony antes de disponibilizá-lo. Os arquivos vêm das publicações dos desenvolvedores, sem espelho no repositório da Station.
 
 - [PSP 2048](https://github.com/ShadowinFlight/PSP2048) tem 144 KiB. Use uma seta para começar. Combine as peças de mesmo valor com as setas, pause com círculo e reinicie com triângulo.
 - [Mars Colony: Project Red](https://github.com/thieffran88/Mars_Colony_Project_Red_PS2) é uma ISO experimental de PS2 de 3,30 MB, com português. O teste no Android emulado chegou à escolha do idioma e não confirmou uma partida. Se os comandos não responderem, volte ao launcher pelo botão Voltar do Android. O título está marcado como teste.

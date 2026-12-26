@@ -41,8 +41,12 @@ public final class Ps2Player extends Activity implements SurfaceHolder.Callback 
                 else{
                     File f=new File(game);
                     if(!f.getCanonicalPath().startsWith(getNoBackupFilesDir().getCanonicalPath()+"/psp-")||
-                        !f.getName().endsWith(".ps2.iso")||f.length()!=MarsGame.SIZE)throw new IOException();
-                    try(FileInputStream in=new FileInputStream(f)){
+                        !f.getName().endsWith(".ps2.iso"))throw new IOException();
+                    DiscCatalog disc=DiscCatalog.byId(getIntent().getStringExtra("discKey"));
+                    if(disc!=null){
+                        if(disc.psp)throw new IOException();
+                        disc.verify(f);
+                    }else try(FileInputStream in=new FileInputStream(f)){
                         MarsGame.copy(in,new OutputStream(){
                             public void write(int b){}
                             public void write(byte[] data,int offset,int n){}
