@@ -31,9 +31,18 @@ final class PspStore {
         return privateCopy(path)&&path.endsWith(".pbp")&&file(path).length()==DemoPackage.SIZE;
     }
     private volatile javax.net.ssl.HttpsURLConnection connection;
-    void demo(){
-        if(demoReady()){
-            MainActivity.Entry e=a.byId(DEMO);
+    boolean webReady(){
+        String path=a.prefs.getString("doc."+WebFest.ID,"");
+        return privateCopy(path)&&path.endsWith(".pbp")&&WebFest.ready(file(path).getParentFile());
+    }
+    void demo(){install(false);}
+    void web(){install(true);}
+    private void install(boolean web){
+        String key=web?WebFest.ID:DEMO;
+        String title=web?WebFest.TITLE:DEMO_TITLE;
+        int size=web?WebFest.ARCHIVE:DemoPackage.SIZE;
+        if(web?webReady():demoReady()){
+            MainActivity.Entry e=a.byId(key);
             if(e!=null)a.launch(e);else a.scan();
             return;
         }
@@ -44,9 +53,9 @@ final class PspStore {
         File executable=file(id);
         CancellationSignal job=new CancellationSignal();signal=job;
         ConsoleMenu menu=new ConsoleMenu(a);
-        menu.heading("Instalando a demo");
-        a.label(menu.body,DEMO_NAME,17,0xfff0f5ff);
-        TextView status=a.label(menu.body,"Conectando ao PlayDreamCreate…",14,0xffb5cae9);
+        menu.heading(web?"Instalando WebFest":"Instalando a demo");
+        a.label(menu.body,web?"Jogo completo   •   20 fases   •   PSP":DEMO_NAME,17,0xfff0f5ff);
+        TextView status=a.label(menu.body,web?"Conectando ao site de James Higgs…":"Conectando ao PlayDreamCreate…",14,0xffb5cae9);
         ProgressBar bar=new ProgressBar(a,null,android.R.attr.progressBarStyleHorizontal);
         bar.setIndeterminate(true);menu.body.addView(bar,new LinearLayout.LayoutParams(-1,a.dp(26)));
         a.label(menu.body,"Mantenha a Station aberta até terminar.",13,0xffb5cae9);
@@ -58,60 +67,67 @@ final class PspStore {
             a.input.release();if(a.dialog==menu.dialog)a.dialog=null;if(signal==job)cancel();
         });
         new Thread(()->{
-            File stage=new File(folder,"demo-install.part");
-            String failure="Não foi possível baixar a demo. Confira a conexão e tente novamente.";
+            File stage=new File(folder,executable.getParentFile().getName()+".part");
+            String failure=web?"Não foi possível baixar WebFest. Confira a conexão e tente novamente.":"Não foi possível baixar a demo. Confira a conexão e tente novamente.";
             boolean committed=false;
             try{
                 if(!folder.isDirectory()&&!folder.mkdirs())throw new IOException();
-                if(stage.exists()&&!stage.delete())throw new IOException();
-                if(folder.getUsableSpace()<DemoPackage.SIZE+33554432L){
-                    failure="Libere pelo menos 205 MB para instalar a demo.";throw new IOException();
+                if(folder.getUsableSpace()<(web?4194304L:DemoPackage.SIZE+33554432L)){
+                    failure=web?"Libere pelo menos 4 MB.":"Libere pelo menos 205 MB para instalar a demo.";throw new IOException();
                 }
                 job.throwIfCanceled();
                 javax.net.ssl.HttpsURLConnection c=(javax.net.ssl.HttpsURLConnection)
-                    new java.net.URL(DemoPackage.URL).openConnection();
+                    new java.net.URL(web?WebFest.URL:DemoPackage.URL).openConnection();
                 connection=c;c.setInstanceFollowRedirects(false);c.setUseCaches(false);
                 c.setConnectTimeout(15000);c.setReadTimeout(30000);
                 c.setRequestProperty("Accept-Encoding","identity");
-                c.setRequestProperty("User-Agent","LauncherStation/0.13 (Android; PSP demo installer)");
+                c.setRequestProperty("User-Agent","LauncherStation/0.15 (Android; PSP)");
                 job.throwIfCanceled();
-                if(!DemoPackage.accepted(c.getResponseCode(),c.getContentLengthLong(),c.getHeaderField("ETag"))){
-                    failure="A fonte da demo está indisponível ou mudou. Tente novamente mais tarde.";
+                int code=c.getResponseCode();
+                if(web?!WebFest.accepted(code,c.getContentLengthLong()):
+                    !DemoPackage.accepted(code,c.getContentLengthLong(),c.getHeaderField("ETag"))){
+                    failure=web?"WebFest está indisponível ou foi atualizado.":"A fonte da demo está indisponível ou mudou. Tente novamente mais tarde.";
                     throw new IOException();
                 }
-                try(InputStream in=new BufferedInputStream(c.getInputStream(),65536);
-                    FileOutputStream out=new FileOutputStream(stage)){
+                try(InputStream in=new BufferedInputStream(c.getInputStream(),65536)){
                     active=in;
-                    DemoPackage.install(in,out,new DemoPackage.Progress(){
+                    DemoPackage.Progress progress=new DemoPackage.Progress(){
                         long last=-1;
                         public void received(int bytes){
                             job.throwIfCanceled();
                             long now=android.os.SystemClock.uptimeMillis();
-                            if(last>=0&&now-last<180&&bytes!=DemoPackage.SIZE)return;
+                            if(last>=0&&now-last<180&&bytes!=size)return;
                             last=now;
-                            int percent=(int)(bytes*100L/DemoPackage.SIZE);
+                            int percent=(int)(bytes*100L/size);
                             a.runOnUiThread(()->{
                                 if(signal!=job||!menu.dialog.isShowing())return;
                                 bar.setIndeterminate(false);bar.setProgress(percent);
-                                status.setText(percent==100?"Verificando a demo…":
-                                    "Baixando   "+bytes/1000000+" / 169 MB    ·    "+percent+"%");
+                                status.setText(percent==100?(web?"Verificando WebFest…":"Verificando a demo…"):
+                                    "Baixando   "+(web?bytes/1024+" / 640 KiB":bytes/1000000+" / 169 MB")+"    ·    "+percent+"%");
                             });
                         }
-                    });
-                    out.getFD().sync();
+                    };
+                    if(web)WebFest.install(in,stage,progress);
+                    else try(FileOutputStream out=new FileOutputStream(stage)){
+                        DemoPackage.install(in,out,progress);
+                        out.getFD().sync();
+                    }
                 }
                 job.throwIfCanceled();
-                if(!executable.getParentFile().mkdirs()||!stage.renameTo(executable))throw new IOException();
+                File dest=executable.getParentFile();
+                if(web){
+                    if(dest.exists()||!stage.renameTo(dest))throw new IOException();
+                }else if(!dest.mkdirs()||!stage.renameTo(executable))throw new IOException();
                 committed=true;
             }catch(DemoPackage.Invalid|EOFException ex){
-                failure="Download inválido ou incompleto. A demo não foi instalada.";
+                failure="Download inválido ou incompleto. Instalação cancelada.";
             }catch(IOException|RuntimeException ignored){
                 // Keep the earlier library entry intact.
             }finally{
                 active=null;
                 javax.net.ssl.HttpsURLConnection c=connection;connection=null;
                 if(c!=null)c.disconnect();
-                if(stage.exists())stage.delete();
+                if(web)WebFest.remove(stage);else if(stage.exists())stage.delete();
             }
             final String message=failure;
             final boolean saved=committed;
@@ -120,18 +136,18 @@ final class PspStore {
                     &&!a.isDestroyed()&&!a.isFinishing()&&a.players.active==owner;
                 signal=null;menu.dialog.dismiss();
                 if(!saved||!visible){
-                    if(saved)executable.delete();
-                    executable.getParentFile().delete();
+                    if(saved)release(id);
                     if(visible)a.tip(message);
                     return;
                 }
-                String previous=a.prefs.getString("doc."+DEMO,"");
-                a.prefs.edit().putString("doc."+DEMO,id).putString("label."+DEMO,DEMO_TITLE)
-                    .putBoolean("add."+DEMO,true).remove("hide."+DEMO).putString("last",DEMO).apply();
-                if(privateCopy(previous)&&previous.endsWith(".pbp"))release(previous);
-                a.selected=DEMO;a.page=1;a.libraryFilter=0;a.scan();a.tip("Demo instalada. Selecione Jogar.");
+                String previous=a.prefs.getString("doc."+key,"");
+                a.prefs.edit().putString("doc."+key,id).putString("label."+key,title)
+                    .putBoolean("add."+key,true).remove("hide."+key).putString("last",key).apply();
+                if(privateCopy(previous)&&previous.endsWith(".pbp")&&!a.usedByAnotherPlayer(key,previous))release(previous);
+                a.selected=key;a.page=web?0:1;a.libraryFilter=0;a.scan();
+                a.tip(web?"WebFest instalado. Selecione Jogar.":"Demo instalada. Selecione Jogar.");
             });
-        },"Station-demo").start();
+        },"Station-PSP").start();
     }
     void primary(){
         MainActivity.Entry game=a.byId(GAME);
@@ -167,8 +183,8 @@ final class PspStore {
     void release(String id){
         if(privateCopy(id)){
             File old=file(id);
-            if(old.exists()&&!old.delete())a.tip("Não foi possível remover a cópia local.");
-            else if(id.endsWith(".pbp"))old.getParentFile().delete();
+            boolean removed=id.endsWith(".pbp")?WebFest.remove(old.getParentFile()):!old.exists()||old.delete();
+            if(!removed)a.tip("Não foi possível remover a cópia local.");
         }else if(id.startsWith("content://")){
             try{a.getContentResolver().releasePersistableUriPermission(Uri.parse(id),Intent.FLAG_GRANT_READ_URI_PERMISSION);}
             catch(RuntimeException ignored){}

@@ -2,18 +2,24 @@
 
 Central de jogos para Android 8 ou posterior. Uma interface independente para organizar jogos instalados, com navegação por controle, teclado, mouse e toque. Funciona offline com perfis locais, sem cadastro online.
 
-**Versão 0.14.0-alpha para testes.** Este repositório contém o projeto Android nativo. Ainda não há lançamento oficial nem compatibilidade certificada com aparelhos ou controles. O app abre os jogos Android do usuário. Inclui um motor de PSP para dispositivos ARM64 ou x86_64. Nenhum jogo de console acompanha o APK.
+**Versão 0.15.0-alpha para testes.** Este repositório contém o projeto Android nativo. Ainda não há lançamento oficial nem compatibilidade certificada com aparelhos ou controles. O app abre os jogos Android do usuário. Inclui um motor de PSP para dispositivos ARM64 ou x86_64. Nenhum jogo de console acompanha o APK.
 
 ## Comece no celular
 
 Abra **Launcher Station** na horizontal. Em **Quem está jogando?**, escolha **Jogador 1** ou **Adicionar usuário**. Escolha um avatar, digite o nome e toque em **Criar usuário**. Use o avatar no canto superior direito para **Trocar usuário**, **Editar perfil** ou ativar a entrada automática no último perfil. Para fechar a tela inicial de seleção, use o botão de energia. Esse botão só fecha o launcher.
 
-### Instalação pela Biblioteca • 0.14
+### Instalação pela Biblioteca • 0.15
 
-Em **Biblioteca → Todos**, o cartão em destaque é **God of War: Chains of Olympus – Battle of Attica**, demonstração de PSP em inglês. A [PlayStation anunciou essa demo](https://blog.playstation.com/2007/09/27/god-of-war-chains-of-olympus-special-edition-demo-disc/). O arquivo vem do [PlayDreamCreate](https://playdreamcreate.com/), catálogo independente citado na [documentação do PPSSPP](https://www.ppsspp.org/docs/getting-started/how-to-get-demos-and-homebrew/).
+Em **Biblioteca → Todos**, selecione **WebFest → Instalar** para baixar o jogo completo de PSP do [site de James Higgs](https://jum.pdroms.de/PSP/pspprog.html). A versão 1.2 tem 20 fases. O APK não inclui o jogo. O pacote de 655.075 bytes é obtido por HTTPS com a sua ação, sem redirecionamento, e conferido por tamanho e SHA-256 antes da extração. Reserve pelo menos 4 MB no aparelho. Depois de instalado, abra **Jogar** mesmo sem rede.
 
-1. Selecione **Instalar**. O download de 169 MB começa diretamente no app e pode consumir dados móveis. Reserve 205 MB livres. Mantenha a Station aberta.
-2. Aguarde a verificação e selecione **Jogar**. O motor de PSP está integrado. Funciona offline depois da instalação. Em caso de falha, confira a conexão e toque em **Instalar** para recomeçar.
+Use as setas esquerda e direita para mover a nave e X para disparar. Triângulo ativa a bomba com a barra cheia. R permite avançar antes da fase 10. Remover a cópia local também apaga os recordes na pasta do jogo.
+
+#### Demo separada
+
+Abaixo de **Meus discos de PSP** está **God of War: Chains of Olympus – Battle of Attica**, demonstração de PSP em inglês. A [PlayStation anunciou essa demo](https://blog.playstation.com/2007/09/27/god-of-war-chains-of-olympus-special-edition-demo-disc/). O arquivo vem do [PlayDreamCreate](https://playdreamcreate.com/), catálogo independente citado na [documentação do PPSSPP](https://www.ppsspp.org/docs/getting-started/how-to-get-demos-and-homebrew/).
+
+1. Selecione **Instalar demo**. O download de 169 MB começa diretamente no app e pode consumir dados móveis. Reserve 205 MB livres. Mantenha a Station aberta.
+2. Aguarde a verificação e selecione **Jogar demo**. O motor de PSP está integrado. Funciona offline depois da instalação. Em caso de falha, confira a conexão e toque em **Instalar** para recomeçar.
 3. Para remover a demo, abra as opções dela na página Jogos e selecione **Remover cópia baixada**.
 
 A Station aceita somente a versão cadastrada do pacote de demonstração UCUS98713 por HTTPS, sem redirecionamentos. Confere a versão do servidor (ETag), os tamanhos, o SHA-256 dos metadados iniciais e do diretório do ZIP, e o CRC32 do arquivo interno durante a transferência. Essas verificações detectam alterações de formato e corrupção. Não representam uma assinatura digital do editor. A instalação usa um arquivo temporário em pasta privada e não instala outro APK. Nenhum jogo é incluído no APK ou neste repositório. A disponibilidade do serviço de terceiros pode mudar.

@@ -143,7 +143,7 @@ final class GameImports {
         for(InputRules.Option o:InputRules.Option.values())if(o.group<3)edit.remove(a.controls.key(e.id,o));
         if(a.prefs.getString("last","").equals(e.id))edit.remove("last");
         edit.apply();a.worker.execute(()->a.art.erase(e.id));
-        a.all.remove(e);a.tab(0);a.scan();a.tip("Atalho removido. O arquivo original foi mantido.");
+        a.all.remove(e);a.tab(0);a.scan();a.tip(PspRules.privateCopy(path)?"Removido da biblioteca.":"Atalho removido. O arquivo original foi mantido.");
     }
     /** Prepare on the worker. The main thread checks that the ticket is still current. */
     Intent intentFor(Entry e,android.os.CancellationSignal cancel)throws IOException{

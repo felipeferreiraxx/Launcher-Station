@@ -564,22 +564,26 @@ final class StationHome extends FrameLayout {
         put(this,title,x,y+u(2),width,u(35));
     }
     private void pilot(LinearLayout items){
-        boolean demo=h.psp.demoReady();
+        boolean demo=h.psp.demoReady(),ready=h.psp.webReady();
         FrameLayout hero=new FrameLayout(h);
         hero.setBackground(shape(0xff251322,0,u(12)));hero.setClipToOutline(true);
         LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(-1,u(170));lp.bottomMargin=u(8);items.addView(hero,lp);
-        put(hero,new PspLandscape(h),0,0,-1,-1);
+        ImageView art=new ImageView(h);
+        art.setScaleType(ImageView.ScaleType.CENTER_CROP);
+        art.setImageBitmap(TunnelArt.draw(Math.min(1400,w),Math.round(Math.min(1400,w)*u(170)/(float)(w-2*edge)),false));
+        put(hero,art,0,0,-1,-1);
         int left=u(22),width=w-edge*2;
-        TextView tag=text("PSP    /    DEMO     •     BATTLE OF ATTICA",12,0xffffce92,true);tag.setLetterSpacing(.13f);
+        TextView tag=text("PSP    /    JOGO COMPLETO     •     GRÁTIS",12,0xff82ebff,true);tag.setLetterSpacing(.13f);
         put(hero,tag,left,u(13),width-left*2,u(21));
-        put(hero,text(PspRules.DEMO_NAME,25,WHITE,true),left,u(34),width-left*2,u(37));
-        String state=demo?"Instalada    •    Disponível offline":"169 MB    •    PlayDreamCreate    •    PSP integrado";
+        put(hero,text(WebFest.TITLE,27,WHITE,true),left,u(34),width-left*2,u(37));
+        String state=ready?"Disponível offline    •    20 fases    •    PSP integrado":
+            "20 fases    •    640 KiB    •    James Higgs    •    PSP integrado";
         put(hero,text(state,13,0xfff6dfe3,false),left,u(72),width-left*2,u(22));
-        String primary=demo?"Jogar":"Instalar";
+        String primary=ready?"Jogar":"Instalar";
         TextView action=text(primary,15,INK,true);action.setGravity(Gravity.CENTER);
-        glyph(action,demo?R.drawable.ic_play:R.drawable.ic_download,18,INK);
-        action.setPadding(u(demo?39:31),0,u(demo?39:31),0);
-        interactive(action,primary,WHITE,0,u(24),h.psp::demo);
+        glyph(action,ready?R.drawable.ic_play:R.drawable.ic_download,18,INK);
+        action.setPadding(u(ready?39:31),0,u(ready?39:31),0);
+        interactive(action,primary,WHITE,0,u(24),h.psp::web);
         action.setOnFocusChangeListener((v,on)->{v.setScaleX(on?1.045f:1);v.setScaleY(on?1.045f:1);});
         put(hero,action,left,u(105),u(154),u(45));
         TextView settings=text("Ajustes do PSP",14,WHITE,true);settings.setGravity(Gravity.CENTER);
@@ -593,6 +597,13 @@ final class StationHome extends FrameLayout {
         put(tools,text("Arquivos próprios do aparelho ou da nuvem",12,PALE,false),u(17),u(28),x-u(21),u(20));
         button(tools,"Importar ISO ou CSO",x,u(7),u(177),u(41),13,true,h.imports::psp);
         button(tools,"Opções",x+u(185),u(7),u(97),u(41),13,false,h.psp::options);
+        FrameLayout sample=new FrameLayout(h);
+        sample.setBackground(shape(0xff251322,0,u(9)));sample.setClipToOutline(true);
+        lp=new LinearLayout.LayoutParams(-1,u(66));lp.bottomMargin=u(8);items.addView(sample,lp);
+        put(sample,new PspLandscape(h),0,0,-1,-1);
+        put(sample,text(PspRules.DEMO_NAME+"   •   Demo",15,WHITE,true),u(17),u(8),width-u(203),u(25));
+        put(sample,text("BATTLE OF ATTICA    •    "+(demo?"Disponível offline":"169 MB    •    PlayDreamCreate"),12,0xffffe7d3,false),u(17),u(33),width-u(203),u(22));
+        button(sample,demo?"Jogar demo":"Instalar demo",width-u(171),u(12),u(158),u(42),13,false,h.psp::demo);
         disc(items,width,PspDisc.CHAINS,PspRules.DEMO_NAME);
         disc(items,width,PspRules.GAME,PspRules.TITLE);
     }
