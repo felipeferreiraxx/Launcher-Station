@@ -2,18 +2,28 @@
 
 Central de jogos para Android 8 ou posterior. Uma interface independente para organizar jogos instalados, com navegação por controle, teclado, mouse e toque. Funciona offline com perfis locais, sem cadastro online.
 
-**Versão 0.12.0-alpha para testes.** Este repositório contém o projeto Android nativo. Ainda não há lançamento oficial nem compatibilidade certificada com aparelhos ou controles. O app abre os jogos Android do usuário. Inclui um motor de PSP para dispositivos ARM64 ou x86_64. Nenhum jogo de console acompanha o APK.
+**Versão 0.13.0-alpha para testes.** Este repositório contém o projeto Android nativo. Ainda não há lançamento oficial nem compatibilidade certificada com aparelhos ou controles. O app abre os jogos Android do usuário. Inclui um motor de PSP para dispositivos ARM64 ou x86_64. Nenhum jogo de console acompanha o APK.
 
 ## Comece no celular
 
 Abra **Launcher Station** na horizontal. Em **Quem está jogando?**, escolha **Jogador 1** ou **Adicionar usuário**. Escolha um avatar, digite o nome e toque em **Criar usuário**. Use o avatar no canto superior direito para **Trocar usuário**, **Editar perfil** ou ativar a entrada automática no último perfil. Para fechar a tela inicial de seleção, use o botão de energia. Esse botão só fecha o launcher.
 
-### Biblioteca com PSP integrado • 0.12
+### Instalação pela Biblioteca • 0.13
 
-Em **Biblioteca → Todos**, o piloto tem um título, **God of War: Ghost of Sparta** (PSP). O motor faz parte do APK da Station. A biblioteca não instala outro aplicativo. Não há distribuição do jogo pela Station.
+Em **Biblioteca → Todos**, o cartão em destaque é **God of War: Chains of Olympus – Battle of Attica**, demonstração de PSP em inglês. A [PlayStation anunciou essa demo](https://blog.playstation.com/2007/09/27/god-of-war-chains-of-olympus-special-edition-demo-disc/). O arquivo vem do [PlayDreamCreate](https://playdreamcreate.com/), catálogo independente citado na [documentação do PPSSPP](https://www.ppsspp.org/docs/getting-started/how-to-get-demos-and-homebrew/).
+
+1. Selecione **Instalar**. O download de 169 MB começa diretamente no app e pode consumir dados móveis. Reserve 205 MB livres. Mantenha a Station aberta.
+2. Aguarde a verificação e selecione **Jogar**. O motor de PSP está integrado. Funciona offline depois da instalação. Em caso de falha, confira a conexão e toque em **Instalar** para recomeçar.
+3. Para remover a demo, abra as opções dela na página Jogos e selecione **Remover cópia baixada**.
+
+A Station aceita somente a versão cadastrada do pacote de demonstração UCUS98713 por HTTPS, sem redirecionamentos. Confere a versão do servidor (ETag), os tamanhos, o SHA-256 dos metadados iniciais e do diretório do ZIP, e o CRC32 do arquivo interno durante a transferência. Essas verificações detectam alterações de formato e corrupção. Não representam uma assinatura digital do editor. A instalação usa um arquivo temporário em pasta privada e não instala outro APK. Nenhum jogo é incluído no APK ou neste repositório. A disponibilidade do serviço de terceiros pode mudar.
+
+#### God of War: Ghost of Sparta
+
+A versão completa de Ghost of Sparta continua separada. Use sua cópia privada.
 
 - **Usar arquivo local** vincula sua imagem ISO ou CSO de PSP em modo de leitura, sem duplicá-la quando o provedor oferece acesso direto. Para certos endereços antigos da pasta Downloads, a Station pede confirmação para guardar uma cópia privada. Se mover o original, vincule novamente.
-- **Baixar da nuvem** abre o seletor de documentos do Android. Escolha sua cópia em um provedor já conectado ao aparelho. Inclua “Ghost of Sparta” no nome do arquivo. Mantenha o app aberto enquanto ele copia para o armazenamento privado. O limite é 2 GiB e o app reserva 64 MiB de espaço livre. Cancelar conserva o vínculo anterior. Substituir uma cópia offline remove a anterior da Station. O original fica no provedor.
+- **Opções → Baixar minha cópia da nuvem** abre o seletor de documentos do Android. Escolha sua cópia em um provedor já conectado ao aparelho. Inclua “Ghost of Sparta” no nome do arquivo. Mantenha o app aberto enquanto ele copia para o armazenamento privado. O limite é 2 GiB e o app reserva 64 MiB de espaço livre. Cancelar conserva o vínculo anterior. Substituir uma cópia offline remove a anterior da Station. O original fica no provedor.
 - **Jogar** abre o motor integrado. **Opções → Abrir ajustes do PSP** permite conferir a interface sem uma imagem. Os perfis organizam atalhos separados. Os dados do motor e os saves ficam na instalação e são compartilhados entre perfis. Antes de desinstalar ou limpar o app, preserve os arquivos originais. A desinstalação exclui saves e cópias privadas.
 - O teste do cabeçalho distingue os formatos. Não autentica o jogo nem garante que a imagem esteja completa. Use apenas cópias próprias e de procedência conhecida.
 
@@ -127,11 +137,11 @@ O APK de desenvolvimento fica em `app/build/outputs/apk/debug/app-debug.apk`. Pa
 
 ## Validação
 
-O comando de testes cobre 168 mil cenários gerados com sementes fixas e casos de regressão individuais. São 24 mil cenários de entrada, mapeamento e limites de eixos, 24 mil de atividade e calibração e 36 mil cenários para a fileira, os usuários locais e a abertura de jogos. Há mais 12 mil cenários para a verificação de arquivos no cartão de PSP. Os outros 72 mil cobrem biblioteca, navegação, acessórios, imagens, importação e migração de perfis. A verificação do APK rejeita recursos dos jogos retirados. Testes locais das regras complementam os testes de uso no Android. A compatibilidade física de periféricos e a fluidez em cada aparelho precisam de validação própria.
+O comando de testes cobre 172 mil cenários gerados com sementes fixas e casos de regressão individuais. São 24 mil cenários de entrada, mapeamento e limites de eixos, 24 mil de atividade e calibração e 36 mil cenários para a fileira, os usuários locais e a abertura de jogos. Há mais 12 mil cenários para a verificação de arquivos no cartão de PSP. Mais 4 mil exercitam o instalador de demonstrações. Os outros 72 mil cobrem biblioteca, navegação, acessórios, imagens, importação e migração de perfis. A verificação do APK rejeita recursos dos jogos retirados. Testes locais das regras complementam os testes de uso no Android. A compatibilidade física de periféricos e a fluidez em cada aparelho precisam de validação própria.
 
 ## Privacidade e colaboração
 
-O manifesto solicita apenas INTERNET. A área social e funções de rede do motor integrado podem usar essa conexão. A integração não solicita localização, câmera, microfone ou acesso global ao armazenamento. O perfil online só é ativado por uma ação explícita. O serviço recebe o apelido, os convites e as mensagens. Mostrar o jogo aos contatos começa desligado. O seletor do Android concede acesso só aos documentos escolhidos. O atalho retém o acesso de leitura ao arquivo e compartilha a leitura com o aplicativo usado para abri-lo. A lista local não é transmitida. O acesso ao Google Play é uma ação explícita e abre outro aplicativo. Os serviços e jogos externos têm políticas próprias.
+O manifesto solicita apenas INTERNET. O download da demo, a área social e funções de rede do motor integrado podem usar essa conexão. A integração não solicita localização, câmera, microfone ou acesso global ao armazenamento. O perfil online só é ativado por uma ação explícita. O serviço recebe o apelido, os convites e as mensagens. Mostrar o jogo aos contatos começa desligado. O seletor do Android concede acesso só aos documentos escolhidos. O atalho retém o acesso de leitura ao arquivo e compartilha a leitura com o aplicativo usado para abri-lo. A lista local não é transmitida. O acesso ao Google Play é uma ação explícita e abre outro aplicativo. Os serviços e jogos externos têm políticas próprias.
 
 Ao relatar bugs, inclua o modelo do aparelho, a versão do Android, o acessório e os passos para reproduzir. Oculte nomes de apps e outras informações particulares nas capturas. Não envie credenciais, chaves, registros pessoais ou relatos de vulnerabilidades em issues públicas.
 

@@ -564,29 +564,40 @@ final class StationHome extends FrameLayout {
         put(this,title,x,y+u(2),width,u(35));
     }
     private void pilot(LinearLayout items){
-        boolean linked=h.psp.linked();
+        boolean demo=h.psp.demoReady(),linked=h.psp.linked();
         FrameLayout hero=new FrameLayout(h);
         hero.setBackground(shape(0xff251322,0,u(12)));hero.setClipToOutline(true);
-        LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(-1,u(208));lp.bottomMargin=u(13);items.addView(hero,lp);
+        LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(-1,u(170));lp.bottomMargin=u(8);items.addView(hero,lp);
         put(hero,new PspLandscape(h),0,0,-1,-1);
-        int left=u(25),width=w-edge*2-left-u(12);
-        TextView tag=text("STATION STORE    /    PSP",12,0xffffcb92,true);tag.setLetterSpacing(.15f);
-        put(hero,tag,left,u(14),width,u(20));
-        put(hero,text(PspRules.TITLE,26,WHITE,true),left,u(36),width,u(38));
-        String state=linked?"Na biblioteca    •    PSP integrado":"PSP integrado    •    Sem aplicativo adicional";
-        put(hero,text(state,14,WHITE,true),left,u(80),width,u(23));
-        String hint=linked?"Jogue aqui ou gerencie a cópia do seu perfil.":"Use sua cópia ISO ou CSO. O jogo não está incluído.";
-        put(hero,text(hint,13,0xfff1dfe5,false),left,u(105),width,u(21));
-        int n=0;
-        String[] labels={PspRules.action(linked),linked?"Trocar arquivo":"Usar arquivo local","Opções"};
-        Runnable[] actions={h.psp::primary,h.imports::psp,h.psp::options};
-        for(int i=0;i<3;i++){
-            if(labels[i].isEmpty())continue;
-            int bw=u(i==2?107:labels[i].length()>16?185:155);
-            TextView action=text(labels[i],14,i==0?INK:WHITE,true);action.setGravity(Gravity.CENTER);
-            interactive(action,labels[i],i==0?WHITE:0xb82b2331,i==0?0:0x559b98a9,u(24),actions[i]);
-            if(i==0)action.setOnFocusChangeListener((v,on)->{v.setScaleX(on?1.045f:1);v.setScaleY(on?1.045f:1);});
-            put(hero,action,left+n,u(141),bw,u(46));n+=bw+u(10);
+        int left=u(22),width=w-edge*2;
+        TextView tag=text("PSP    /    DEMO     •     BATTLE OF ATTICA",12,0xffffce92,true);tag.setLetterSpacing(.13f);
+        put(hero,tag,left,u(13),width-left*2,u(21));
+        put(hero,text(PspRules.DEMO_NAME,25,WHITE,true),left,u(34),width-left*2,u(37));
+        String state=demo?"Instalada    •    Disponível offline":"169 MB    •    PlayDreamCreate    •    PSP integrado";
+        put(hero,text(state,13,0xfff6dfe3,false),left,u(72),width-left*2,u(22));
+        String primary=demo?"Jogar":"Instalar";
+        TextView action=text(primary,15,INK,true);action.setGravity(Gravity.CENTER);
+        glyph(action,demo?R.drawable.ic_play:R.drawable.ic_download,18,INK);
+        action.setPadding(u(demo?39:31),0,u(demo?39:31),0);
+        interactive(action,primary,WHITE,0,u(24),h.psp::demo);
+        action.setOnFocusChangeListener((v,on)->{v.setScaleX(on?1.045f:1);v.setScaleY(on?1.045f:1);});
+        put(hero,action,left,u(105),u(154),u(45));
+        TextView settings=text("Ajustes do PSP",14,WHITE,true);settings.setGravity(Gravity.CENTER);
+        interactive(settings,"Ajustes do PSP",0x8f271927,0x62ffffff,u(23),h.psp::settings);
+        put(hero,settings,left+u(165),u(105),u(162),u(45));
+        FrameLayout ghost=new FrameLayout(h);
+        ghost.setBackground(shape(0x202b354e,0x24c7d2ef,u(9)));
+        lp=new LinearLayout.LayoutParams(-1,u(55));lp.bottomMargin=u(12);items.addView(ghost,lp);
+        String[] labels={linked?"Jogar":"Usar arquivo local","Opções"};
+        Runnable[] actions={linked?h.psp::primary:h.imports::psp,h.psp::options};
+        int x=width-u(275);
+        put(ghost,text(PspRules.TITLE,15,WHITE,true),u(17),u(7),x-u(24),u(23));
+        put(ghost,text(linked?"Minha cópia    •    PSP":"Sua cópia ISO ou CSO",12,PALE,false),u(17),u(28),x-u(24),u(20));
+        for(int i=0;i<2;i++){
+            int bw=u(i==0?157:92);
+            TextView other=text(labels[i],13,WHITE,true);other.setGravity(Gravity.CENTER);
+            interactive(other,labels[i],0x17ffffff,0x36ffffff,u(21),actions[i]);
+            put(ghost,other,x,u(7),bw,u(41));x+=bw+u(10);
         }
     }
     private void shelf(){

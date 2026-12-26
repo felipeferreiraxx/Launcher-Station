@@ -149,7 +149,8 @@ final class GameImports {
     /** Prepare on the worker. The main thread checks that the ticket is still current. */
     Intent intentFor(Entry e,android.os.CancellationSignal cancel)throws IOException{
         String saved=a.prefs.getString("doc."+e.id,"");
-        if(PspRules.GAME.equals(e.id)&&PspRules.privateCopy(saved))return a.psp.offline(saved);
+        if((PspRules.GAME.equals(e.id)||PspRules.DEMO.equals(e.id))&&PspRules.privateCopy(saved))
+            return a.psp.offline(saved);
         Uri u=Uri.parse(saved);
         if(!"content".equals(u.getScheme())||u.getAuthority()==null)throw new IOException();
         ContentResolver cr=a.getContentResolver();

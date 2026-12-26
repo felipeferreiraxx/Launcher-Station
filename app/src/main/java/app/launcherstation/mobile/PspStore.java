@@ -22,10 +22,125 @@ final class PspStore {
     PspStore(MainActivity host){a=host;}
     boolean linked(){return a.byId(GAME)!=null;}
     private File dir(){return new File(a.getNoBackupFilesDir(),"psp-"+a.players.active);}
-    private File file(String id){return new File(dir(),id.substring(LOCAL.length()));}
+    private File file(String id){
+        if(!privateCopy(id))throw new IllegalArgumentException();
+        File path=new File(dir(),id.substring(LOCAL.length()));
+        return id.endsWith(".pbp")?new File(path,"EBOOT.PBP"):path;
+    }
+    boolean demoReady(){
+        String path=a.prefs.getString("doc."+DEMO,"");
+        return privateCopy(path)&&path.endsWith(".pbp")&&file(path).length()==DemoPackage.SIZE;
+    }
+    private volatile javax.net.ssl.HttpsURLConnection connection;
+    void demo(){
+        if(demoReady()){
+            MainActivity.Entry e=a.byId(DEMO);
+            if(e!=null)a.launch(e);else a.scan();
+            return;
+        }
+        if(signal!=null){a.tip("Já existe um download em andamento.");return;}
+        int owner=a.players.active;
+        File folder=dir();
+        String id=LOCAL+UUID.randomUUID()+".pbp";
+        File executable=file(id);
+        CancellationSignal job=new CancellationSignal();signal=job;
+        ConsoleMenu menu=new ConsoleMenu(a);
+        menu.heading("Instalando a demo");
+        a.label(menu.body,DEMO_NAME,17,0xfff0f5ff);
+        TextView status=a.label(menu.body,"Conectando ao PlayDreamCreate…",14,0xffb5cae9);
+        ProgressBar bar=new ProgressBar(a,null,android.R.attr.progressBarStyleHorizontal);
+        bar.setIndeterminate(true);menu.body.addView(bar,new LinearLayout.LayoutParams(-1,a.dp(26)));
+        a.label(menu.body,"Mantenha a Station aberta até terminar.",13,0xffb5cae9);
+        Button cancel=a.action(menu.body,"Cancelar",false,menu.dialog::cancel);
+        menu.show(false);
+        menu.dialog.getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+        cancel.requestFocusFromTouch();
+        menu.dialog.setOnDismissListener(d->{
+            a.input.release();if(a.dialog==menu.dialog)a.dialog=null;if(signal==job)cancel();
+        });
+        new Thread(()->{
+            File stage=new File(folder,"demo-install.part");
+            String failure="Não foi possível baixar a demo. Confira a conexão e tente novamente.";
+            boolean committed=false;
+            try{
+                if(!folder.isDirectory()&&!folder.mkdirs())throw new IOException();
+                if(stage.exists()&&!stage.delete())throw new IOException();
+                if(folder.getUsableSpace()<DemoPackage.SIZE+33554432L){
+                    failure="Libere pelo menos 205 MB para instalar a demo.";throw new IOException();
+                }
+                job.throwIfCanceled();
+                javax.net.ssl.HttpsURLConnection c=(javax.net.ssl.HttpsURLConnection)
+                    new java.net.URL(DemoPackage.URL).openConnection();
+                connection=c;c.setInstanceFollowRedirects(false);c.setUseCaches(false);
+                c.setConnectTimeout(15000);c.setReadTimeout(30000);
+                c.setRequestProperty("Accept-Encoding","identity");
+                c.setRequestProperty("User-Agent","LauncherStation/0.13 (Android; PSP demo installer)");
+                job.throwIfCanceled();
+                if(!DemoPackage.accepted(c.getResponseCode(),c.getContentLengthLong(),c.getHeaderField("ETag"))){
+                    failure="A fonte da demo está indisponível ou mudou. Tente novamente mais tarde.";
+                    throw new IOException();
+                }
+                try(InputStream in=new BufferedInputStream(c.getInputStream(),65536);
+                    FileOutputStream out=new FileOutputStream(stage)){
+                    active=in;
+                    DemoPackage.install(in,out,new DemoPackage.Progress(){
+                        long last=-1;
+                        public void received(int bytes){
+                            job.throwIfCanceled();
+                            long now=android.os.SystemClock.uptimeMillis();
+                            if(last>=0&&now-last<180&&bytes!=DemoPackage.SIZE)return;
+                            last=now;
+                            int percent=(int)(bytes*100L/DemoPackage.SIZE);
+                            a.runOnUiThread(()->{
+                                if(signal!=job||!menu.dialog.isShowing())return;
+                                bar.setIndeterminate(false);bar.setProgress(percent);
+                                status.setText(percent==100?"Verificando a demo…":
+                                    "Baixando   "+bytes/1000000+" / 169 MB    ·    "+percent+"%");
+                            });
+                        }
+                    });
+                    out.getFD().sync();
+                }
+                job.throwIfCanceled();
+                if(!executable.getParentFile().mkdirs()||!stage.renameTo(executable))throw new IOException();
+                committed=true;
+            }catch(DemoPackage.Invalid|EOFException ex){
+                failure="Download inválido ou incompleto. A demo não foi instalada.";
+            }catch(IOException|RuntimeException ignored){
+                // Keep the earlier library entry intact.
+            }finally{
+                active=null;
+                javax.net.ssl.HttpsURLConnection c=connection;connection=null;
+                if(c!=null)c.disconnect();
+                if(stage.exists())stage.delete();
+            }
+            final String message=failure;
+            final boolean saved=committed;
+            a.runOnUiThread(()->{
+                boolean visible=signal==job&&!job.isCanceled()&&menu.dialog.isShowing()
+                    &&!a.isDestroyed()&&!a.isFinishing()&&a.players.active==owner;
+                signal=null;menu.dialog.dismiss();
+                if(!saved||!visible){
+                    if(saved)executable.delete();
+                    executable.getParentFile().delete();
+                    if(visible)a.tip(message);
+                    return;
+                }
+                String previous=a.prefs.getString("doc."+DEMO,"");
+                a.prefs.edit().putString("doc."+DEMO,id).putString("label."+DEMO,DEMO_TITLE)
+                    .putBoolean("add."+DEMO,true).remove("hide."+DEMO).putString("last",DEMO).apply();
+                if(privateCopy(previous)&&previous.endsWith(".pbp"))release(previous);
+                a.selected=DEMO;a.page=1;a.libraryFilter=0;a.scan();a.tip("Demo instalada. Selecione Jogar.");
+            });
+        },"Station-demo").start();
+    }
     void primary(){
         MainActivity.Entry game=a.byId(GAME);
         if(game!=null)a.launch(game);else download();
+    }
+    void settings(){
+        try{a.startActivity(new Intent(Intent.ACTION_MAIN).setClassName(a,PLAYER));}
+        catch(RuntimeException e){a.tip("Não foi possível abrir o motor.");}
     }
     void options(){
         new ConsoleMenu(a).options("PSP integrado",new String[]{
@@ -33,10 +148,7 @@ final class PspStore {
             new int[]{R.drawable.ic_library,R.drawable.ic_phone,R.drawable.ic_gear,R.drawable.ic_pad},i->{
                 if(i==0)download();
                 if(i==1)a.imports.psp();
-                if(i==2){
-                    try{a.startActivity(new Intent(Intent.ACTION_MAIN).setClassName(a,PLAYER));}
-                    catch(RuntimeException e){a.tip("Não foi possível abrir o motor.");}
-                }
+                if(i==2)settings();
                 if(i==3)a.tip("PPSSPP 1.19.3 · Henrik Rydgård e colaboradores · GPL 2.0+ · Licença em assets/licenses");
             });
     }
@@ -57,6 +169,7 @@ final class PspStore {
         if(privateCopy(id)){
             File old=file(id);
             if(old.exists()&&!old.delete())a.tip("Não foi possível remover a cópia local.");
+            else if(id.endsWith(".pbp"))old.getParentFile().delete();
         }else if(id.startsWith("content://")){
             try{a.getContentResolver().releasePersistableUriPermission(Uri.parse(id),Intent.FLAG_GRANT_READ_URI_PERMISSION);}
             catch(RuntimeException ignored){}
@@ -66,7 +179,8 @@ final class PspStore {
         CancellationSignal s=signal;
         if(s==null)return;
         InputStream stream=active;
-        new Thread(()->{s.cancel();if(stream!=null)try{stream.close();}catch(IOException ignored){}},"PSP-cancel").start();
+        javax.net.ssl.HttpsURLConnection c=connection;
+        new Thread(()->{s.cancel();if(c!=null)c.disconnect();if(stream!=null)try{stream.close();}catch(IOException ignored){}},"PSP-cancel").start();
     }
     boolean offerCopy(Uri uri){
         // The native Path parser treats legacy raw: SAF documents as filesystem paths,

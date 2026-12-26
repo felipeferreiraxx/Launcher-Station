@@ -7,12 +7,15 @@ import java.util.Locale;
 /** A document shortcut. Format checks do not authenticate a commercial game. */
 final class PspRules {
     static final String TITLE="God of War: Ghost of Sparta";
+    static final String DEMO="@file.psp.attica";
+    static final String DEMO_NAME="God of War: Chains of Olympus";
+    static final String DEMO_TITLE=DEMO_NAME+" • Demo";
     static final String GAME="@file.psp.ghost";
     static final String PLAYER="org.ppsspp.ppsspp.PpssppActivity";
     static final String LOCAL="station:psp/";
     static String action(boolean linked){return linked?"Jogar":"Baixar da nuvem";}
     static boolean privateCopy(String value){
-        return value!=null&&value.matches("station:psp/[a-f0-9-]{36}[.](iso|cso)");
+        return value!=null&&value.matches("station:psp/[a-f0-9-]{36}[.](iso|cso|pbp)");
     }
     static boolean allowed(String filename){
         if(ImportRules.title(filename).isEmpty())return false;
