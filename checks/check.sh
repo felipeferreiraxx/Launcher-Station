@@ -3,8 +3,9 @@ set -eu
 cd "$(dirname "$0")/.."
 out=$(mktemp -d)
 trap 'rm -rf "$out"' EXIT
-java com.sun.tools.javac.Main -source 17 -target 17 -Xlint:-options -d "$out" app/src/main/java/app/launcherstation/mobile/{DiscCatalog,ItchSource,LibraryRules,DemoPackage,WebFest,MarsGame,PuzzleGame,Ps2Disc,PspDisc,PspRules,PadRules,InputRules,ImportRules,ControlPrefs,Rail,Players,LaunchState,PlayRules}.java checks/{CatalogTest,RulesTest,DemoTest,WebFestTest,StoreGamesTest,DiscTest,PspTest,PadTest,InputTest,ImportTest,RegressionTest,ProfileTest,ScenarioTest,PlayerTest,LaunchTest,PlayTest}.java checks/stubs/android/content/SharedPreferences.java
+java com.sun.tools.javac.Main -source 17 -target 17 -Xlint:-options -d "$out" app/src/main/java/app/launcherstation/mobile/{AthenaDisc,DiscCatalog,ItchSource,LibraryRules,DemoPackage,WebFest,MarsGame,PuzzleGame,Ps2Disc,PspDisc,PspRules,PadRules,InputRules,ImportRules,ControlPrefs,Rail,Players,LaunchState,PlayRules}.java checks/{AthenaTest,CatalogTest,RulesTest,DemoTest,WebFestTest,StoreGamesTest,DiscTest,PspTest,PadTest,InputTest,ImportTest,RegressionTest,ProfileTest,ScenarioTest,PlayerTest,LaunchTest,PlayTest}.java checks/stubs/android/content/SharedPreferences.java
 java -Xmx128m -cp "$out" app.launcherstation.mobile.CatalogTest
+java -Xmx128m -cp "$out" app.launcherstation.mobile.AthenaTest
 java -Xmx128m -cp "$out" app.launcherstation.mobile.PlayTest
 java -Xmx128m -cp "$out" app.launcherstation.mobile.PspTest
 java -Xmx128m -cp "$out" app.launcherstation.mobile.DiscTest
@@ -39,5 +40,8 @@ assert root.find('application').get(a+'enableOnBackInvokedCallback')=='true'
 assert root.find('application/activity').get(a+'screenOrientation')=='sensorLandscape'
 assert activities[2].get(a+'exported')=='false' and activities[2].get(a+'process')==':ps2'
 assert activities[2].get(a+'name')=='app.launcherstation.mobile.Ps2Player'
-print('12 verificações do manifesto aprovadas')
+services=root.findall('application/service')
+assert len(services)==1 and services[0].get(a+'name')=='app.launcherstation.mobile.ArchiveReader'
+assert services[0].get(a+'isolatedProcess')=='true' and services[0].get(a+'exported')=='false'
+print('14 verificações do manifesto aprovadas')
 PY

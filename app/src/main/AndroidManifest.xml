@@ -9,6 +9,7 @@
     <application android:label="Launcher Station" android:icon="@drawable/station"
         android:theme="@style/Station" android:allowBackup="false" android:enableOnBackInvokedCallback="true"
         android:usesCleartextTraffic="false" android:supportsRtl="true">
+        <service android:name="app.launcherstation.mobile.ArchiveReader" android:exported="false" android:isolatedProcess="true" android:process=":unpack" />
         <activity android:name=".MainActivity" android:exported="true" android:launchMode="singleTop"
             android:screenOrientation="sensorLandscape">
             <intent-filter>

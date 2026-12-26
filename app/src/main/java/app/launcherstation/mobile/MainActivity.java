@@ -266,7 +266,7 @@ public final class MainActivity extends Activity {
         super.onSaveInstanceState(out);
     }
     @Override protected void onDestroy(){
-        psp.cancel();
+        imports.own.cancel();psp.cancel();
         launcher.stop();friends.shutdown();
         if(dialog!=null)dialog.dismiss();
         if(releaseBack!=null){releaseBack.run();releaseBack=null;}

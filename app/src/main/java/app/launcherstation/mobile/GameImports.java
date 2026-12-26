@@ -16,7 +16,8 @@ final class GameImports {
     private static final int READ=Intent.FLAG_GRANT_READ_URI_PERMISSION;
     String target="";
     int mode;
-    GameImports(MainActivity host){a=host;}
+    final PrivateDisc own;
+    GameImports(MainActivity host){a=host;own=new PrivateDisc(host);}
     void infinite(){target=DiscCatalog.INFINITE.id;mode=0;pick(PS2);}
     void ps2(){target="";mode=0;pick(PS2);}
     void psp(){target="";mode=0;pick(PSP);}
@@ -46,7 +47,7 @@ final class GameImports {
     private void pick(int request){
         Intent pick=new Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE)
             .setType(request==ART?"image/*":"*/*").addFlags(READ);
-        if(request!=ART)pick.addFlags(Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION);
+        if(request!=ART)pick.addFlags(Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION).putExtra(Intent.EXTRA_LOCAL_ONLY,false);
         else pick.putExtra(Intent.EXTRA_MIME_TYPES,new String[]{"image/jpeg","image/png","image/webp"});
         try{a.startActivityForResult(pick,request);}
         catch(ActivityNotFoundException ex){a.tip("Ative o seletor Arquivos do Android nas configurações de aplicativos.");}
@@ -60,6 +61,7 @@ final class GameImports {
         }
         if(request==PSP&&a.psp.offerCopy(uri))return;
         String key=target;int slot=mode;target="";
+        if(request==PS2&&DiscCatalog.INFINITE.id.equals(key)){own.choose(uri);return;}
         if(request==ART&&key.isEmpty()){a.tip("Selecione o jogo novamente.");return;}
         a.worker.execute(()->{
             try{
@@ -189,7 +191,7 @@ final class GameImports {
                     if(expected!=null&&DiscCatalog.ps2(boot,in.getChannel().size())!=expected)throw new IOException();
                 }
             }
-            return new Intent(a,Ps2Player.class).putExtra("game",saved);
+            return new Intent(a,Ps2Player.class).putExtra("game",saved).putExtra("discKey",e.id);
         }
         if(PspDisc.isDisc(e.id))intent.setClassName(a,PspRules.PLAYER);
         return intent;

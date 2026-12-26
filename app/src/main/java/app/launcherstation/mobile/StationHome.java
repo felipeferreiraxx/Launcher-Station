@@ -205,7 +205,7 @@ final class StationHome extends FrameLayout {
         cell.addView(new GameCover(h,e),new FrameLayout.LayoutParams(-1,-1));
         StateListDrawable press=new StateListDrawable();
         press.addState(new int[]{android.R.attr.state_pressed},shape(0x38ffffff,WHITE,side/6));
-        press.addState(new int[]{android.R.attr.state_focused},shape(0,WHITE,side/6));
+        if(shelf)press.addState(new int[]{android.R.attr.state_focused},shape(0,WHITE,side/6));
         press.addState(new int[]{android.R.attr.state_hovered},shape(0x1fffffff,WHITE,side/6));
         cell.setForeground(press);
         cell.setOnClickListener(v->{
@@ -280,7 +280,7 @@ final class StationHome extends FrameLayout {
         cell.addView(new StationTile(h,tool),new FrameLayout.LayoutParams(-1,-1));
         StateListDrawable active=new StateListDrawable();
         active.addState(new int[]{android.R.attr.state_pressed},shape(0x4cffffff,WHITE,u(9)));
-        active.addState(new int[]{android.R.attr.state_focused},shape(0,WHITE,u(9)));
+
         active.addState(new int[]{android.R.attr.state_hovered},shape(0x26ffffff,WHITE,u(9)));
         cell.setForeground(active);
         cell.setOnHoverListener((v,event)->{
@@ -311,6 +311,7 @@ final class StationHome extends FrameLayout {
                 return handled;
             }
         };
+        track.setLayoutDirection(LAYOUT_DIRECTION_LTR);
         track.setHorizontalScrollBarEnabled(false);track.setOverScrollMode(OVER_SCROLL_NEVER);
         track.setFocusable(false);track.setClipChildren(false);
         track.addView(rail,new HorizontalScrollView.LayoutParams(-2,-1));
@@ -319,13 +320,18 @@ final class StationHome extends FrameLayout {
         for(int at=0;at<Rail.size(h.games.size());at++){
             int game=Rail.game(at,h.games.size());
             FrameLayout cell=game<0?shortcut(Rail.tool(at,h.games.size()),at):tile(h.games.get(game),small,false);
+            final int index=at;
+            cell.setOnFocusChangeListener((v,focused)->{
+                if(focused&&h.atHome()&&prev>=0&&prev!=index&&index<covers.size()&&covers.get(index)==v)choose(index);
+            });
             covers.add(cell);
             LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(small,small);
             if(at+1<Rail.size(h.games.size()))lp.rightMargin=gap;
             rail.addView(cell,lp);
         }
         focusRing=makeRing();focusRing.setVisibility(INVISIBLE);
-        put(this,focusRing,0,u(44),big+u(30),big+u(30));
+        focusRing.setPivotX(0);focusRing.setPivotY(0);
+        put(this,focusRing,0,0,big+2*u(15),big+2*u(15));
         caption=new LinearLayout(h);caption.setVisibility(INVISIBLE);caption.setGravity(Gravity.CENTER_VERTICAL);
         TextView tag=text("ANDROID",7.4f,WHITE,true);
         tag.setGravity(Gravity.CENTER);tag.setTextColor(INK);tag.setBackground(shape(0xfff1f4f8,0,u(2)));
@@ -344,10 +350,18 @@ final class StationHome extends FrameLayout {
     private void syncRing(){
         if(prev<0||prev>=covers.size()||track==null)return;
         View v=covers.get(prev);
-        int left=track.getLeft()+v.getLeft()-track.getScrollX();
-        int right=left+big;
-        focusRing.setTranslationX(left-u(15));
-        focusRing.setVisibility(left>=track.getLeft()&&right<w-edge+u(9)?VISIBLE:INVISIBLE);
+        // The rail can translate, scale and scroll simultaneously. Derive both axes
+        // from the visible tile on every frame, including an interrupted swipe.
+        if(v.getWidth()==0||focusRing.getWidth()==0)return;
+        float tileX=track.getX()+rail.getX()+v.getX()-track.getScrollX();
+        float tileY=track.getY()+rail.getY()+v.getY()-track.getScrollY();
+        float size=v.getWidth()*v.getScaleX(), margin=u(15);
+        float ratio=(size+2*margin)/focusRing.getWidth();
+        focusRing.setScaleX(ratio);focusRing.setScaleY(ratio);
+        focusRing.setX(tileX-margin);focusRing.setY(tileY-margin);
+        int right=Math.round(tileX+size);
+        focusRing.setVisibility(tileX>=track.getLeft()&&right<=track.getRight()?VISIBLE:INVISIBLE);
+        caption.setY(track.getY()+rail.getY()+v.getTop()+small+u(2));
         caption.setTranslationX(right+u(12));
         int available=w-edge-right-u(12);
         if(available>=u(110)){
@@ -613,12 +627,12 @@ final class StationHome extends FrameLayout {
             boolean ready=h.psp.ready(game);
             int pad=u(13);
             String state=ready?"Na biblioteca":game.size==0?"Importação":Math.round(game.size/1048576f)+" MB";
-            put(tile,text((game.psp?"PSP":"PS2 beta")+"   /   "+state,12,game.color,true),pad,u(7),tileW-pad,u(21));
+            put(tile,text((game.psp?"PSP":game==DiscCatalog.RACING?"PS2 · Adaptado":"PS2 beta")+"   /   "+state,12,game.color,true),pad,u(7),tileW-pad,u(21));
             TextView title=text(game.title,game==DiscCatalog.INFINITE?16:18,WHITE,true);
             title.setAutoSizeTextTypeUniformWithConfiguration(Math.max(1,u(11)),Math.max(2,u(18)),1,TypedValue.COMPLEX_UNIT_PX);
             put(tile,title,pad,u(29),tileW-2*pad,u(26));
             put(tile,text(game.genre,12,PALE,false),pad,u(54),tileW-u(58),u(19));
-            String label=ready?"Jogar":game.upload==0?"Usar minha ISO":"Instalar";
+            String label=ready?"Jogar":game.upload==0?"ISO ou RAR":"Instalar";
             TextView action=button(tile,label,pad,u(82),u(127),u(42),13,true,()->h.psp.select(game));
             action.setContentDescription(label+" "+game.title);
             if(game.upload>0){

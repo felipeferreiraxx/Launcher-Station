@@ -66,7 +66,19 @@ final class InfraredHelper {
     void sendSircCommand(int version,int command,int address,int count) {}
 }
 """
+    if rel.endswith('/PpssppActivity.java'):
+        text=text.replace('super.setShortcutParam(param);','super.setShortcutParam("--pause-menu-exit " + param);')
+        text=re.sub(r'builder.setMessage\("The native part of PPSSPP.*?show\(\);',
+            'builder.setMessage("Este dispositivo não suporta o modo PSP.").setTitle("Station").create().show();',text)
     if rel.endswith('/NativeActivity.java'):
+        extra=(Path(__file__).resolve().parent/'runtime'/'ReturnToStation.inc').read_text()
+        text=text.replace('private boolean shuttingDown;', 'private boolean shuttingDown;\n'+extra)
+        text=text.replace('public boolean dispatchKeyEvent(KeyEvent event) {',
+            'public boolean dispatchKeyEvent(KeyEvent event) {\n        if(stationBack(event))return true;')
+        text=text.replace("if (shortcutParam != null && shortcutParam.length() > 0) {","stationExitButton();\n        if (shortcutParam != null && shortcutParam.length() > 0) {")
+        text=text.replace('sizeManager.onResume();','sizeManager.onResume();\n        stationWatch();')
+        text=text.replace('sizeManager.onPause();','stationTimer.removeCallbacks(stationPoll);\n        sizeManager.onPause();')
+        text=text.replace('super.onDestroy();','stationTimer.removeCallbacks(stationPoll);\n        super.onDestroy();')
         text=re.sub(r'boolean askForPermissions\(String\[\] permissions, int requestCode\) \{.*?\n\t\}',
                     'boolean askForPermissions(String[] permissions, int requestCode) { return true; }',text,flags=re.S)
         text=text.replace('mCameraHelper = new CameraHelper(this);','mCameraHelper = null;')
@@ -82,6 +94,7 @@ final class InfraredHelper {
         text=text.replace('File filesDir = this.getFilesDir();','''File filesDir = new File(getFilesDir(), "player");
         File save = new File(filesDir,"memory");
         if (save.isDirectory() || save.mkdirs()) {
+            stationOptions(save);
             File pointer=new File(filesDir,"memstick_dir.txt");
             if (!pointer.exists()) try (java.io.FileOutputStream f=new java.io.FileOutputStream(pointer)) {
                 f.write(save.getAbsolutePath().getBytes(java.nio.charset.StandardCharsets.UTF_8));
@@ -90,7 +103,7 @@ final class InfraredHelper {
             externalFilesDir=extStorageDir;
         }''')
     text=re.sub(r'(?m)^\s*Log\.[ivd]\(TAG, .*?\);\s*$',lambda m:m.group() if not any(t in m.group() for t in ('shortcutParam',' + param',' + path',' + value',' + url',' + uri')) else ';',text)
-    text='// Adapted by Launcher Station, 2026-12-25. See checks/prepare_player.py.\n'+text
+    text='// Adapted by Launcher Station, 2026-12-26. See checks/prepare_player.py.\n'+text
     write('java/'+rel.removeprefix('src/').removeprefix('libs/MogaStubs/'),text.encode())
 for f in apk.namelist():
     if f.endswith('/'):continue
@@ -111,3 +124,20 @@ bridge=Path(__file__).resolve().parent/'play'
 write('assets/licenses/Play.txt',(bridge/'LICENSE.txt').read_bytes())
 for f in bridge.glob('*.java'):
     write('java/com/virtualapplications/play/'+f.name,f.read_bytes())
+
+# A standalone JS VM. Only the exact allowlisted disc may supply code.
+js=artifact('quickjs.aar','https://repo.maven.apache.org/maven2/app/cash/quickjs/quickjs-android/0.9.2/quickjs-android-0.9.2.aar',
+    'b20a0addc8dd091b22f16c730000204030734231678d2b88538be0ac579510e2')
+(base/'quickjs.jar').write_bytes(js.read('classes.jar'))
+for abi in ('arm64-v8a','x86_64'):
+    write('lib/'+abi+'/libquickjs.so',js.read('jni/'+abi+'/libquickjs.so'))
+runtime=Path(__file__).resolve().parent/'runtime'
+for name in ('Apache.txt','NOTICE.txt'):
+    write('assets/licenses/JS-'+name,(runtime/name).read_bytes())
+archive=artifact('archive.aar','https://jitpack.io/com/github/omicronapps/7-Zip-JBinding-4Android/Release-16.02-2.03/7-Zip-JBinding-4Android-Release-16.02-2.03.aar',
+    '88b2860ddb0fe8eac45a8fc59222cee1bee1c48b58f050f155b0b78074a147d9')
+(base/'archive.jar').write_bytes(archive.read('classes.jar'))
+for abi in ('arm64-v8a','x86_64'):
+    write('lib/'+abi+'/lib7-Zip-JBinding.so',archive.read('jni/'+abi+'/lib7-Zip-JBinding.so'))
+for name in ('LGPL.txt','Archive.txt'):
+    write('assets/licenses/'+name,(runtime/name).read_bytes())

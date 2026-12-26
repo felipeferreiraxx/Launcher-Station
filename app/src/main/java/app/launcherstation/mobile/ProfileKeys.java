@@ -20,7 +20,7 @@ final class ProfileKeys extends LinearLayout {
     private final TextView[][] keys=new TextView[5][];
     private final float unit;
     private int row=2,col=0;
-    private boolean upper,accent;
+    private boolean upper,accent,sensitive;
     private static final String[] BASIC={"1234567890","qwertyuiop","asdfghjklç","zxcvbnm-_."};
     private static final String[] ALT={"1234567890","áàãâéêíóôõ","úüçñèìòùäö","zxcvbnm-_."};
     private static final String[] ACTIONS={"Maiúsculas","Acentos","Espaço","Apagar","Concluir"};
@@ -92,6 +92,8 @@ final class ProfileKeys extends LinearLayout {
             if(next==null||!next.requestFocusFromTouch())t.requestFocusFromTouch();
             a.tone(value==null?a.backSound:a.tabSound);
         },t.getHint()==null?"Digitar":t.getHint().toString(),t.getText().toString(),scale,max,false);
+        keys.sensitive=(t.getInputType()&android.text.InputType.TYPE_MASK_VARIATION)==android.text.InputType.TYPE_TEXT_VARIATION_PASSWORD;
+        keys.refresh();
         a.editor=keys;layer.addView(keys,new FrameLayout.LayoutParams(-1,-1));
         return true;
     }
@@ -142,7 +144,7 @@ final class ProfileKeys extends LinearLayout {
     }
     private int length(){return draft.codePointCount(0,draft.length());}
     private void refresh(){
-        preview.setText(draft.toString()+"▏");count.setText(length()+" / "+limit);
+        preview.setText((sensitive?new String(new char[length()]).replace((char)0,'•'):draft.toString())+"▏");count.setText(length()+" / "+limit);
         count.setTextColor(length()>=limit?0xffffd198:0xffacdfff);
     }
     private void append(String s){

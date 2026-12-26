@@ -69,6 +69,13 @@ def main():
                 expect(pkg.read('lib/'+abi+'/libPlay.so')[:4]==b'\x7fELF','motor PS2 inválido')
             expect(not any(k.lower().endswith(('.iso','.elf','.pbp')) for k in files),'arquivo de jogo incorporado')
             print('Motor PS2 e recursos verificados.')
+        if code>=20:
+            expect({'assets/licenses/Archive.txt','assets/licenses/LGPL.txt','assets/licenses/JS-NOTICE.txt','assets/licenses/JS-Apache.txt'}<=files,'faltam licenças')
+            for abi in ('arm64-v8a','x86_64'):
+                for lib in ('libquickjs.so','lib7-Zip-JBinding.so'):
+                    expect(pkg.read('lib/'+abi+'/'+lib)[:4]==bytes.fromhex('7f454c46'),'biblioteca inválida')
+            expect(not any(k.lower().endswith('.rar') for k in files),'arquivo compactado incorporado')
+            print('Recursos de execução e extração verificados.')
         for cls in ('PairPanel','PairRound','ArcadePanel','ArcadeRules'):
             expect(('Lapp/launcherstation/mobile/'+cls).encode() not in dex,'classe descontinuada '+cls)
         expect(not any(f.lower().endswith(('.cso','.gba','.rom','.iso','.chd','.nes','.bin.game')) for f in files),'jogo incorporado')

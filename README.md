@@ -2,13 +2,13 @@
 
 Central de jogos para Android 8 ou posterior. Uma interface independente para organizar jogos instalados, com navegação por controle, teclado, mouse e toque. Funciona offline com perfis locais, sem cadastro online.
 
-**Versão 0.17.0-alpha para testes.** Este repositório contém o projeto Android nativo. Ainda não há lançamento oficial nem compatibilidade certificada com aparelhos ou controles. O app abre os jogos Android do usuário. Inclui motores de PSP e PS2 (experimental) para dispositivos ARM64 ou x86_64. Nenhum jogo de console acompanha o APK.
+**Versão 0.18.0-alpha para testes.** Este repositório contém o projeto Android nativo. Ainda não há lançamento oficial nem compatibilidade certificada com aparelhos ou controles. O app abre os jogos Android do usuário. Inclui motores de PSP e PS2 (experimental) para dispositivos ARM64 ou x86_64. Nenhum jogo de console acompanha o APK.
 
 ## Comece no celular
 
 Abra **Launcher Station** na horizontal. Em **Quem está jogando?**, escolha **Jogador 1** ou **Adicionar usuário**. Escolha um avatar, digite o nome e toque em **Criar usuário**. Use o avatar no canto superior direito para **Trocar usuário**, **Editar perfil** ou ativar a entrada automática no último perfil. Para fechar a tela inicial de seleção, use o botão de energia. Esse botão só fecha o launcher.
 
-### Instalação pela Biblioteca • 0.17
+### Instalação pela Biblioteca • 0.18
 
 Em **Biblioteca → Todos**, os cinco jogos abaixo têm o botão **Instalar**. A Station pede um link temporário à página do autor apenas ao tocar no cartão. A instalação fica no perfil atual. Se o site pedir confirmação adicional ou se o arquivo mudar, o download automático para e o usuário pode acessar a página do autor ou importar uma ISO local. Os arquivos são enviados pelo itch.io diretamente ao dispositivo. Nada é espelhado no repositório.
 
@@ -20,7 +20,13 @@ Em **Biblioteca → Todos**, os cinco jogos abaixo têm o botão **Instalar**. A
 | [Mazinger Z](https://megadrivermaniax.itch.io/mazinger-z-for-ps2) | PS2 experimental | Versão PS2 |
 | [Sailor Moon RevengeX](https://megadrivermaniax.itch.io/sailor-moon-revengex) | PS2 experimental | Versão 3 |
 
-**Dragon Ball Z: Infinite World** é uma entrada para importar uma ISO própria do PS2. Selecione **Usar minha ISO** e escolha o arquivo. O launcher confere a identificação de inicialização das edições SLUS-21842, SLES-55347 e SLPS-25905. O jogo não acompanha o APK nem tem download aqui. O comportamento do motor de PS2 depende de cada título e dispositivo.
+**Dragon Ball Z: Infinite World** aceita a sua imagem local. Abra **ISO ou RAR** e escolha o arquivo em Downloads ou no Drive pelo seletor de documentos do Android. No caso de um RAR, informe a senha se necessário. Mantenha o launcher aberto e reserve espaço para o arquivo mais a imagem descompactada. O extrator roda em processo isolado, aceita um disco de até 5 GiB, ignora caminhos internos e descarta arquivos temporários ao concluir ou cancelar. A Station verifica os códigos SLUS-21842, SLES-55347 e SLPS-25905. O código no disco identifica a edição, sem garantir integridade ou desempenho. O arquivo fica no aparelho para uso offline no perfil escolhido. O APK e o repositório não contêm o jogo.
+
+**Dragon Ball Racing** usa um adaptador experimental para a versão v0.02. O leitor confere o SHA-256 completo antes de carregar os scripts e modelos do disco. Acelere com X na tela, A no controle ou W no teclado. Vire com esquerda e direita ou A e D. As limitações do protótipo original continuam valendo.
+
+**Saída de PSP**. Salve no próprio jogo antes de sair. Toque em **‹ Station**, use Voltar ou Esc para encerrar a sessão e retornar ao launcher. O atalho de pausa do motor fica desativado. O seletor da tela inicial acompanha a posição, o tamanho e a rolagem da capa.
+
+Os componentes de leitura de RAR e execução de scripts são baixados na compilação e verificados em [prepare_player.py](checks/prepare_player.py). As licenças, os créditos e as instruções para recompilar ficam em [checks/runtime](checks/runtime) e nos recursos do APK.
 
 O instalador confere a origem HTTPS, o caminho do arquivo, o ETag, o tamanho e os metadados do disco. Essas verificações identificam a versão esperada e arquivos incompletos, mas não autenticam o conteúdo com uma assinatura do autor. Os testes com discos simulados verificam instalação e seleção do motor. A jogabilidade no aparelho continua em avaliação.
 

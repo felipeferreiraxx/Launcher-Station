@@ -7,8 +7,8 @@ android {
         applicationId 'app.launcherstation.mobile'
         minSdk 26
         targetSdk 36
-        versionCode 19
-        versionName '0.17.0-alpha'
+        versionCode 20
+        versionName '0.18.0-alpha'
     }
     compileOptions {
         sourceCompatibility JavaVersion.VERSION_17
@@ -25,11 +25,16 @@ android {
 
 dependencies {
     implementation 'androidx.documentfile:documentfile:1.0.1'
+    implementation files("build/player/quickjs.jar")
+    implementation files("build/player/archive.jar")
 }
 
 def player = tasks.register('prepareStationPlayer', Exec) {
     inputs.file rootProject.file('checks/prepare_player.py')
     inputs.dir rootProject.file("checks/play")
+    inputs.dir rootProject.file("checks/runtime")
+    outputs.file layout.buildDirectory.file('player/quickjs.jar')
+    outputs.file layout.buildDirectory.file('player/archive.jar')
     outputs.dir layout.buildDirectory.dir('player/generated')
     commandLine 'python3', rootProject.file('checks/prepare_player.py').absolutePath
 }

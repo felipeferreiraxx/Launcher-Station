@@ -15,6 +15,29 @@ import static android.view.KeyEvent.*;
 public final class Ps2Player extends Activity implements SurfaceHolder.Callback {
     private FrameLayout frame;
     private Pad pad;
+    private AthenaSurface compatibility;
+    private void failure(){
+        if(isFinishing()||isDestroyed())return;
+        new android.app.AlertDialog.Builder(this).setTitle("Station • Jogo indisponível")
+            .setMessage("Não foi possível iniciar este disco. Verifique se a imagem está completa e se corresponde à versão do catálogo.")
+            .setPositiveButton("Voltar à Station",(d,i)->finish()).setOnCancelListener(d->finish()).show();
+    }
+    private void runAthena(String location)throws IOException{
+        final AthenaDisc disc;
+        try(InputStream in=location.startsWith("content://")?getContentResolver().openInputStream(android.net.Uri.parse(location)):new FileInputStream(location)){
+            if(in==null)throw new IOException();disc=new AthenaDisc(in);
+        }
+        runOnUiThread(()->{
+            if(isFinishing()||isDestroyed())return;
+            TextView loading=new TextView(this);loading.setGravity(Gravity.CENTER);loading.setTextColor(0xfff6faff);
+            loading.setTextSize(19);loading.setBackgroundColor(0xff071224);loading.setText("Station    •    Carregando pista…");
+            compatibility=new AthenaSurface(this,disc,this::failure,()->frame.removeView(loading));
+            frame.removeAllViews();
+            frame.addView(compatibility,new FrameLayout.LayoutParams(-1,-1));
+            pad=new Pad();frame.addView(pad,-1,-1);frame.addView(loading,-1,-1);
+            if(!active)compatibility.onPause();
+        });
+    }
     private boolean active,attached,started,ready;
     private static final java.util.concurrent.ExecutorService loader=java.util.concurrent.Executors.newSingleThreadExecutor();
     @Override public void onCreate(Bundle saved){
@@ -28,6 +51,9 @@ public final class Ps2Player extends Activity implements SurfaceHolder.Callback 
         if(game==null){finish();return;}
         loader.execute(()->{
             try{
+                if(DiscCatalog.RACING.id.equals(getIntent().getStringExtra("discKey"))){
+                    runAthena(game);return;
+                }
                 File home=new File(getFilesDir(),"ps2");
                 if(!home.isDirectory()&&!home.mkdirs())throw new IOException();
                 if(!NativeInterop.isVirtualMachineCreated()){
@@ -45,7 +71,9 @@ public final class Ps2Player extends Activity implements SurfaceHolder.Callback 
                     DiscCatalog disc=DiscCatalog.byId(getIntent().getStringExtra("discKey"));
                     if(disc!=null){
                         if(disc.psp)throw new IOException();
-                        disc.verify(f);
+                        if(disc==DiscCatalog.INFINITE){
+                            if(!DiscTransfer.infinite(f))throw new IOException();
+                        }else disc.verify(f);
                     }else try(FileInputStream in=new FileInputStream(f)){
                         MarsGame.copy(in,new OutputStream(){
                             public void write(int b){}
@@ -66,12 +94,7 @@ public final class Ps2Player extends Activity implements SurfaceHolder.Callback 
                     });
                     pad=new Pad();frame.addView(pad,-1,-1);ready=true;frame.requestLayout();
                 });
-            }catch(Exception|LinkageError e){runOnUiThread(()->{
-                if(!isFinishing()&&!isDestroyed()){
-                    Toast.makeText(this,"O motor de PS2 não conseguiu abrir este jogo.",Toast.LENGTH_LONG).show();
-                    finish();
-                }
-            });}
+            }catch(Exception|LinkageError e){runOnUiThread(this::failure);}
         });
     }
     @Override public void onWindowFocusChanged(boolean focus){
@@ -79,8 +102,8 @@ public final class Ps2Player extends Activity implements SurfaceHolder.Callback 
         if(focus)getWindow().getDecorView().setSystemUiVisibility(5894);
         else reset();
     }
-    @Override protected void onResume(){super.onResume();active=true;sync();}
-    @Override protected void onPause(){active=false;reset();sync();super.onPause();}
+    @Override protected void onResume(){super.onResume();active=true;if(compatibility!=null)compatibility.onResume();sync();}
+    @Override protected void onPause(){active=false;reset();sync();if(compatibility!=null){if(isFinishing())compatibility.dispose();compatibility.onPause();}super.onPause();}
     @Override public void surfaceCreated(SurfaceHolder h){}
     @Override public void surfaceChanged(SurfaceHolder h,int fmt,int w,int height){
         if(w<2||height<2||isFinishing()||!ready)return;
@@ -94,6 +117,7 @@ public final class Ps2Player extends Activity implements SurfaceHolder.Callback 
         started=play;
     }
     private void reset(){
+        if(compatibility!=null){compatibility.resetInput();pad.clear();return;}
         if(!ready)return;
         pad.clear();
         for(int i=4;i<20;i++)InputManager.setButtonState(i,false);
@@ -121,6 +145,10 @@ public final class Ps2Player extends Activity implements SurfaceHolder.Callback 
         }
     }
     @Override public boolean dispatchKeyEvent(KeyEvent e){
+        if(e.getKeyCode()==KEYCODE_ESCAPE||e.getKeyCode()==KEYCODE_BUTTON_MODE){
+            if(e.getAction()==ACTION_UP)finish();return true;
+        }
+        if(compatibility!=null&&compatibility.key(e.getKeyCode(),e.getAction()==ACTION_DOWN))return true;
         int id=code(e.getKeyCode());
         if(started&&id>=0){
             if(e.getRepeatCount()==0)InputManager.setButtonState(id,e.getAction()==ACTION_DOWN);
@@ -130,6 +158,7 @@ public final class Ps2Player extends Activity implements SurfaceHolder.Callback 
     }
     private int hat;
     @Override public boolean dispatchGenericMotionEvent(MotionEvent e){
+        if(compatibility!=null&&e.isFromSource(InputDevice.SOURCE_JOYSTICK)){compatibility.stick(e);return true;}
         if(!started||!e.isFromSource(InputDevice.SOURCE_JOYSTICK))return super.dispatchGenericMotionEvent(e);
         int[] axes={0,1,11,14};
         for(int i=0;i<4;i++){
@@ -156,6 +185,7 @@ public final class Ps2Player extends Activity implements SurfaceHolder.Callback 
         protected void onDraw(Canvas c){
             scale=getHeight()/400f;p.setTextAlign(Paint.Align.CENTER);
             for(int i=0;i<16;i++){
+                if(compatibility!=null&&i!=2&&i!=3&&i!=9)continue;
                 float x=x(i),y=ys[i]*scale,r=23*scale;
                 p.setStyle(Paint.Style.FILL);p.setColor((down&(1<<i))==0?0x8a071328:0xda258fc8);c.drawCircle(x,y,r,p);
                 p.setStyle(Paint.Style.STROKE);p.setStrokeWidth(scale*1.35f);p.setColor(0xb6e4f6ff);c.drawCircle(x,y,r,p);
@@ -164,7 +194,7 @@ public final class Ps2Player extends Activity implements SurfaceHolder.Callback 
             }
         }
         public boolean onTouchEvent(MotionEvent ev){
-            if(!started)return true;
+            if(!started&&compatibility==null)return true;
             int next=0,action=ev.getActionMasked();
             if(action!=MotionEvent.ACTION_CANCEL&&action!=MotionEvent.ACTION_UP)
                 for(int j=0;j<ev.getPointerCount();j++){
@@ -173,7 +203,8 @@ public final class Ps2Player extends Activity implements SurfaceHolder.Callback 
                         next|=1<<i;break;
                     }
                 }
-            for(int i=0;i<16;i++)if(((next^down)&(1<<i))!=0)InputManager.setButtonState(i+4,(next&(1<<i))!=0);
+            if(compatibility!=null)compatibility.virtual(next);
+            else for(int i=0;i<16;i++)if(((next^down)&(1<<i))!=0)InputManager.setButtonState(i+4,(next&(1<<i))!=0);
             down=next;invalidate();return true;
         }
     }

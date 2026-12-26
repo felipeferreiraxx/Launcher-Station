@@ -49,7 +49,7 @@ final class PspStore {
     void mars(){install(MarsGame.ID);}
     boolean ready(DiscCatalog disc){
         String path=a.prefs.getString("doc."+disc.id,"");
-        return path.startsWith("content://")||privateCopy(path)&&disc.size>0&&file(path).length()==disc.size;
+        return path.startsWith("content://")||privateCopy(path)&&(disc==DiscCatalog.INFINITE?file(path).length()>0:file(path).length()==disc.size);
     }
     void select(DiscCatalog disc){
         if(ready(disc)){
@@ -203,8 +203,11 @@ final class PspStore {
         if(game!=null)a.launch(game);else download();
     }
     void settings(){
-        try{a.startActivity(new Intent(Intent.ACTION_MAIN).setClassName(a,PLAYER));}
-        catch(RuntimeException e){a.tip("Não foi possível abrir o motor.");}
+        new ConsoleMenu(a).options("Station   •   PSP",new String[]{"Configurar controle","Teclado","Mouse","Som do launcher","Como sair do jogo"},
+            new int[]{R.drawable.ic_pad,R.drawable.ic_gear,R.drawable.ic_gear,R.drawable.ic_volume,R.drawable.ic_close},i->{
+                if(i==4)a.tip("Use Voltar no Android, Esc no teclado ou o botão central do controle para voltar à Station.");
+                else a.openSettings("","",i);
+            });
     }
     void options(){
         new ConsoleMenu(a).options("Motores integrados",new String[]{
@@ -213,8 +216,8 @@ final class PspStore {
                 if(i==0)download();
                 if(i==1)a.imports.psp();
                 if(i==2)settings();
-                if(i==4)a.tip("Play! 0.72 · Jean-Philip Desjardins · PS2 experimental · Licença em assets/licenses");
-                if(i==3)a.tip("PPSSPP 1.19.3 · Henrik Rydgård e colaboradores · GPL 2.0+ · Licença em assets/licenses");
+                if(i==4)a.tip("Station • PS2 · Jean-Philip Desjardins · PS2 experimental · Licença em assets/licenses");
+                if(i==3)a.tip("Station • PSP · Henrik Rydgård e colaboradores · GPL 2.0+ · Licença em assets/licenses");
             });
     }
     private void download(){

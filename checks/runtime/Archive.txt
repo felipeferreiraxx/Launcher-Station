@@ -1,0 +1,7 @@
+7-Zip-JBinding-4Android, Release-16.02-2.03, unmodified shared libraries.
+7-Zip (c) Igor Pavlov, 7-Zip-JBinding (c) Boris Brodski, Android port by Omicron Applications and contributors.
+GNU LGPL 2.1 or later, with the additional unRAR restriction. See LGPL.txt.
+The unRAR sources cannot be used to re-create the RAR compression algorithm.
+Sources and build instructions: https://github.com/omicronapps/7-Zip-JBinding-4Android/tree/Release-16.02-2.03
+https://sevenzipjbind.sourceforge.net/ and https://www.7-zip.org/
+To relink, replace the library in your own build after prepareStationPlayer and rebuild.
