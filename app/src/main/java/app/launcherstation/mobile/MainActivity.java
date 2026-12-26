@@ -32,6 +32,21 @@ public final class MainActivity extends Activity {
     final GameImports imports=new GameImports(this);
     final ExecutorService images=Executors.newSingleThreadExecutor();
     StationIntro intro;
+    private boolean chimeLoaded;
+    private int skipped=-1;
+    void startChime(){if(chimeLoaded&&intro!=null)intro.soundReady();}
+    void previewIntro(){
+        if(intro!=null)return;
+        if(!android.animation.ValueAnimator.areAnimatorsEnabled()){tip("As animações estão desligadas no Android.");return;}
+        input.release();
+        intro=new StationIntro(this);window.addView(intro,new FrameLayout.LayoutParams(-1,-1));intro.start();
+    }
+    void opened(StationIntro source){
+        if(intro!=source)return;
+        intro=null;
+        if(userScreen!=null)userScreen.reveal();
+        ambience.invalidate();
+    }
     final GameLauncher launcher=new GameLauncher(this);
     int bootSound,tabSound,catalogFilter,gameSound;
     Journal journal;
@@ -115,8 +130,7 @@ public final class MainActivity extends Activity {
         tabSound=sounds.load(this,R.raw.tab,1);
         boolean splash=state==null&&option(INTRO)==1&&option(REDUCE)==0&&android.animation.ValueAnimator.areAnimatorsEnabled();
         sounds.setOnLoadCompleteListener((pool,id,status)->{
-            if(id==bootSound&&status==0&&splash&&intro!=null&&intro.isAttachedToWindow()&&
-                !isDestroyed()&&option(LAUNCH)==1)tone(id);
+            if(id==bootSound&&status==0&&!isDestroyed()){chimeLoaded=true;startChime();}
         });
         gameSound=sounds.load(this,R.raw.game_start,1);
         bootSound=sounds.load(this,R.raw.startup,1);
@@ -156,10 +170,7 @@ public final class MainActivity extends Activity {
         if(state==null&&!players.auto())showUsers(false,false,null);
         else if(state!=null&&state.getBoolean("picker")&&panel==null)showUsers(state.getBoolean("canReturn"),false,state);
         if(state!=null&&state.containsKey("central")&&panel==null&&userScreen==null)central(state.getInt("central"));
-        if(splash){
-            intro=new StationIntro(this);
-            window.addView(intro,new FrameLayout.LayoutParams(-1,-1));intro.start();
-        }
+        if(splash)previewIntro();
     }
     @Override protected void onActivityResult(int request,int result,Intent data){
         super.onActivityResult(request,result,data);if(request==Album.PICK)album.result(result,data);else imports.result(request,result,data);
@@ -182,7 +193,8 @@ public final class MainActivity extends Activity {
     }
     @Override protected void onStart(){super.onStart();watch.start();input.start();}
     @Override protected void onPause(){
-        ambience.awake(false);launcher.pause();input.release();super.onPause();
+        if(intro!=null)intro.finish();
+        skipped=-1;ambience.awake(false);launcher.pause();input.release();super.onPause();
     }
     @Override protected void onStop(){launcher.stop();watch.stop();input.stop();super.onStop();}
     @Override protected void onResume(){super.onResume();input.release();input.refresh();immersive();launcher.resume();journal.returned();friends.returned();ambience.awake(true);scan();}
@@ -221,7 +233,7 @@ public final class MainActivity extends Activity {
         fade.animate().cancel();
         if(animate&&backdrop.getDrawable()!=null){
             fade.setImageDrawable(backdrop.getDrawable());fade.setAlpha(1f);
-            fade.animate().alpha(0f).setDuration(360).withEndAction(()->fade.setImageDrawable(null)).start();
+            fade.animate().alpha(0f).setDuration(295).withEndAction(()->fade.setImageDrawable(null)).start();
         }else{fade.setAlpha(0f);fade.setImageDrawable(null);}
         backdrop.setImageBitmap(art);
     }
@@ -412,8 +424,9 @@ public final class MainActivity extends Activity {
         window.removeView(userScreen);userScreen=null;
         home.setVisibility(View.VISIBLE);render();
         if(option(REDUCE)==0){
-            home.setAlpha(.18f);home.setTranslationY(dp(7));
-            home.animate().alpha(1).translationY(0).setDuration(225).start();
+            home.setAlpha(.07f);home.setTranslationY(dp(12));home.setScaleX(1.036f);home.setScaleY(1.036f);
+            home.animate().alpha(1).translationY(0).scaleX(1).scaleY(1).setDuration(380)
+                .setInterpolator(new android.view.animation.DecelerateInterpolator(2)).start();
         }
     }
     void profileMenu(){
@@ -464,7 +477,8 @@ public final class MainActivity extends Activity {
     @android.annotation.SuppressLint("GestureBackNavigation")
     @Override public void onBackPressed(){navigateBack();}
     void navigateBack(){
-        if(hub!=null)hub.back();
+        if(intro!=null)intro.finish();
+        else if(hub!=null)hub.back();
         else if(launcher.busy())launcher.cancel();
         else if(userScreen!=null)userScreen.back();
         else if(panel!=null)panel.previous();
@@ -474,6 +488,17 @@ public final class MainActivity extends Activity {
     void launch(Entry e){launcher.start(e);}
     void store(String id){
         Uri uri=Uri.parse(playUrl(id));
+        if(id.equals("com.shatteredpixel.shatteredpixeldungeon")){
+            new ConsoleMenu(this).options("Shattered Pixel Dungeon",new String[]{"Google Play","GitHub • Versões oficiais"},
+                new int[]{R.drawable.ic_bag,R.drawable.ic_library},i->{
+                    if(i==0)openStore(uri);
+                    else try{startActivity(new Intent(Intent.ACTION_VIEW,Uri.parse("https://github.com/00-Evan/shattered-pixel-dungeon/releases/latest")));}
+                    catch(RuntimeException fail){tip("Abra o GitHub em um navegador.");}
+                });return;
+        }
+        openStore(uri);
+    }
+    private void openStore(Uri uri){
         try{startActivity(new Intent(Intent.ACTION_VIEW,uri).setPackage("com.android.vending"));}
         catch(ActivityNotFoundException|SecurityException ex){
             try{startActivity(new Intent(Intent.ACTION_VIEW,uri));}
@@ -518,7 +543,17 @@ public final class MainActivity extends Activity {
     }
     @Override public boolean dispatchKeyEvent(KeyEvent k){
         k=PadMapping.translate(this,k,getCurrentFocus());
-        if(intro!=null&&intro.isAttachedToWindow()&&k.getAction()==KeyEvent.ACTION_DOWN)intro.finish();
+        if(k.getKeyCode()==skipped){
+            if(k.getAction()==KeyEvent.ACTION_UP){skipped=-1;return true;}
+            if(k.getRepeatCount()!=0)return true;
+            skipped=-1;
+        }
+        if(intro!=null){
+            int code=k.getKeyCode();
+            if(code==KeyEvent.KEYCODE_VOLUME_UP||code==KeyEvent.KEYCODE_VOLUME_DOWN||code==KeyEvent.KEYCODE_VOLUME_MUTE)return super.dispatchKeyEvent(k);
+            if(k.getAction()==KeyEvent.ACTION_DOWN){skipped=code;intro.finish();}
+            return true;
+        }
         if(launcher.busy())return launcher.key(k)||super.dispatchKeyEvent(k);
         if(switching)return true;
         if(hub!=null)return hub.key(k)||super.dispatchKeyEvent(k);
@@ -530,7 +565,7 @@ public final class MainActivity extends Activity {
         return super.dispatchTouchEvent(e);
     }
     @Override public boolean dispatchGenericMotionEvent(MotionEvent e){
-        if(launcher.busy()||switching)return true;
+        if(launcher.busy()||switching||intro!=null)return true;
         if(hub!=null&&!AccessoryInput.padMotion(e))return super.dispatchGenericMotionEvent(e);
         return input.motion(e)||super.dispatchGenericMotionEvent(e);
     }

@@ -17,6 +17,7 @@ final class GameImports {
     String target="";
     int mode;
     GameImports(MainActivity host){a=host;}
+    void browse(){target="";mode=0;pick(GAME);}
     void addMenu(){
         new ConsoleMenu(a).options("Adicionar jogo",
             new String[]{"Escolher app instalado","Importar arquivo de jogo","Ver jogos no Google Play"},
@@ -25,7 +26,7 @@ final class GameImports {
                 else if(i==1)new ConsoleMenu(a).options("Arquivo do aparelho",
                     new String[]{"Escolher ISO, CHD, GBA, NES ou outro formato","Como abrir um arquivo?"},
                     new int[]{R.drawable.ic_add,R.drawable.ic_pad},n->{
-                        if(n==0)pick(GAME);
+                        if(n==0)browse();
                         else a.tip("Use um arquivo seu e um app compatível já instalado. O launcher não emula consoles.");
                     });
                 else a.tab(2);
@@ -45,6 +46,7 @@ final class GameImports {
         if(request==GAME)pick.addFlags(Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION);
         else pick.putExtra(Intent.EXTRA_MIME_TYPES,new String[]{"image/jpeg","image/png","image/webp"});
         try{a.startActivityForResult(pick,request);}
+        catch(ActivityNotFoundException ex){a.tip("Ative o seletor Arquivos do Android nas configurações de aplicativos.");}
         catch(RuntimeException ex){a.tip("Não foi possível abrir o seletor de arquivos.");}
     }
     void result(int request,int code,Intent data){
@@ -72,6 +74,9 @@ final class GameImports {
             a.art.covers.remove(key);a.scenery.remove(key);a.lastScene="";a.sceneTicket++;a.selected=key;a.tab(0);a.tip(msg);
         });
     }
+    private void warn(String message){
+        a.runOnUiThread(()->{if(!a.isDestroyed())a.tip(message);});
+    }
     private void addFile(Uri uri)throws IOException{
         ContentResolver r=a.getContentResolver();
         String name="";
@@ -79,12 +84,20 @@ final class GameImports {
             if(cursor!=null&&cursor.moveToFirst())name=cursor.getString(0);
         }
         String label=ImportRules.title(name);
-        if(label.isEmpty()||!ImportRules.allowedType(r.getType(uri)))throw new IOException();
+        if(label.isEmpty()||!ImportRules.allowedType(r.getType(uri))){
+            String file=name==null?"":name.toLowerCase(Locale.ROOT);
+            if(file.endsWith(".apk"))warn("Instale o app primeiro. Depois use Adicionar jogo → Escolher app instalado.");
+            else if(file.endsWith(".zip"))warn("Extraia o ZIP e escolha o arquivo do jogo, como ISO, CSO ou GBA.");
+            else if(file.endsWith(".rsdk"))warn("Configure o Data.rsdk no port do jogo e adicione o app instalado.");
+            else warn("Formato incompatível. Escolha um jogo como ISO, CHD, CSO, NES ou GBA.");
+            return;
+        }
         try(InputStream stream=r.openInputStream(uri)){
             if(stream==null||stream.read()<0)throw new IOException();
         }
         String id="@file."+UUID.nameUUIDFromBytes(uri.toString().getBytes(java.nio.charset.StandardCharsets.UTF_8));
-        r.takePersistableUriPermission(uri,READ);
+        try{r.takePersistableUriPermission(uri,READ);}
+        catch(SecurityException ex){warn("O provedor não permite salvar o acesso. Copie para Downloads e selecione o arquivo lá.");return;}
         a.prefs.edit().putString("doc."+id,uri.toString()).putString("label."+id,label)
             .putBoolean("add."+id,true).remove("hide."+id).putString("last",id).apply();
         a.runOnUiThread(()->{

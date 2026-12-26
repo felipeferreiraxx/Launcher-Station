@@ -1,62 +1,114 @@
 package app.launcherstation.mobile;
-
-import android.view.*;
-import android.widget.*;
+import android.animation.ValueAnimator;
 import android.graphics.*;
-import android.animation.*;
 import android.graphics.drawable.Drawable;
+import android.view.*;
+import android.view.animation.LinearInterpolator;
 
-/** A single skippable native animation. No looping work after it detaches. */
+/** A single native render pass. The clock starts after the first visible frame. */
 @android.annotation.SuppressLint("ViewConstructor")
 final class StationIntro extends View {
-    final Paint ink=new Paint(Paint.ANTI_ALIAS_FLAG);
-    final Drawable badge;
-    final Typeface font;
-    final ValueAnimator animator=ValueAnimator.ofFloat(0,1);
-    Shader glow;
-    float phase;
-    StationIntro(MainActivity a){
-        super(a);badge=a.getDrawable(R.drawable.ic_brand);font=a.bold;
-        setBackgroundColor(0xff08090e);setContentDescription("Launcher Station. Toque para pular.");
-        setOnClickListener(v->finish());
-        animator.setDuration(1350);
-        animator.setInterpolator(new android.view.animation.LinearInterpolator());
-        animator.addUpdateListener(value->{
-            phase=value.getAnimatedFraction();
-            if(phase>.72f)setAlpha(Math.max(0,(1-phase)/.28f));
-            invalidate();
-            if(phase>=.9999f)finish();
+    private final MainActivity a;
+    private final Drawable emblem;
+    private final Paint p=new Paint(Paint.ANTI_ALIAS_FLAG);
+    private final Paint title=new Paint(Paint.ANTI_ALIAS_FLAG);
+    private final ValueAnimator time=ValueAnimator.ofFloat(0f,1f);
+    private final float[] cloud=new float[168*4];
+    private final RectF arc=new RectF();
+    private Shader sky,bloom,flare,edge;
+    private float phase;
+    private boolean started,done;
+    private int stream;
+    private final Runnable timeout=this::finish;
+    StationIntro(MainActivity host){
+        super(host);a=host;
+        setClickable(true);setContentDescription("Abertura do Launcher Station. Toque para pular.");
+        setOnClickListener(v->finish());setBackgroundColor(0xff030710);
+        emblem=host.getDrawable(R.drawable.ic_brand).mutate();emblem.setTint(0xfff7fbff);
+        title.setTextAlign(Paint.Align.CENTER);title.setColor(Color.WHITE);title.setTypeface(host.regular);
+        title.setLetterSpacing(.32f);title.setTextSize(15f);
+        for(int i=0;i<cloud.length;i+=4){
+            int n=i/4+1;
+            cloud[i]=(float)Math.cos(n*2.39996);
+            cloud[i+1]=(float)Math.sin(n*2.39996);
+            cloud[i+2]=.07f+(n*73%169)/169f;
+            cloud[i+3]=.24f+(n*37%97)/120f;
+        }
+        time.setInterpolator(new LinearInterpolator());time.setDuration(3080);
+        time.addUpdateListener(t->{
+            phase=t.getAnimatedFraction();
+            if(phase>.75f)setAlpha(1-smooth(.75f,1f,phase));
+            if(phase>=1)finish();else invalidate();
         });
     }
-    @Override protected void onSizeChanged(int w,int h,int oldW,int oldH){
-        if(w*h>0)glow=new RadialGradient(w*.5f,h*.47f,h*.96f,new int[]{0xff3b3b46,0xff15161f,0xff08090e},null,Shader.TileMode.CLAMP);
+    private static float smooth(float from,float to,float v){
+        float t=Math.max(0,Math.min(1,(v-from)/(to-from)));return t*t*(3-2*t);
+    }
+    @Override protected void onSizeChanged(int w,int h,int ow,int oh){
+        if(h<1||w<1)return;
+        sky=new RadialGradient(w*.49f,h*.55f,h*1.12f,new int[]{0xff19385d,0xff0b1731,0xff030711,0xff010309},null,Shader.TileMode.CLAMP);
+        bloom=new RadialGradient(0,0,h*.54f,new int[]{0x9ad6f0ff,0x7566bdff,0x374780dd,0x001152bb},new float[]{0,.14f,.43f,1},Shader.TileMode.CLAMP);
+        flare=new RadialGradient(0,0,h*.22f,new int[]{0xfffffff0,0x98ffe9ce,0x00ffbd72},new float[]{0,.18f,1},Shader.TileMode.CLAMP);
+        edge=new LinearGradient(-w*.6f,0,w*.6f,0,new int[]{0x00204099,0x3382ceff,0xffe4fbff,0x4973baff,0x003f58bb},null,Shader.TileMode.CLAMP);
+    }
+    private void light(Canvas c,Shader s,float x,float y,float wx,float wy,float opacity){
+        c.save();c.translate(x,y);c.scale(wx,wy);p.setShader(s);p.setAlpha((int)(255*opacity));
+        float r=getHeight()*.55f;c.drawRect(-r,-r,r,r,p);c.restore();p.setShader(null);
     }
     @Override protected void onDraw(Canvas c){
-        int w=getWidth(),h=getHeight();float u=h/450f;
-        ink.setShader(glow);c.drawPaint(ink);ink.setShader(null);
-        c.translate(w*.5f,h*.48f);c.scale(u,u);
-        float ease=1-.38f*(float)Math.pow(1-Math.min(1,phase*1.8f),3);
-        for(int i=1;i<=72;i++){
-            double angle=i*2.39996;
-            float radius=(32+(i*31)%442)*(.45f+phase*.9f);
-            ink.setColor(i%3==0?0xfffafcff:0xffffd5a0);ink.setAlpha((int)(160*(1-phase)));
-            c.drawCircle((float)Math.cos(angle)*radius*1.5f,(float)Math.sin(angle)*radius,(.55f+i%3*.43f),ink);
+        if(!started&&!done){started=true;post(()->{
+            if(done||!isAttachedToWindow())return;
+            time.start();a.startChime();postDelayed(timeout,3800);
+        });}
+        if(sky==null)return;
+        float w=getWidth(),h=getHeight(),t=phase,unit=h/450f;
+        float wake=smooth(0,.28f,t),rise=smooth(.04f,.66f,t),open=smooth(.17f,.57f,t);
+        float peak=1-Math.min(1,Math.abs(t-.38f)*4);
+        p.setStyle(Paint.Style.FILL);p.setShader(sky);p.setAlpha((int)(255*wake));c.drawPaint(p);p.setShader(null);
+        c.translate(w*.5f,h*.5f);
+        float horizon=h*(.02f+rise*.21f);
+        light(c,bloom,0,horizon,1.8f,.32f+open*.67f,wake*.79f);
+        float lens=w*(.72f-rise*1.44f);
+        light(c,flare,lens,horizon,.84f,.36f,peak*.88f);
+        p.setStyle(Paint.Style.STROKE);p.setShader(edge);
+        for(int i=0;i<14;i++){
+            float y=horizon+i*unit*(1+rise*3.2f);
+            arc.set(-w*.93f,y,w*.93f,y+h*(.87f+rise*.72f));
+            p.setStrokeWidth(unit*(i==0?1.05f:.58f));p.setAlpha((int)(wake*(i==0?200:55-i*3)));
+            c.drawArc(arc,205,130,false,p);
         }
-        ink.setColor(0xffe3dcd1);ink.setStrokeWidth(1.2f);ink.setAlpha((int)(180*ease));
-        c.drawLine(-120*ease,43,120*ease,43,ink);
-        c.save();c.scale(.68f+.32f*ease,.68f+.32f*ease);
-        badge.setBounds(-51,-65,51,37);badge.setAlpha((int)(155+100*ease));badge.draw(c);c.restore();
-        ink.setColor(Color.WHITE);ink.setTextAlign(Paint.Align.CENTER);ink.setTextSize(15);ink.setTypeface(font);
-        ink.setLetterSpacing(.24f);ink.setAlpha((int)(155+100*ease));
-        c.drawText("LAUNCHER STATION",0,76-6*ease,ink);
+        p.setStyle(Paint.Style.FILL);p.setShader(null);
+        for(int j=0;j<cloud.length;j+=4){
+            float z=cloud[j+3],distance=cloud[j+2]*(.40f+t*1.12f);
+            float x=cloud[j]*distance*w*.67f,y=cloud[j+1]*distance*h*.72f;
+            y=horizon*(1-rise)+y*(.15f+rise*.85f)-t*t*h*z*.13f;
+            if(Math.abs(x)<h*.27f&&Math.abs(y)<h*.16f&&open>.3f)continue;
+            p.setColor(j%12==0?0xffffd394:0xffc4ebff);p.setAlpha((int)(wake*z*(165+50*peak)));
+            c.drawCircle(x,y,unit*(.36f+z*z*1.72f),p);
+        }
+        light(c,flare,0,-h*.031f,3.3f,.041f,peak*.84f);
+        c.scale(unit,unit);
+        float scale=.46f+open*.54f+t*.035f;
+        c.save();c.scale(scale,scale);emblem.setBounds(-52,-79,52,25);
+        emblem.setAlpha((int)(255*smooth(.19f,.37f,t)));emblem.draw(c);c.restore();
+        float label=smooth(.29f,.54f,t);title.setAlpha((int)(label*255));
+        c.drawText("LAUNCHER STATION",0,59+(1-label)*10,title);
     }
-    void start(){post(()->{if(isAttachedToWindow()){animator.start();postDelayed(close,1900);}});}
-    private final Runnable close=this::finish;
+    void start(){invalidate();}
+    void soundReady(){
+        if(!done&&started&&phase<.18f&&stream==0&&a.option(InputRules.Option.LAUNCH)==1&&a.option(InputRules.Option.MUTE)==0){
+            float level=a.option(InputRules.Option.LEVEL)*.008f;
+            if(level>0)stream=a.sounds.play(a.bootSound,level,level,2,0,1f);
+        }
+    }
     void finish(){
-        animator.cancel();removeCallbacks(close);
+        if(done)return;
+        done=true;removeCallbacks(timeout);time.cancel();
+        if(stream!=0&&phase<.9f)a.sounds.stop(stream);
         if(getParent() instanceof ViewGroup)((ViewGroup)getParent()).removeView(this);
+        a.opened(this);
     }
     @Override protected void onDetachedFromWindow(){
-        animator.cancel();removeCallbacks(close);super.onDetachedFromWindow();
+        removeCallbacks(timeout);time.cancel();super.onDetachedFromWindow();
     }
 }

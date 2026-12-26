@@ -26,7 +26,44 @@ final class UserScreen extends FrameLayout {
     private float unit;
     private String draft="";
     private EditText name;
-    private TextView error;
+    private TextView error,submit,cancelButton;
+    private ProfileKeys keys;
+    private int cursor;
+    private void openKeys(){
+        if(keys!=null||name==null)return;
+        hideKeyboard();a.input.release();content.setVisibility(INVISIBLE);
+        keys=new ProfileKeys(a,this,name.getText().toString(),unit);
+        addView(keys,new LayoutParams(-1,-1));
+        if(motion){keys.setAlpha(.35f);keys.animate().alpha(1).setDuration(170).start();}
+    }
+    void closeKeys(String value){
+        if(keys==null)return;
+        a.input.release();removeView(keys);keys=null;content.setVisibility(VISIBLE);
+        if(value!=null){
+            name.setText(value);name.setSelection(name.length());
+            submit.requestFocusFromTouch();a.tone(a.tabSound);
+        }else{avatars[icon].requestFocusFromTouch();a.tone(a.backSound);}
+    }
+    private boolean editMove(int code,KeyEvent event){
+        if(edit<0||name==null)return false;
+        View focused=findFocus();
+        if(code<KeyEvent.KEYCODE_DPAD_UP||code>KeyEvent.KEYCODE_DPAD_RIGHT)return false;
+        if(focused==name&&(code==KeyEvent.KEYCODE_DPAD_LEFT||code==KeyEvent.KEYCODE_DPAD_RIGHT))return false;
+        if(event.getAction()!=KeyEvent.ACTION_DOWN)return true;
+        View target;
+        if(focused==submit||focused==cancelButton){
+            target=code==KeyEvent.KEYCODE_DPAD_UP?name:code==KeyEvent.KEYCODE_DPAD_RIGHT?submit:
+                   code==KeyEvent.KEYCODE_DPAD_LEFT?cancelButton:focused;
+        }else if(focused==name)target=code==KeyEvent.KEYCODE_DPAD_UP?avatars[icon]:submit;
+        else{
+            for(int i=0;i<avatars.length;i++)if(focused==avatars[i])cursor=i;
+            if(code==KeyEvent.KEYCODE_DPAD_LEFT||code==KeyEvent.KEYCODE_DPAD_RIGHT)
+                cursor=Math.floorMod(cursor+(code==KeyEvent.KEYCODE_DPAD_LEFT?-1:1),avatars.length);
+            target=code==KeyEvent.KEYCODE_DPAD_DOWN?name:avatars[cursor];
+        }
+        if(target!=null&&target!=focused){target.requestFocusFromTouch();a.tone(a.move);}
+        return true;
+    }
     private final View[] avatars=new View[Players.ICONS];
     private final ImageView[] portraits=new ImageView[Players.MAX+1];
     private final View[] holders=new View[Players.MAX+1];
@@ -54,6 +91,7 @@ final class UserScreen extends FrameLayout {
     @Override protected void onSizeChanged(int w,int h,int oldW,int oldH){
         if(w<=0||h<=0)return;
         width=w;height=h;unit=Math.max(.08f,Math.min(h/450f,w/756f));
+        if(keys!=null)return;
         if(name!=null)draft=name.getText().toString();
         post(()->{if(isAttachedToWindow())drawPage();});
     }
@@ -86,18 +124,24 @@ final class UserScreen extends FrameLayout {
         states.addState(new int[]{},oval(fill,0));v.setBackground(states);
         v.setOnClickListener(view->{a.tone(a.click);onClick.run();});
     }
+    void reveal(){
+        if(!motion||keys!=null)return;
+        content.animate().cancel();content.setScaleX(1.05f);content.setScaleY(1.05f);content.setAlpha(.06f);
+        content.animate().scaleX(1).scaleY(1).translationY(0).alpha(1).setDuration(430)
+            .setInterpolator(new android.view.animation.DecelerateInterpolator(2)).start();
+    }
     private void drawPage(){
         content.removeAllViews();name=null;error=null;
         if(edit<0)chooser();else editor();
         if(motion){
             content.animate().cancel();content.setTranslationY(u(9));content.setAlpha(.1f);
-            content.animate().alpha(1f).translationY(0).setDuration(250).start();
+            content.animate().alpha(1f).scaleX(1).scaleY(1).translationY(0).setDuration(250).start();
         }
     }
     private void chooser(){
         int mid=width/2,center=height/2;
-        text("Boas-vindas ao Launcher Station",26,WHITE,mid,center-u(151),width-u(44),u(42));
-        text("Quem está jogando?",15,GRAY,mid,center-u(116),width-u(44),u(31));
+        text("Quem está jogando?",29,WHITE,mid,center-u(151),width-u(44),u(42));
+        text("Selecione um perfil para continuar",14,GRAY,mid,center-u(116),width-u(44),u(31));
         int first=users.count()<Players.MAX?-1:0;
         int count=users.count()-first;
         int stride=Math.min(u(154),(width-u(42))/count);
@@ -175,7 +219,7 @@ final class UserScreen extends FrameLayout {
         boolean add=edit==users.count();
         int mid=width/2,cy=height/2;
         text(add?"Adicionar usuário":"Editar perfil",26,WHITE,mid,cy-u(173),width-u(44),u(39));
-        text("Escolha seu avatar e um nome para este aparelho.",14,GRAY,mid,cy-u(137),width-u(50),u(30));
+        text("Escolha o avatar. Use ↓ e confirme para abrir o teclado.",14,GRAY,mid,cy-u(137),width-u(50),u(30));
         String[] faces={"Piloto","Gato robô","Astronauta","Tigre","Dragão"};
         for(int i=0;i<Players.ICONS;i++){
             int choice=i;
@@ -185,7 +229,11 @@ final class UserScreen extends FrameLayout {
             FrameLayout holder=new FrameLayout(a);
             holder.addView(face,new LayoutParams(u(73),u(73),Gravity.CENTER));
             place(holder,mid+(i-2)*u(104),cy-u(64),u(85),u(85));
-            action(holder,faces[i],0,()->{icon=choice;markIcon();});
+            action(holder,faces[i],0,()->{icon=choice;cursor=choice;markIcon();});
+            holder.setOnFocusChangeListener((v,on)->{
+                if(on)cursor=choice;
+                v.setBackground(on?oval(0x55bde4ff,0xff86d9ff):null);
+            });
             avatars[i]=holder;
         }
         markIcon();
@@ -208,12 +256,12 @@ final class UserScreen extends FrameLayout {
             public void afterTextChanged(Editable text){}
         });
         TextView cancel=text("Cancelar",14,WHITE,mid-u(88),cy+u(123),u(165),u(42));
-        action(cancel,"Cancelar",0x20ffffff,this::back);
+        cancelButton=cancel;action(cancel,"Cancelar",0x20ffffff,this::back);
         String call=add?"Criar usuário":"Salvar";
-        TextView create=text(call,14,0xff131720,mid+u(88),cy+u(123),u(165),u(42));
+        TextView create=text(call,14,0xff131720,mid+u(88),cy+u(123),u(165),u(42));submit=create;
         create.setShadowLayer(0,0,0,0);action(create,call,WHITE,this::save);
         text("Cada perfil tem seus próprios favoritos, capas e ajustes do launcher.",12.5f,GRAY,mid,cy+u(184),width-u(40),u(25));
-        avatars[icon].requestFocus();
+        cursor=icon;avatars[icon].requestFocus();
     }
     private void markIcon(){
         for(int i=0;i<avatars.length;i++){
@@ -231,11 +279,18 @@ final class UserScreen extends FrameLayout {
         hideKeyboard();a.enter(edit);
     }
     void back(){
+        if(keys!=null){closeKeys(null);return;}
         if(edit>=0){hideKeyboard();edit=-1;focused=users.active;drawPage();}
         else if(canReturn)a.enter(users.active);else a.finish();
     }
     boolean key(KeyEvent event){
+        if(keys!=null)return keys.key(event);
         int code=AccessoryInput.normalize(event.getKeyCode());
+        if(editMove(code,event))return true;
+        if(edit>=0&&name!=null&&code==KeyEvent.KEYCODE_BUTTON_START){
+            if(event.getAction()==KeyEvent.ACTION_DOWN&&event.getRepeatCount()==0)openKeys();
+            return true;
+        }
         boolean pad=code==KeyEvent.KEYCODE_BUTTON_A||code==KeyEvent.KEYCODE_BUTTON_B;
         boolean ok=pad&&(code==KeyEvent.KEYCODE_BUTTON_A)!=(a.option(SWAP)==1);
         boolean cancel=code==KeyEvent.KEYCODE_ESCAPE||(pad&&!ok);
@@ -253,7 +308,7 @@ final class UserScreen extends FrameLayout {
             int pos=first+Math.floorMod(focused-first+(left?-1:1),users.count()-first);
             highlight(pos,true);holders[pos+1].requestFocus();
         }else if(name!=null&&name.hasFocus()){
-            if(ok||code==KeyEvent.KEYCODE_DPAD_CENTER)name.performClick();else save();
+            if(ok||code==KeyEvent.KEYCODE_DPAD_CENTER)openKeys();else save();
         }else{
             View focus=findFocus();
             if(focus!=null&&focus.isClickable())focus.performClick();

@@ -56,6 +56,15 @@ public class PadTest {
             }
             PadRules.Buttons c=PadRules.Buttons.read(b.save());
             for(int n=0;n<6;n++)check(c.find(k+n)==n);
+            PadRules.Buttons more=new PadRules.Buttons(10);
+            for(int n=0;n<10;n++){
+                check(more.put(n,k+n));
+                check(!more.put((n+1)%10,k+n));
+            }
+            PadRules.Buttons extra=PadRules.Buttons.read(more.save(),10);
+            for(int n=0;n<10;n++)check(extra.find(k+n)==n);
+            check(PadRules.Buttons.read(b.save(),10).find(k)==-1);
+            check(PadRules.Buttons.read(more.save()).find(k)==-1);
             check(!c.put(7,0)&&!c.put(-1,k)&&c.find(0)==-1);
         }
         System.out.println("Controle — 24000 cenários, "+assertions+" verificações aprovadas");

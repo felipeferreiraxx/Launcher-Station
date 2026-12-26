@@ -187,10 +187,12 @@ final class StationHome extends FrameLayout {
             else if(h.keyMode)label="← →   Navegar      Enter   Selecionar      Esc   Voltar";
             put(this,text(label,11.6f,PALE,false),edge+u(140),y,w-2*edge-u(343),hh);
         }
-        TextView add=text("Adicionar jogo",12.5f,WHITE,false);
+        boolean files=h.libraryFilter==3&&h.page==1||h.page==2;
+        String addLabel=files?"Explorar arquivos":"Adicionar jogo";
+        TextView add=text(addLabel,12.5f,WHITE,false);
         glyph(add,R.drawable.ic_add,16,WHITE);
-        interactive(add,"Adicionar jogo",0,0,u(10),h::choose);add.setGravity(Gravity.CENTER);
-        put(this,add,w-edge-u(177),y,u(128),hh);
+        interactive(add,addLabel,0,0,u(10),files?h.imports::browse:h::choose);add.setGravity(Gravity.CENTER);
+        put(this,add,w-edge-u(197),y,u(150),hh);
         boolean silent=h.option(MUTE)==1||h.option(LEVEL)==0;
         icon(this,silent?R.drawable.ic_muted:R.drawable.ic_volume,silent?"Ativar som":"Silenciar",
             w-edge-u(34),y,hh,u(18),false,h::toggleSound);
@@ -394,7 +396,8 @@ final class StationHome extends FrameLayout {
             boolean sel=i==at;
             cell.setSelected(sel);
             cell.setAlpha(sel?1f:.94f);
-            if(!motion||i!=at&&i!=old)setSide(cell,sel?big:small);
+            cell.setScaleX(1);cell.setScaleY(1);cell.setTranslationX(0);
+            cell.setPivotX(0);cell.setPivotY(0);setSide(cell,sel?big:small);
         }
         TextView tag=(TextView)caption.getChildAt(0);
         tag.setVisibility(e==null?GONE:VISIBLE);
@@ -403,16 +406,22 @@ final class StationHome extends FrameLayout {
         currentLabel.setText(e==null?label(tool):e.title);
         if(motion&&old>=0&&old!=at){
             FrameLayout before=covers.get(old),after=covers.get(at);
-            int b=before.getLayoutParams().width,a=after.getLayoutParams().width;
+            int first=Math.min(at,old)+1,last=Math.max(at,old);
+            int offset=(old<at?1:-1)*(big-small);
+            float large=big/(float)small,tiny=small/(float)big;
+            before.setScaleX(large);before.setScaleY(large);after.setScaleX(tiny);after.setScaleY(tiny);
+            for(int i=first;i<=last;i++)covers.get(i).setTranslationX(offset);
             focusRing.animate().cancel();focusRing.setAlpha(0);
             caption.setAlpha(0);
             shift=ValueAnimator.ofFloat(0f,1f);
             shift.setInterpolator(new android.view.animation.DecelerateInterpolator(2));
-            shift.setDuration(220);
+            shift.setDuration(205);
             shift.addUpdateListener(v->{
                 float f=(float)v.getAnimatedValue();
-                setSide(before,Math.round(b+(small-b)*f));
-                setSide(after,Math.round(a+(big-a)*f));
+                float shrink=large+(1-large)*f,grow=tiny+(1-tiny)*f;
+                before.setScaleX(shrink);before.setScaleY(shrink);
+                after.setScaleX(grow);after.setScaleY(grow);
+                for(int i=first;i<=last;i++)covers.get(i).setTranslationX(offset*(1-f));
                 syncRing();focusRing.setAlpha(Math.max(0,2*f-1));caption.setAlpha(Math.max(0f,4*f-3));
             });
             shift.start();
@@ -609,7 +618,7 @@ final class StationHome extends FrameLayout {
                 }
                 put(card,text(row[0],17,WHITE,true),u(134),u(11),w-edge*2-u(285),u(33));
                 put(card,text(row[2]+"    •    Android",13,PALE,false),u(134),u(42),u(236),u(23));
-                TextView link=text(match==null?"Google Play":"Jogar",13,WHITE,true);
+                TextView link=text(match==null?(row[1].equals("com.shatteredpixel.shatteredpixeldungeon")?"Play / GitHub":"Google Play"):"Jogar",13,WHITE,true);
                 glyph(link,match==null?R.drawable.ic_bag:R.drawable.ic_play,17,WHITE);
                 put(card,link,w-2*edge-u(126),u(18),u(119),u(45));
             }
@@ -631,11 +640,12 @@ final class StationHome extends FrameLayout {
             center.setOrientation(LinearLayout.VERTICAL);center.setGravity(Gravity.CENTER);
             items.addView(center,new LinearLayout.LayoutParams(-1,visible));
             center.addView(pic(h.libraryFilter==1?R.drawable.ic_heart:R.drawable.ic_library,0xafffffff),new LinearLayout.LayoutParams(u(46),u(46)));
-            TextView msg=text(h.libraryFilter==3?"Importe um arquivo seu em Adicionar jogo.":h.libraryFilter==1?"Nenhum favorito ainda. Use o coração na tela Jogos.":h.libraryFilter==2?"Faltou um jogo? Use Adicionar jogo e escolha o app instalado.":"Nenhum jogo nesta categoria.",15,PALE,false);
+            TextView msg=text(h.libraryFilter==3?"Escolha um jogo local. Para APK, instale o aplicativo primeiro.":h.libraryFilter==1?"Nenhum favorito ainda. Use o coração na tela Jogos.":h.libraryFilter==2?"Faltou um jogo? Use Adicionar jogo e escolha o app instalado.":"Nenhum jogo nesta categoria.",15,PALE,false);
             msg.setGravity(Gravity.CENTER);
             center.addView(msg,new LinearLayout.LayoutParams(-1,u(62)));
-            TextView add=text("Adicionar jogo",14,INK,false);
-            interactive(add,"Adicionar jogo",WHITE,0,u(22),h::choose);
+            boolean file=h.libraryFilter==3;
+            TextView add=text(file?"Importar arquivo":"Adicionar jogo",14,INK,false);
+            interactive(add,file?"Importar arquivo":"Adicionar jogo",WHITE,0,u(22),file?h.imports::browse:h::choose);
             add.setGravity(Gravity.CENTER);center.addView(add,new LinearLayout.LayoutParams(u(160),u(43)));
         }
     }

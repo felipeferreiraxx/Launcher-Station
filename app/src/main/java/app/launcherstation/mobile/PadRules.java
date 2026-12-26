@@ -48,7 +48,9 @@ public final class PadRules {
             "USB  ·  Este Android não informa suporte a USB host (OTG).";
     }
     static final class Buttons {
-        private final int[] slots=new int[6];
+        private final int[] slots;
+        Buttons(){this(6);}
+        Buttons(int size){slots=new int[size];}
         boolean put(int i,int code){
             if(i<0||i>=slots.length||code<=0)return false;
             int old=find(code);
@@ -62,17 +64,18 @@ public final class PadRules {
             for(int i:slots)b.append(i).append(',');
             return b.toString();
         }
-        static Buttons read(String s){
-            Buttons out=new Buttons();
+        static Buttons read(String s){return read(s,6);}
+        static Buttons read(String s,int n){
+            Buttons out=new Buttons(n);
             if(s==null||s.length()>72)return out;
             String[] raw=s.split(",",-1);
-            if(raw.length!=7||!raw[6].isEmpty())return out;
+            if(raw.length!=n+1||!raw[n].isEmpty())return out;
             try{
-                for(int i=0;i<6;i++){
+                for(int i=0;i<n;i++){
                     int value=Integer.parseInt(raw[i]);
-                    if(value!=0&&!out.put(i,value))return new Buttons();
+                    if(value!=0&&!out.put(i,value))return new Buttons(n);
                 }
-            }catch(NumberFormatException ex){return new Buttons();}
+            }catch(NumberFormatException ex){return new Buttons(n);}
             return out;
         }
     }

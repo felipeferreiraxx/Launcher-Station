@@ -2,11 +2,19 @@
 
 Central de jogos para Android 8 ou posterior. Uma interface independente para organizar jogos instalados, com navegação por controle, teclado, mouse e toque. Funciona offline com perfis locais, sem cadastro online.
 
-**Versão 0.9.1-alpha para testes.** Este repositório contém o projeto Android nativo. Ainda não há lançamento oficial nem compatibilidade certificada com aparelhos ou controles. O app abre os jogos Android do usuário. Não emula consoles, não fornece jogos de console e não injeta comandos em outros aplicativos.
+**Versão 0.10.0-alpha para testes.** Este repositório contém o projeto Android nativo. Ainda não há lançamento oficial nem compatibilidade certificada com aparelhos ou controles. O app abre os jogos Android do usuário. Não emula consoles, não fornece jogos de console e não injeta comandos em outros aplicativos.
 
 ## Comece no celular
 
 Abra **Launcher Station** na horizontal. Em **Quem está jogando?**, escolha **Jogador 1** ou **Adicionar usuário**. Escolha um avatar, digite o nome e toque em **Criar usuário**. Use o avatar no canto superior direito para **Trocar usuário**, **Editar perfil** ou ativar a entrada automática no último perfil. Para fechar a tela inicial de seleção, use o botão de energia. Esse botão só fecha o launcher.
+
+### Novidades da versão 0.10
+
+- Para ver a animação novamente, escolha **Configurações → Tela e biblioteca → Ver abertura**. Para a reprodução automática, ative **Animação de abertura** e mantenha a redução de movimento desativada. Um toque ou botão pula a animação.
+- Ao criar ou editar um perfil, desça até o nome e confirme com Cruz ou A. Options ou Start abre o teclado diretamente. Mova o cursor com o direcional, escolha as letras e use **Concluir**. Quadrado apaga, Triângulo insere um espaço, L1 alterna maiúsculas e R1 alterna acentos. Confirme **Criar usuário** para salvar.
+- Em **Configurações → Controle**, use **Testar controle** antes de mapear. O assistente principal indica os dois botões de confirmação e retorno e as quatro direções. O segundo assistente permite atribuir dez botões adicionais. Pule as etapas de gatilhos que só transmitem valores de eixo. Cada assistente substitui o respectivo grupo no último passo.
+- **Explorar → Explorar arquivos** e **Biblioteca → Arquivos → Explorar arquivos** abrem o seletor de documentos. O mesmo botão fica nas configurações de tela e biblioteca. Se o seletor abrir vazio, acesse **Downloads** no menu lateral.
+- Para testar um aplicativo instalado, há **Brawlhalla** no filtro **PS4**. A opção **Livres → Shattered Pixel Dungeon** também apresenta a página de versões no GitHub. Instale o aplicativo pelo Android antes de adicioná-lo. Os arquivos APK e ZIP não são atalhos de jogo.
 
 ### Central
 
@@ -46,7 +54,7 @@ A arte selecionada ocupa a tela durante a transição. Em seguida, o Android abr
 
 ### Adicionar jogos
 
-- **Biblioteca → Instalados** mostra os jogos visíveis do perfil atual e sua contagem. A busca roda ao abrir, ao voltar à tela e quando o Android avisa sobre instalações, atualizações ou remoções. A classificação do Android, os 15 identificadores do catálogo e 12 identificadores adicionais ajudam a reconhecer jogos. Os atalhos de arquivos têm seu próprio filtro.
+- **Biblioteca → Instalados** mostra os jogos visíveis do perfil atual e sua contagem. A busca roda ao abrir, ao voltar à tela e quando o Android avisa sobre instalações, atualizações ou remoções. A classificação do Android, os 16 identificadores do catálogo e 13 identificadores adicionais ajudam a reconhecer jogos. Os atalhos de arquivos têm seu próprio filtro.
 - Em **Adicionar jogo → Escolher app instalado**, procure o nome do app, mesmo que ele esteja fora do catálogo. Use essa opção também para restaurar um jogo oculto. Para refazer a busca, acesse **Configurações → Tela e biblioteca → Atualizar jogos**. Apps sem atividade inicial visível ou em outro perfil podem não aparecer.
 - Em **Adicionar jogo → Importar arquivo de jogo**, escolha um arquivo seu. O launcher cria um atalho local. Para abrir, o Android precisa de outro aplicativo que aceite o tipo do documento. Um programa que só aceita arquivos pelo seu próprio menu pode não aparecer. Um arquivo ISO ou CHD pode exigir recursos adicionais. Arquivos compostos por várias partes não são reunidos pelo launcher.
 - Para excluir o atalho de um arquivo, segure a capa e escolha **Remover atalho**. O original continua no aparelho. Se o documento for movido ou o acesso expirar, importe novamente.

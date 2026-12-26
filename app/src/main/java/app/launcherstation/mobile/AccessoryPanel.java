@@ -217,11 +217,16 @@ final class AccessoryPanel extends FrameLayout {
             tool(buttons,"Testar "+SECTIONS[group].toLowerCase(java.util.Locale.ROOT),R.drawable.ic_tune,()->beginTest());
             tool(buttons,"Restaurar padrão",R.drawable.ic_reset,()->restore(group));
         }else if(group<3)line("Testar "+SECTIONS[group].toLowerCase(java.util.Locale.ROOT),()->beginTest());
-        if(group==0)line("Mapear botões",this::beginMap);
+        if(group==0){
+            line("Mapear botões",this::beginMap);
+            line("Mapear X, Y, L1, R1, L2, R2, Start, Select, L3 e R3",()->beginMap(true));
+        }
         if(group==4){
+            line("Ver abertura",host::previewIntro);
             text(host.scanFailed?"Falha ao buscar aplicativos. Tente atualizar.":"Jogos instalados na biblioteca  ·  "+host.installedCount());
             line("Atualizar jogos",()->{host.closeSettings();host.scan();});
             line("Adicionar jogo que não apareceu",()->{host.closeSettings();host.lookup(true);});
+            line("Explorar arquivos",()->{host.closeSettings();host.imports.browse();});
         }
         for(Option o:Option.values())if(o.group==group)addOption(o);
         if(group<3)line("Abrir Bluetooth do Android",this::bluetooth);
@@ -242,12 +247,13 @@ final class AccessoryPanel extends FrameLayout {
     private void restore(int group){
         prefs.reset(game,group);if(group==0)PadMapping.reset(host.prefs,game);show(group);
     }
-    private void beginMap(){
-        host.input.release();cancelBinding();removeCallbacks(exitOnHold);removeCallbacks(sample);map=new PadMapping(host,game);
+    private void beginMap(){beginMap(false);}
+    private void beginMap(boolean extra){
+        host.input.release();cancelBinding();removeCallbacks(exitOnHold);removeCallbacks(sample);map=new PadMapping(host,game,extra);
         testing=true;usb=null;axes=null;calibration=null;content.removeAllViews();status();
         feedback=host.label(content,map.prompt(),17,0xffa4e8ff);
-        text("Use o mesmo controle. Para o direcional por eixo, pule as setas. Os atalhos só valem no launcher.");
-        text("O novo mapa substitui o anterior após o último passo. Voltar cancela.");
+        text(extra?"Pule os botões que já funcionam e os gatilhos que só enviam movimento.":"Use o mesmo controle. Para o direcional por eixo, pule as setas.");
+        text("Este grupo é salvo no último passo. Voltar cancela.");
         line("Pular este botão",()->{map.skip();nextButton();});
         line("Cancelar",()->show(0));
         body.scrollTo(0,0);
