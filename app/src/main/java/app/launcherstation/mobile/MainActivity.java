@@ -179,7 +179,7 @@ public final class MainActivity extends Activity {
         switch(request){
             case PspStore.CLOUD:psp.result(result,data);break;
             case Album.PICK:album.result(result,data);break;
-            case GameImports.PSP:case GameImports.ART:case GameImports.GAME:
+            case GameImports.PS2:case GameImports.PSP:case GameImports.ART:case GameImports.GAME:
                 imports.result(request,result,data);break;
             default:break;
         }

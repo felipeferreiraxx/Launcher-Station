@@ -15,7 +15,7 @@ final class PspRules {
     static final String LOCAL="station:psp/";
     static String action(boolean linked){return linked?"Jogar":"Baixar da nuvem";}
     static boolean privateCopy(String value){
-        return value!=null&&value.matches("station:psp/[a-f0-9-]{36}[.](iso|cso|pbp)");
+        return value!=null&&value.matches("station:psp/[a-f0-9-]{36}[.](iso|cso|pbp|ps2[.]iso)");
     }
     static boolean allowed(String filename){
         if(ImportRules.title(filename).isEmpty())return false;

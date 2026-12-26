@@ -2,13 +2,18 @@
 
 Central de jogos para Android 8 ou posterior. Uma interface independente para organizar jogos instalados, com navegação por controle, teclado, mouse e toque. Funciona offline com perfis locais, sem cadastro online.
 
-**Versão 0.15.0-alpha para testes.** Este repositório contém o projeto Android nativo. Ainda não há lançamento oficial nem compatibilidade certificada com aparelhos ou controles. O app abre os jogos Android do usuário. Inclui um motor de PSP para dispositivos ARM64 ou x86_64. Nenhum jogo de console acompanha o APK.
+**Versão 0.16.0-alpha para testes.** Este repositório contém o projeto Android nativo. Ainda não há lançamento oficial nem compatibilidade certificada com aparelhos ou controles. O app abre os jogos Android do usuário. Inclui motores de PSP e PS2 (experimental) para dispositivos ARM64 ou x86_64. Nenhum jogo de console acompanha o APK.
 
 ## Comece no celular
 
 Abra **Launcher Station** na horizontal. Em **Quem está jogando?**, escolha **Jogador 1** ou **Adicionar usuário**. Escolha um avatar, digite o nome e toque em **Criar usuário**. Use o avatar no canto superior direito para **Trocar usuário**, **Editar perfil** ou ativar a entrada automática no último perfil. Para fechar a tela inicial de seleção, use o botão de energia. Esse botão só fecha o launcher.
 
-### Instalação pela Biblioteca • 0.15
+### Instalação pela Biblioteca • 0.16
+
+Em **Biblioteca → Todos**, escolha **Instalar** no cartão desejado. Depois do download, abra **Jogar**. Os atalhos são locais por perfil. O instalador confere o tamanho e o SHA-256 de cada jogo gratuito antes de disponibilizá-lo. Os arquivos vêm das publicações dos desenvolvedores, sem espelho no repositório da Station.
+
+- [PSP 2048](https://github.com/ShadowinFlight/PSP2048) tem 144 KiB. Use uma seta para começar. Combine as peças de mesmo valor com as setas, pause com círculo e reinicie com triângulo.
+- [Mars Colony: Project Red](https://github.com/thieffran88/Mars_Colony_Project_Red_PS2) é uma ISO experimental de PS2 de 3,30 MB, com português. O teste no Android emulado chegou à escolha do idioma e não confirmou uma partida. Se os comandos não responderem, volte ao launcher pelo botão Voltar do Android. O título está marcado como teste.
 
 Em **Biblioteca → Todos**, selecione **WebFest → Instalar** para baixar o jogo completo de PSP do [site de James Higgs](https://jum.pdroms.de/PSP/pspprog.html). A versão 1.2 tem 20 fases. O APK não inclui o jogo. O pacote de 655.075 bytes é obtido por HTTPS com a sua ação, sem redirecionamento, e conferido por tamanho e SHA-256 antes da extração. Reserve pelo menos 4 MB no aparelho. Depois de instalado, abra **Jogar** mesmo sem rede.
 
@@ -16,7 +21,7 @@ Use as setas esquerda e direita para mover a nave e X para disparar. Triângulo 
 
 #### Demo separada
 
-Abaixo de **Meus discos de PSP** está **God of War: Chains of Olympus – Battle of Attica**, demonstração de PSP em inglês. A [PlayStation anunciou essa demo](https://blog.playstation.com/2007/09/27/god-of-war-chains-of-olympus-special-edition-demo-disc/). O arquivo vem do [PlayDreamCreate](https://playdreamcreate.com/), catálogo independente citado na [documentação do PPSSPP](https://www.ppsspp.org/docs/getting-started/how-to-get-demos-and-homebrew/).
+Abaixo de **Meus discos** está **God of War: Chains of Olympus – Battle of Attica**, demonstração de PSP em inglês. A [PlayStation anunciou essa demo](https://blog.playstation.com/2007/09/27/god-of-war-chains-of-olympus-special-edition-demo-disc/). O arquivo vem do [PlayDreamCreate](https://playdreamcreate.com/), catálogo independente citado na [documentação do PPSSPP](https://www.ppsspp.org/docs/getting-started/how-to-get-demos-and-homebrew/).
 
 1. Selecione **Instalar demo**. O download de 169 MB começa diretamente no app e pode consumir dados móveis. Reserve 205 MB livres. Mantenha a Station aberta.
 2. Aguarde a verificação e selecione **Jogar demo**. O motor de PSP está integrado. Funciona offline depois da instalação. Em caso de falha, confira a conexão e toque em **Instalar** para recomeçar.
@@ -24,16 +29,20 @@ Abaixo de **Meus discos de PSP** está **God of War: Chains of Olympus – Battl
 
 A Station aceita somente a versão cadastrada do pacote de demonstração UCUS98713 por HTTPS, sem redirecionamentos. Confere a versão do servidor (ETag), os tamanhos, o SHA-256 dos metadados iniciais e do diretório do ZIP, e o CRC32 do arquivo interno durante a transferência. Essas verificações detectam alterações de formato e corrupção. Não representam uma assinatura digital do editor. A instalação usa um arquivo temporário em pasta privada e não instala outro APK. Nenhum jogo é incluído no APK ou neste repositório. A disponibilidade do serviço de terceiros pode mudar.
 
-#### Meus discos de PSP
+#### Meus discos
 
-**Importar ISO ou CSO** lê o identificador de disco e a estrutura PSP da imagem. Aceita ISO e CSO v1 de até 2 GiB. Chains of Olympus e Ghost of Sparta têm cartões próprios para edições reconhecidas. A demo fica separada. Use uma cópia sua de uma fonte confiável. O identificador não garante autenticidade, integridade nem compatibilidade com o motor. Outras imagens com identificador de PSP podem ser adicionadas, inclusive o teste de controle Station Pad (STAT00001).
+**ISO · PS2** solicita acesso de leitura a uma imagem local sua pelo seletor do Android. A Station verifica o diretório raiz ISO 9660, SYSTEM.CNF e BOOT2. O acesso é por vínculo, sem duplicar a ISO. Se o provedor não permitir leitura por posição ou se o arquivo for movido, selecione o arquivo local novamente. Apenas o motor Play! recebe essa imagem. Não há suporte a CHD, BIN, jogos de PS3 ou PS4 nesse botão. Cada título precisa de testes próprios.
+
+**ISO ou CSO · PSP** lê o identificador de disco e a estrutura PSP da imagem. Aceita ISO e CSO v1 de até 2 GiB. Chains of Olympus e Ghost of Sparta têm cartões próprios para edições reconhecidas. A demo fica separada. Use uma cópia sua de uma fonte confiável. O identificador não garante autenticidade, integridade nem compatibilidade com o motor. Outras imagens com identificador de PSP podem ser adicionadas, inclusive o teste de controle Station Pad (STAT00001).
 
 - **Usar arquivo local** vincula sua imagem ISO ou CSO de PSP em modo de leitura, sem duplicá-la quando o provedor oferece acesso direto. Para certos endereços antigos da pasta Downloads, a Station pede confirmação para guardar uma cópia privada. Se mover o original, vincule novamente.
 - **Opções → Baixar minha cópia da nuvem** abre o seletor de documentos do Android. Escolha sua cópia em um provedor já conectado ao aparelho. Mantenha o app aberto enquanto ele copia para o armazenamento privado. O limite é 2 GiB e o app reserva 64 MiB de espaço livre. Cancelar conserva o vínculo anterior. Substituir uma cópia offline remove a anterior da Station. O original fica no provedor.
 - **Jogar** abre o motor integrado. **Opções → Abrir ajustes do PSP** permite conferir a interface sem uma imagem. Os perfis organizam atalhos separados. Os dados do motor e os saves ficam na instalação e são compartilhados entre perfis. Antes de desinstalar ou limpar o app, preserve os arquivos originais. A desinstalação exclui saves e cópias privadas.
 - O teste do cabeçalho distingue os formatos. Não autentica o jogo nem garante que a imagem esteja completa. Use apenas cópias próprias e de procedência conhecida.
 
-#### Motor de terceiros
+#### Motores de terceiros
+
+[Play! 0.72](https://github.com/jpd002/Play-/tree/0.72), de Jean-Philip Desjardins, disponibilizado no [site do desenvolvedor](https://purei.org/downloads/play/stable/0.72/). O script extrai as bibliotecas nativas e a configuração a partir do APK verificado por SHA-256. O código de ligação JNI e a licença estão em [checks/play](checks/play). O motor roda no processo privado :ps2. A Station não inclui BIOS de console. Os controles virtuais de PS2 são digitais, com suporte adicional a eixos via controle físico. A compatibilidade é experimental.
 
 [PPSSPP 1.19.3](https://github.com/hrydgard/ppsspp/tree/v1.19.3) de Henrik Rydgård e colaboradores, [GPL 2.0 ou posterior](https://github.com/hrydgard/ppsspp/blob/v1.19.3/LICENSE.TXT). Esta é uma integração independente. O script [prepare_player.py](checks/prepare_player.py) registra os insumos, hashes SHA-256 e as mudanças no código Java, incluindo armazenamento privado. Os binários nativos e recursos vêm da versão Android do projeto. Os avisos de licença estão em `assets/licenses` no APK. Para obter os fontes nativos e dependências use `git clone --recursive --branch v1.19.3 https://github.com/hrydgard/ppsspp.git`. Veja as [instruções de compilação](https://github.com/hrydgard/ppsspp/wiki/Build-instructions). Antes de redistribuir a versão integrada, revise as licenças e disponibilize o código-fonte correspondente.
 
@@ -147,7 +156,7 @@ O comando de testes cobre 172 mil cenários gerados com sementes fixas e casos d
 
 ## Privacidade e colaboração
 
-O manifesto solicita apenas INTERNET. O download da demo, a área social e funções de rede do motor integrado podem usar essa conexão. A integração não solicita localização, câmera, microfone ou acesso global ao armazenamento. O perfil online só é ativado por uma ação explícita. O serviço recebe o apelido, os convites e as mensagens. Mostrar o jogo aos contatos começa desligado. O seletor do Android concede acesso só aos documentos escolhidos. O atalho retém o acesso de leitura ao arquivo e compartilha a leitura com o aplicativo usado para abri-lo. A lista local não é transmitida. O acesso ao Google Play é uma ação explícita e abre outro aplicativo. Os serviços e jogos externos têm políticas próprias.
+O manifesto solicita apenas INTERNET. Os downloads de jogos e da demo, a área social e funções de rede do motor integrado podem usar essa conexão. A integração não solicita localização, câmera, microfone ou acesso global ao armazenamento. O perfil online só é ativado por uma ação explícita. O serviço recebe o apelido, os convites e as mensagens. Mostrar o jogo aos contatos começa desligado. O seletor do Android concede acesso só aos documentos escolhidos. O atalho retém o acesso de leitura ao arquivo e compartilha a leitura com o aplicativo usado para abri-lo. A lista local não é transmitida. O acesso ao Google Play é uma ação explícita e abre outro aplicativo. Os serviços e jogos externos têm políticas próprias.
 
 Ao relatar bugs, inclua o modelo do aparelho, a versão do Android, o acessório e os passos para reproduzir. Oculte nomes de apps e outras informações particulares nas capturas. Não envie credenciais, chaves, registros pessoais ou relatos de vulnerabilidades em issues públicas.
 

@@ -22,5 +22,10 @@
             android:screenOrientation="sensorLandscape" android:launchMode="singleTask"
             android:taskAffinity="" android:enableOnBackInvokedCallback="false"
             android:configChanges="keyboard|keyboardHidden|navigation|uiMode|orientation|screenSize|screenLayout|smallestScreenSize|density" />
+        <activity android:name="app.launcherstation.mobile.Ps2Player"
+            android:exported="false" android:process=":ps2"
+            android:theme="@android:style/Theme.Material.NoActionBar.Fullscreen"
+            android:screenOrientation="sensorLandscape" android:enableOnBackInvokedCallback="false"
+            android:configChanges="keyboard|keyboardHidden|navigation|uiMode|orientation|screenSize|screenLayout|smallestScreenSize|density" />
     </application>
 </manifest>

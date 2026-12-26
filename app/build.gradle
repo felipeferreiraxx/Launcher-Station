@@ -7,8 +7,8 @@ android {
         applicationId 'app.launcherstation.mobile'
         minSdk 26
         targetSdk 36
-        versionCode 17
-        versionName '0.15.0-alpha'
+        versionCode 18
+        versionName '0.16.0-alpha'
     }
     compileOptions {
         sourceCompatibility JavaVersion.VERSION_17
@@ -29,6 +29,7 @@ dependencies {
 
 def player = tasks.register('prepareStationPlayer', Exec) {
     inputs.file rootProject.file('checks/prepare_player.py')
+    inputs.dir rootProject.file("checks/play")
     outputs.dir layout.buildDirectory.dir('player/generated')
     commandLine 'python3', rootProject.file('checks/prepare_player.py').absolutePath
 }

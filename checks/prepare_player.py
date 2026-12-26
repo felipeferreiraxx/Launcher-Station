@@ -99,3 +99,15 @@ for f in apk.namelist():
 for abi in ('arm64-v8a','x86_64'):
     path='lib/'+abi+'/libppsspp_jni.so'
     write(path,apk.read(path))
+
+# Play! for PS2. Upstream APK is a build input, never installed on the user's device.
+ps2=artifact('play-0.72.apk','https://purei.org/downloads/play/stable/0.72/Play-release.apk',
+    '571aa713aef3f981d23dee85033a21afa6a6167d7822f8fbedf409f8c7110be8')
+for abi in ('arm64-v8a','x86_64'):
+    name='lib/'+abi+'/libPlay.so'
+    write(name,ps2.read(name))
+write('assets/GameConfig.xml',ps2.read('assets/GameConfig.xml'))
+bridge=Path(__file__).resolve().parent/'play'
+write('assets/licenses/Play.txt',(bridge/'LICENSE.txt').read_bytes())
+for f in bridge.glob('*.java'):
+    write('java/com/virtualapplications/play/'+f.name,f.read_bytes())

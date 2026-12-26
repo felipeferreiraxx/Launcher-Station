@@ -62,6 +62,13 @@ def main():
                 expect(pkg.read(lib)[:4]==b'\x7fELF','motor de PSP inválido')
             expect({'assets/licenses/PPSSPP.txt','assets/licenses/Station.txt','assets/compat.ini'}<=files,'recursos do motor ausentes')
             print('Motor integrado, licenças e duas arquiteturas verificadas.')
+        if code>=18:
+            expect(b'Lapp/launcherstation/mobile/Ps2Player;' in dex,'atividade de PS2 ausente')
+            expect({'assets/GameConfig.xml','assets/licenses/Play.txt'}<=files,'recursos de PS2 ausentes')
+            for abi in ('arm64-v8a','x86_64'):
+                expect(pkg.read('lib/'+abi+'/libPlay.so')[:4]==b'\x7fELF','motor PS2 inválido')
+            expect(not any(k.lower().endswith(('.iso','.elf','.pbp')) for k in files),'arquivo de jogo incorporado')
+            print('Motor PS2 e recursos verificados.')
         for cls in ('PairPanel','PairRound','ArcadePanel','ArcadeRules'):
             expect(('Lapp/launcherstation/mobile/'+cls).encode() not in dex,'classe descontinuada '+cls)
         expect(not any(f.lower().endswith(('.cso','.gba','.rom','.iso','.chd','.nes','.bin.game')) for f in files),'jogo incorporado')

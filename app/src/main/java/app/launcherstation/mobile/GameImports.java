@@ -12,11 +12,12 @@ import static app.launcherstation.mobile.MainActivity.Entry;
 /** Only documents explicitly selected in Android's picker. Never installs packages. */
 final class GameImports {
     final MainActivity a;
-    static final int GAME=702, ART=703, PSP=705;
+    static final int GAME=702, ART=703, PSP=705, PS2=710;
     private static final int READ=Intent.FLAG_GRANT_READ_URI_PERMISSION;
     String target="";
     int mode;
     GameImports(MainActivity host){a=host;}
+    void ps2(){target="";mode=0;pick(PS2);}
     void psp(){target="";mode=0;pick(PSP);}
     void browse(){target="";mode=0;pick(GAME);}
     void addMenu(){
@@ -51,7 +52,7 @@ final class GameImports {
         catch(RuntimeException ex){a.tip("Não foi possível abrir o seletor de arquivos.");}
     }
     void result(int request,int code,Intent data){
-        if(code!=Activity.RESULT_OK||data==null||(request!=ART&&request!=GAME&&request!=PSP))return;
+        if(code!=Activity.RESULT_OK||data==null||(request!=ART&&request!=GAME&&request!=PSP&&request!=PS2))return;
         Uri uri=data.getData();
         if(uri==null||!"content".equals(uri.getScheme())||uri.getAuthority()==null){
             a.tip("Escolha um documento no seletor do Android.");return;
@@ -63,7 +64,7 @@ final class GameImports {
             try{
                 if(request==ART){
                     a.art.save(key,uri,slot);refresh(key,"Arte salva no celular");
-                }else addFile(uri,request==PSP);
+                }else addFile(uri,request);
             }catch(IOException|RuntimeException|OutOfMemoryError err){
                 a.runOnUiThread(()->{if(!a.isDestroyed())a.tip(request==ART?
                     "Escolha JPEG, PNG ou WebP de até 12 MB.":"Arquivo incompatível ou sem acesso. Use um jogo local, não um APK.");});
@@ -79,7 +80,8 @@ final class GameImports {
     private void warn(String message){
         a.runOnUiThread(()->{if(!a.isDestroyed())a.tip(message);});
     }
-    private void addFile(Uri uri,boolean psp)throws IOException{
+    private void addFile(Uri uri,int request)throws IOException{
+        boolean psp=request==PSP;
         ContentResolver r=a.getContentResolver();
         String name="";
         try(Cursor cursor=r.query(uri,new String[]{OpenableColumns.DISPLAY_NAME},null,null,null)){
@@ -92,6 +94,14 @@ final class GameImports {
             else if(file.endsWith(".zip"))warn("Extraia o ZIP e escolha o arquivo do jogo, como ISO, CSO ou GBA.");
             else if(file.endsWith(".rsdk"))warn("Configure o Data.rsdk no port do jogo e adicione o app instalado.");
             else warn("Formato incompatível. Escolha um jogo como ISO, CHD, CSO, NES ou GBA.");
+            return;
+        }
+        if(request==PS2){
+            try(android.content.res.AssetFileDescriptor fd=r.openAssetFileDescriptor(uri,"r")){
+                if(fd==null||fd.getStartOffset()!=0||!name.toLowerCase(Locale.ROOT).endsWith(".iso"))throw new IOException();
+                try(FileInputStream stream=fd.createInputStream()){Ps2Disc.validate(stream.getChannel());}
+                save(uri,label+" • PS2","@file.ps2.iso."+UUID.nameUUIDFromBytes(uri.toString().getBytes(java.nio.charset.StandardCharsets.UTF_8)));
+            }catch(IOException ex){warn("Escolha uma ISO local de PS2 com SYSTEM.CNF e BOOT2.");}
             return;
         }
         if(psp&&!PspRules.allowed(name)){warn("Para este jogo, selecione sua cópia de PSP em ISO ou CSO.");return;}
@@ -126,7 +136,7 @@ final class GameImports {
             if(psp&&!previous.isEmpty()&&!previous.equals(uri.toString())&&!a.usedByAnotherPlayer(id,previous))
                 a.psp.release(previous);
             a.selected=id;a.page=0;a.libraryFilter=0;a.scan();
-            a.tip(psp?"PSP na biblioteca • "+label:"Atalho importado. Use um app compatível para jogar.");
+            a.tip(id.startsWith("@file.ps2.")?"PS2 na biblioteca • "+label:psp?"PSP na biblioteca • "+label:"Atalho importado. Use um app compatível para jogar.");
         });
     }
     void collect(List<Entry> entries){
@@ -148,7 +158,7 @@ final class GameImports {
     /** Prepare on the worker. The main thread checks that the ticket is still current. */
     Intent intentFor(Entry e,android.os.CancellationSignal cancel)throws IOException{
         String saved=a.prefs.getString("doc."+e.id,"");
-        if((PspDisc.isDisc(e.id)||PspRules.DEMO.equals(e.id))&&PspRules.privateCopy(saved))
+        if((MarsGame.ID.equals(e.id)||PspDisc.isDisc(e.id)||PspRules.DEMO.equals(e.id))&&PspRules.privateCopy(saved))
             return a.psp.offline(saved);
         Uri u=Uri.parse(saved);
         if(!"content".equals(u.getScheme())||u.getAuthority()==null)throw new IOException();
@@ -162,6 +172,13 @@ final class GameImports {
         }
         cancel.throwIfCanceled();
         Intent intent=new Intent(Intent.ACTION_VIEW).setDataAndType(u,type==null?"application/octet-stream":type).addFlags(READ);
+        if(e.id.startsWith("@file.ps2.iso.")){
+            try(android.content.res.AssetFileDescriptor fd=cr.openAssetFileDescriptor(u,"r",cancel)){
+                if(fd==null||fd.getStartOffset()!=0)throw new IOException();
+                try(FileInputStream in=fd.createInputStream()){Ps2Disc.validate(in.getChannel());}
+            }
+            return new Intent(a,Ps2Player.class).putExtra("game",saved);
+        }
         if(PspDisc.isDisc(e.id))intent.setClassName(a,PspRules.PLAYER);
         return intent;
     }

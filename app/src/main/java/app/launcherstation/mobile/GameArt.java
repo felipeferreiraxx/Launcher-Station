@@ -85,6 +85,8 @@ final class GameArt {
     Bitmap load(Entry e,boolean wide){
         Bitmap result=local(e.id,wide);
         if(result!=null)return wide?result:fit(result,300);
+        if(MarsGame.ID.equals(e.id)||PuzzleGame.ID.equals(e.id))
+            return CardArt.draw(wide?1280:384,wide?640:384,!wide,MarsGame.ID.equals(e.id));
         if(WebFest.ID.equals(e.id))return wide?TunnelArt.draw(1280,640,false):TunnelArt.draw(384,384,true);
         if(PspDisc.CHAINS.equals(e.id))return wide?PspLandscape.drawScene(1280,640,false,"CHAINS OF OLYMPUS"):PspLandscape.drawScene(384,384,true,"CHAINS OF OLYMPUS");
         if(PspRules.DEMO.equals(e.id))return wide?PspLandscape.drawScene(1280,640,false,true):PspLandscape.drawScene(384,384,true,true);
