@@ -76,6 +76,50 @@ public final class StationLab extends Instrumentation {
         }
         line("ART • launch transitions=2000 axis samples=5000");
     }
+    // 152 (length, cursor) combinations, each tested with two kinds of editing.
+    private void cursorMatrix(){
+        int tested=0,atStart=keys;
+        for(int n=1;n<=16;n++){
+            int len=n;
+            ui(()->{
+                ProfileKeys kb=(ProfileKeys)find(a.userScreen,ProfileKeys.class);
+                press(KEYCODE_MOVE_END);
+                int old=kb.value().length();
+                for(int i=0;i<old;i++)press(KEYCODE_BUTTON_X);
+                check(kb.value().isEmpty(),"clear "+len);
+                // Alternate characters to expose a one-position error in either direction.
+                for(int i=0;i<len;i++){
+                    press(KEYCODE_BUTTON_A);
+                    press((i&1)==0?KEYCODE_DPAD_RIGHT:KEYCODE_DPAD_LEFT);
+                }
+                if((len&1)==1)press(KEYCODE_DPAD_LEFT);
+                String base="asasasasasasasas".substring(0,len);
+                check(base.equals(kb.value()),"seed "+len);
+                for(int pos=0;pos<=len;pos++){
+                    press(KEYCODE_MOVE_HOME);
+                    for(int j=0;j<pos;j++)press(KEYCODE_BUTTON_R2);
+                    press(KEYCODE_BUTTON_Y);
+                    String want=len==16?base:base.substring(0,pos)+" "+base.substring(pos);
+                    check(want.equals(kb.value()),"insert "+len+"/"+pos);
+                    if(len<16)press(KEYCODE_BUTTON_X);
+                    check(base.equals(kb.value()),"undo insert "+len+"/"+pos);
+                    press(KEYCODE_FORWARD_DEL);
+                    check((pos==len?base:base.substring(0,pos)+base.substring(pos+1)).equals(kb.value()),"delete "+len+"/"+pos);
+                    if(pos<len){
+                        if((pos&1)==1)press(KEYCODE_DPAD_RIGHT);
+                        press(KEYCODE_BUTTON_A);
+                        if((pos&1)==1)press(KEYCODE_DPAD_LEFT);
+                    }
+                    check(base.equals(kb.value()),"restore "+len+"/"+pos);
+                }
+            });
+            tested+=2*(n+1);
+        }
+        check(tested==304,"matrix");
+        ui(()->{press(KEYCODE_BUTTON_B);check(find(a.userScreen,ProfileKeys.class)==null,"cancel");
+            press(KEYCODE_BUTTON_START);check(find(a.userScreen,ProfileKeys.class)!=null,"reopen");});
+        line("UI • cursor cases="+tested+" commands="+(keys-atStart));
+    }
     private void screen(){
         a=(MainActivity)startActivitySync(new Intent(getTargetContext(),MainActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
         until(()->a.loaded&&a.intro==null&&a.window.getWidth()>0,"home ready");
@@ -87,6 +131,7 @@ public final class StationLab extends Instrumentation {
             press(KEYCODE_BUTTON_START);
             check(find(a.userScreen,ProfileKeys.class)!=null,"open keyboard");
         });
+        if("yes".equals(args.getString("matrix")))cursorMatrix();
         int typing=Integer.parseInt(args.getString("typing","0"));
         for(int offset=0;offset<typing;offset+=40){
             int pairs=Math.min(40,typing-offset);
@@ -124,11 +169,13 @@ public final class StationLab extends Instrumentation {
                 int index=selected(cells);
                 cells.get(index).requestFocusFromTouch();
                 for(int i=0;i<amount;i++){
-                    press(KEYCODE_DPAD_RIGHT);
-                    index=(index+1)%cells.size();
+                    int d=(keys/37%2)==0?1:-1;
+                    press(d>0?KEYCODE_DPAD_RIGHT:KEYCODE_DPAD_LEFT);
+                    index=Math.floorMod(index+d,cells.size());
                     check(selected(cells)==index,"focus "+keys);
                 }
             });
+            if((offset+amount)%400==0)until(()->a.home.ringAligned(),"mid-run selector");
             if((offset+amount)%200==0)line("UI • rail presses="+(offset+amount));
         }
         SystemClock.sleep(1200);
@@ -139,11 +186,11 @@ public final class StationLab extends Instrumentation {
         ui(()->{a.settings();check(a.panel!=null,"settings");});
         capture("settings");
         for(int i=0;i<5;i++){
-            int n=i;ui(()->{a.panel.show(n);check(a.panel.section==n&&a.panel.entries[n].isShown(),"settings "+n);});
+            int n=i;ui(()->{check(a.panel.entries[n].performClick(),"setting click");check(a.panel.section==n&&a.panel.entries[n].isShown(),"settings "+n);});
         }
         ui(()->{a.closeSettings();a.central(0);});
         for(int i=0;i<a.hub.pages.length;i++){
-            int n=i;ui(()->{a.hub.show(n);check(a.hub.section==n&&a.hub.content.getChildCount()>0,"central "+n);});
+            int n=i;ui(()->{check(a.hub.tabs[n].performClick(),"section click");check(a.hub.section==n&&a.hub.content.getChildCount()>0,"central "+n);});
         }
         ui(()->{a.closeCentral();a.tab(1);check(a.page==1,"library");});
         capture("library");
@@ -153,7 +200,23 @@ public final class StationLab extends Instrumentation {
     }
     private void capture(String label){
         if(!"yes".equals(args.getString("screens")))return;
-        SystemClock.sleep(1200);
+        until(()->a.hasWindowFocus()&&a.window.isShown()&&!a.window.isLayoutRequested()&&
+                ("settings".equals(label)?a.panel!=null&&a.panel.getAlpha()>.99f&&a.panel.getWidth()>0:
+                a.hub==null&&a.panel==null&&a.home.isShown()&&a.page==("home".equals(label)?0:1)),"ready "+label);
+        // Wait for rendered frames, not a fixed delay on a potentially slow virtual GPU.
+        for(int pass=0;pass<3;pass++){
+            java.util.concurrent.CountDownLatch done=new java.util.concurrent.CountDownLatch(1);
+            ui(()->{
+                View root=a.window;
+                if(Build.VERSION.SDK_INT>=29&&root.isHardwareAccelerated())
+                    root.getViewTreeObserver().registerFrameCommitCallback(done::countDown);
+                else root.postOnAnimation(()->root.postOnAnimation(done::countDown));
+                root.invalidate();
+            });
+            try{check(done.await(90,java.util.concurrent.TimeUnit.SECONDS),"frame "+label);}
+            catch(InterruptedException ex){throw new AssertionError(ex);}
+        }
+        SystemClock.sleep(250);
         android.graphics.Bitmap picture=getUiAutomation().takeScreenshot();
         check(picture!=null,"capture "+label);
         try(java.io.FileOutputStream dst=getTargetContext().openFileOutput(label+".png",0)){
