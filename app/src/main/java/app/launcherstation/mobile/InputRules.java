@@ -3,6 +3,9 @@ package app.launcherstation.mobile;
 /** All values stored by the menu are validated here before use. */
 public final class InputRules {
     private InputRules() {}
+    public static float volume(int master,int gain,float peak){
+        return Math.min(100,Math.max(0,master))*Math.min(100,Math.max(0,gain))*.0001f*peak;
+    }
     public static final String[] SECTIONS={"Controle","Teclado","Mouse","Som","Tela e biblioteca"};
     public enum Option {
         SWAP(0,"Trocar botões de confirmar e voltar",0,"Não","Sim"),

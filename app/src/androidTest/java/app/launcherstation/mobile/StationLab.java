@@ -34,10 +34,11 @@ public final class StationLab extends Instrumentation {
         do{ui(()->ready[0]=predicate.getAsBoolean());if(ready[0])return;SystemClock.sleep(160);}while(SystemClock.elapsedRealtime()<end);
         throw new AssertionError(label);
     }
-    private void press(int code){
+    private void press(int code){press(code,InputDevice.SOURCE_GAMEPAD);}
+    private void press(int code,int source){
         for(int action:new int[]{ACTION_DOWN,ACTION_UP}){
             long now=SystemClock.uptimeMillis();
-            a.dispatchKeyEvent(new KeyEvent(now,now,action,code,0,0,-1,0,0,InputDevice.SOURCE_GAMEPAD));
+            a.dispatchKeyEvent(new KeyEvent(now,now,action,code,0,0,-1,0,0,source));
         }
         keys++;
     }
@@ -170,13 +171,34 @@ public final class StationLab extends Instrumentation {
                 cells.get(index).requestFocusFromTouch();
                 for(int i=0;i<amount;i++){
                     int d=(keys/37%2)==0?1:-1;
-                    press(d>0?KEYCODE_DPAD_RIGHT:KEYCODE_DPAD_LEFT);
+                    press(d>0?KEYCODE_DPAD_RIGHT:KEYCODE_DPAD_LEFT,keys%4==0?InputDevice.SOURCE_KEYBOARD:InputDevice.SOURCE_GAMEPAD);
                     index=Math.floorMod(index+d,cells.size());
                     check(selected(cells)==index,"focus "+keys);
                 }
             });
             if((offset+amount)%400==0)until(()->a.home.ringAligned(),"mid-run selector");
             if((offset+amount)%200==0)line("UI • rail presses="+(offset+amount));
+        }
+        if("yes".equals(args.getString("matrix"))){
+            for(int i=0;i<10;i++){
+                int direction=(i%2==0?1:-1);
+                SystemClock.sleep(350);
+                ui(()->{
+                    int index=selected(a.home.covers);
+                    MotionEvent.PointerProperties info=new MotionEvent.PointerProperties();
+                    info.id=0;info.toolType=MotionEvent.TOOL_TYPE_MOUSE;
+                    MotionEvent.PointerCoords xy=new MotionEvent.PointerCoords();
+                    xy.setAxisValue(MotionEvent.AXIS_VSCROLL,-direction);
+                    long t=SystemClock.uptimeMillis();
+                    MotionEvent wheel=MotionEvent.obtain(t,t,MotionEvent.ACTION_SCROLL,1,
+                        new MotionEvent.PointerProperties[]{info},new MotionEvent.PointerCoords[]{xy},
+                        0,0,1f,1f,-1,0,InputDevice.SOURCE_MOUSE,0);
+                    try{check(a.dispatchGenericMotionEvent(wheel),"wheel consumed");}
+                    finally{wheel.recycle();}
+                    check(selected(a.home.covers)==Math.floorMod(index+direction,a.home.covers.size()),"wheel focus");
+                });
+            }
+            line("UI • mouse wheel events=10");
         }
         SystemClock.sleep(1200);
         until(()->a.home.ringAligned(),"selector bounds");
@@ -188,9 +210,25 @@ public final class StationLab extends Instrumentation {
         for(int i=0;i<5;i++){
             int n=i;ui(()->{check(a.panel.entries[n].performClick(),"setting click");check(a.panel.section==n&&a.panel.entries[n].isShown(),"settings "+n);});
         }
+        for(int i=0;i<10;i++){
+            int d=i<5?1:-1;
+            ui(()->{
+                int targetSection=Math.floorMod(a.panel.section+d,a.panel.entries.length);
+                press(d>0?KEYCODE_BUTTON_R1:KEYCODE_BUTTON_L1);
+                check(a.panel.section==targetSection,"settings shoulder");
+            });
+        }
         ui(()->{a.closeSettings();a.central(0);});
         for(int i=0;i<a.hub.pages.length;i++){
             int n=i;ui(()->{check(a.hub.tabs[n].performClick(),"section click");check(a.hub.section==n&&a.hub.content.getChildCount()>0,"central "+n);});
+        }
+        for(int i=0;i<20;i++){
+            int d=i<10?1:-1;
+            ui(()->{
+                int targetSection=Math.floorMod(a.hub.section+d,a.hub.tabs.length);
+                press(d>0?KEYCODE_BUTTON_R1:KEYCODE_BUTTON_L1);
+                check(a.hub.section==targetSection&&a.hub.tabs[targetSection].isSelected(),"central shoulder");
+            });
         }
         ui(()->{a.closeCentral();a.tab(1);check(a.page==1,"library");});
         capture("library");
@@ -245,6 +283,35 @@ public final class StationLab extends Instrumentation {
         until(()->a.byId(key)==null&&!a.prefs.contains("doc."+key)&&a.atHome(),"remove");
         check(!file.exists(),"orphan");
         line("UI • synthetic catalog, range resume, queue, integrity failure, local registration and removal verified");
+    }
+    // Optional local check. Only the original diagnostic program from the Station 0.19 kit is accepted.
+    private void pad()throws Exception{
+        java.io.File source=new java.io.File(a.getFilesDir(),"pad.iso");
+        check("a57097399283a6a338ce0824b349a05fa2021211b4288a512d4edd75ad35a559".equals(TransferRules.digest(source)),"diagnostic hash");
+        String key=PspDisc.TEST;
+        try(java.io.FileInputStream in=new java.io.FileInputStream(source)){
+            check(key.equals(new PspDisc(in.getChannel(),"pad.iso").id),"diagnostic id");
+        }
+        check(!a.prefs.contains("doc."+key),"diagnostic already exists");
+        java.io.File folder=new java.io.File(a.getNoBackupFilesDir(),"psp-"+a.players.active);
+        check(folder.isDirectory()||folder.mkdirs(),"diagnostic directory");
+        String filename=UUID.randomUUID()+".iso";
+        java.io.File dest=new java.io.File(folder,filename);
+        java.nio.file.Files.copy(source.toPath(),dest.toPath());
+        int visits=a.journal.visits(key);
+        ui(()->{
+            a.prefs.edit().putString("doc."+key,PspRules.LOCAL+filename).putString("label."+key,"Station Pad")
+              .putBoolean("add."+key,true).apply();a.scan();
+        });
+        until(()->a.hasWindowFocus()&&a.atHome()&&a.byId(key)!=null,"diagnostic discovery");
+        ui(()->a.launch(a.byId(key)));
+        until(()->a.journal.visits(key)>visits,"PSP activity");
+        line("PSP • dispatched. Inspect display and send BACK on the AVD.");
+        until(()->a.atHome()&&a.hasWindowFocus()&&key.equals(a.selected),"diagnostic return");
+        ui(()->a.imports.remove(a.byId(key)));
+        until(()->a.byId(key)==null,"remove diagnostic");
+        check(!dest.exists(),"diagnostic cleanup");
+        line("PSP • return and cleanup verified");
     }
     private void gameCycle(){
         String fixture=getContext().getPackageName();
@@ -304,7 +371,7 @@ public final class StationLab extends Instrumentation {
         Bundle b=new Bundle();
         try{
             line("API "+Build.VERSION.SDK_INT+" "+Build.MODEL);
-            rules();screen();gameCycle();mediaTest();
+            rules();screen();if("yes".equals(args.getString("pad")))pad();else{gameCycle();mediaTest();}
             long end=SystemClock.elapsedRealtime()+1000L*Integer.parseInt(args.getString("soak","0"));
             int loops=0;
             while(SystemClock.elapsedRealtime()<end){

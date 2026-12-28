@@ -99,7 +99,7 @@ final class StationIntro extends View {
     void start(){invalidate();}
     void soundReady(){
         if(!done&&started&&phase<.18f&&stream==0&&a.option(InputRules.Option.LAUNCH)==1&&a.option(InputRules.Option.MUTE)==0){
-            float level=a.option(InputRules.Option.LEVEL)*.0001f*a.option(InputRules.Option.BOOT_GAIN);
+            float level=InputRules.volume(a.option(InputRules.Option.LEVEL),a.option(InputRules.Option.BOOT_GAIN),1f);
             if(level>0)stream=a.sounds.play(a.bootSound,level,level,2,0,1f);
         }
     }

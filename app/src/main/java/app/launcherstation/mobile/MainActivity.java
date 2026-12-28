@@ -349,9 +349,8 @@ public final class MainActivity extends Activity {
             lastMove=now;
         }
         if(option(MUTE)==1 || ((id==move||id==tabSound) && option(NAV)==0))return;
-        float v=option(LEVEL)*(id==move?.0056f:.0076f);
-        if(id==gameSound)v*=option(GAME_GAIN)/100f;
-        if(id==starSound)v*=option(AWARD_GAIN)/100f;
+        int gain=id==gameSound?option(GAME_GAIN):id==starSound?option(AWARD_GAIN):id==bootSound?option(BOOT_GAIN):100;
+        float v=InputRules.volume(option(LEVEL),gain,id==move?.56f:id==bootSound?1f:.76f);
         if(v>0)sounds.play(id,v,v,1,0,soundRate());
     }
     void tip(String text){Toast.makeText(this,text,Toast.LENGTH_SHORT).show();}

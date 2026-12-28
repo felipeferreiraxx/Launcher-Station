@@ -17,7 +17,14 @@ case "$api" in
 esac
 test -w /dev/kvm
 image="system-images;android-$api;google_apis;x86_64"
-sdkmanager "$image" "platforms;android-36" "build-tools;35.0.0" "platform-tools" "emulator"
+packages=("$image" "platforms;android-36" "build-tools;35.0.0")
+if ! command -v emulator >/dev/null; then packages+=("emulator"); fi
+if ! command -v adb >/dev/null; then packages+=("platform-tools"); fi
+for attempt in 1 2 3; do
+  if sdkmanager "${packages[@]}"; then break; fi
+  if [[ "$attempt" == 3 ]]; then exit 1; fi
+  sleep 10
+done
 gradle --no-daemon -PstationOrigin=https://catalog.invalid :app:assembleDebug :app:assembleDebugAndroidTest
 export ANDROID_AVD_HOME="$(mktemp -d)" ANDROID_SERIAL=emulator-5580
 out="app/build/reports/station/$ANDROID_SERIAL"
@@ -53,6 +60,8 @@ for _ in {1..120}; do
   sleep 2
 done
 adb shell input keyevent 82
+# A newly provisioned image may put Android's fullscreen coaching overlay above the app.
+adb shell settings put secure immersive_mode_confirmations confirmed
 adb shell wm size | tee "$out/display.txt"
 adb shell wm density | tee -a "$out/display.txt"
 grep -F "$res" "$out/display.txt"

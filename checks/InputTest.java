@@ -8,6 +8,9 @@ class InputTest {
         count++;
     }
     public static void main(String[] args){
+        for(float peak:new float[]{.56f,.76f,1f})for(int master=0;master<=100;master++)
+            for(int gain=0;gain<=100;gain++)check(Math.abs(volume(master,gain,peak)-master/100d*gain/100d*peak)<1e-6);
+        check(volume(-1,80,1)==0&&volume(101,101,1)==1);
         check(direction(.34f,0,35)==0);
         check(direction(.35f,0,35)==1);
         check(direction(-.35f,0,35)==-1);

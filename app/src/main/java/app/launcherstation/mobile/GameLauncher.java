@@ -85,7 +85,8 @@ final class GameLauncher {
     }
     private void playSound(){
         if(a.option(GAME_AUDIO)==1&&a.option(MUTE)==0&&a.option(LEVEL)>0){
-            float v=a.option(LEVEL)*.0076f;
+            float v=InputRules.volume(a.option(LEVEL),a.option(GAME_GAIN),.76f);
+            if(v<=0)return;
             stream=a.sounds.play(a.gameSound,v,v,1,0,a.soundRate());
         }
     }
