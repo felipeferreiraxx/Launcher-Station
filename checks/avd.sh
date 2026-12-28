@@ -16,6 +16,14 @@ case "$api" in
   *) exit 2 ;;
 esac
 test -w /dev/kvm
+# Select the GLES backend independently of guest display dimensions.
+case "$api" in
+  34|36) default_gpu=swangle ;;
+  *) default_gpu=swiftshader ;;
+esac
+gpu=${STATION_GPU:-$default_gpu}
+case "$gpu" in swiftshader|swangle|lavapipe|host|software) ;; *) exit 2 ;; esac
+echo "API $api, $res, $density dpi, $ram MiB, GPU $gpu"
 image="system-images;android-$api;google_apis;x86_64"
 packages=("$image" "platforms;android-36" "build-tools;35.0.0")
 if ! command -v emulator >/dev/null; then packages+=("emulator"); fi
@@ -40,9 +48,9 @@ hw.ramSize=$ram
 skin.name=$res
 skin.path=$res
 hw.gpu.enabled=yes
-hw.gpu.mode=swiftshader
+hw.gpu.mode=$gpu
 EOF
-emulator @station -port 5580 -accel on -no-window -no-boot-anim -no-audio -no-snapshot -gpu swiftshader -feature -Vulkan -cores 2 -memory "$ram" > "$out/avd.log" 2>&1 &
+emulator @station -port 5580 -accel on -no-window -no-boot-anim -no-audio -no-snapshot -gpu "$gpu" -feature -Vulkan -cores 2 -memory "$ram" > "$out/avd.log" 2>&1 &
 pid=$!
 cleanup() {
   if [ "$?" != 0 ]; then
@@ -87,6 +95,6 @@ grep -F "installed game detected" "$out/device.txt"
 grep -F "synthetic catalog" "$out/device.txt"
 if [[ "${SOAK:-0}" == 0 ]]; then
   adb logcat -d -s StationFixture | tee "$out/game-cycle.txt"
-test "$(grep -c 'fixture created' "$out/game-cycle.txt")" = 1
+  test "$(grep -c 'fixture created' "$out/game-cycle.txt")" = 1
 fi
 if grep -F 'app.launcherstation.mobile' "$out/events.log"; then exit 1; fi

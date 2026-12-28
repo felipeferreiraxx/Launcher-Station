@@ -2,12 +2,12 @@ name: Station Android Lab
 on:
   push:
     branches: [feature/station-launcher-2.0]
-    paths: ['.github/workflows/avd.yml', 'checks/avd.sh']
+    paths: ['app/src/main/**', 'app/build.gradle']
   workflow_dispatch:
 permissions:
   contents: read
 concurrency:
-  group: station-avd-native-${{ github.ref }}
+  group: station-avd-full-${{ github.ref }}
   cancel-in-progress: true
 jobs:
   emulator:
