@@ -33,3 +33,11 @@ As capturas e os registros ficam em app/build/reports/station. Confira a resolu�
 - Exercitar direcional, analógicos, botões, gatilhos, desconexão e reconexão por Bluetooth e USB direto e por hub. Repetir com mouse e teclado.
 - Testar DeX, HDMI, tela interna, chamada recebida, bloqueio, bateria baixa, pressão de memória e mudança de tela com downloads pendentes.
 - Testar jogos nativos e cópias próprias autorizadas. Conferir inicialização, áudio, progresso, encerramento e retorno ao cartão. Separar resultado por modelo e jogo.
+
+## Diagnóstico local de PSP
+
+Em emulador limpo com as duas compilações debug instaladas, defina ANDROID_SERIAL e execute bash checks/pad.sh seguido do caminho da imagem de diagnóstico do kit 0.19. O script confere o hash antes de copiar. Observe a imagem na tela e envie o comando Voltar enquanto a instrumentação aguarda. Confira a linha de retorno e o resultado final. O script está restrito ao emulador.
+
+## Renderização dos dispositivos virtuais
+
+Nas APIs 34, 35 e 36 o processo do emulador apresentou falha de segmentação com o renderizador inicial. As mesmas dimensões e o mesmo cliente passaram com o backend swangle. Este é o padrão do laboratório para esses três casos. Nos demais níveis o padrão é swiftshader. A alteração é exclusiva das máquinas de teste.

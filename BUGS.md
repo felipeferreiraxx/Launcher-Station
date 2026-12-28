@@ -21,3 +21,7 @@
 - Diagnosticar qualquer retorno inesperado em cada jogo com mídia autorizada e versão conhecida.
 - Validar entrega de arquivos grandes com rede interrompida em um ambiente equivalente ao de produção.
 - Os dados do pacote de controle 0.19 ficam no pacote antigo. A migração para outro pacote ainda exige um caminho de exportação autorizado.
+
+## Repetições verificadas
+
+As quedas do processo do emulador nas APIs 34, 35 e 36 foram reproduzidas com o backend swiftshader. A nova execução com swangle completou os testes de interface e transferência nas três APIs. O erro de instalação do SDK de API 29 também foi retestado com êxito. Verifique o resultado de cada job individual em execuções mistas.
