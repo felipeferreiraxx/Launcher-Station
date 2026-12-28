@@ -1,0 +1,13 @@
+# Station • continuação
+
+A branch feature/station-launcher-2.0 deriva da série 0.19. A versão de desenvolvimento usa código 22, Android 8 ou superior, interface em português e perfis locais. O primeiro alvo físico é o Galaxy S20 FE em tela horizontal com controle Bluetooth, USB por hub e saída de vídeo. O Android e os jogos externos mantêm o controle das respectivas tarefas e dos próprios dados.
+
+Veja o log da branch para obter o último commit. A revisão de um relatório pode ser anterior à revisão do próprio documento. Não confunda a compilação diagnóstica com a variante apta para distribuição.
+
+- O código da interface fica em app/src/main/java/app/launcherstation/mobile. Consulte ARQUITETURA.md para o mapa das classes.
+- Os recursos ficam em app/src/main/res. Os motores são preparados por checks/prepare_player.py.
+- O laboratório Android em app/src/androidTest inclui um pacote separado para testar detecção e retorno. Use checks/avd.sh em ambiente descartável.
+- Os testes locais e as etapas de geração estão em TESTES.md. Os limites de validação estão em PENDENCIAS.md.
+- A publicação depende de validar a assinatura e a preservação das instalações de teste. Não substitua o material de assinatura existente sem planejamento.
+
+Toda funcionalidade de biblioteca deve manter o uso local disponível quando o catálogo remoto estiver inacessível.

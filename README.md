@@ -2,14 +2,20 @@
 
 Central de jogos para Android 8 ou posterior. Uma interface independente para organizar jogos instalados, com navegação por controle, teclado, mouse e toque. Funciona offline com perfis locais, sem cadastro online.
 
-**Versão 0.19.0-alpha para testes.** Este repositório contém o projeto Android nativo. Ainda não há lançamento oficial nem compatibilidade certificada com aparelhos ou controles. O app abre os jogos Android do usuário. Inclui motores de PSP e PS2 (experimental) para dispositivos ARM64 ou x86_64. Nenhum jogo de console acompanha o APK.
+**Versão 2.0.0-dev em validação.** Este repositório contém o projeto Android nativo. Ainda não há lançamento oficial nem compatibilidade certificada com aparelhos ou controles. O app abre os jogos Android do usuário. Inclui motores de PSP e PS2 (experimental) para dispositivos ARM64 ou x86_64. Nenhum jogo de console acompanha o APK.
+
+## Piloto 2.0
+
+A interface abre na horizontal, com perfis locais e navegação por toque, controle, teclado e mouse. Em **Central → Sistema**, teste o ritmo das animações e ajuste a qualidade de efeitos. **TV e controles** inclui um modo de tela externa. O painel de downloads organiza uma fila por perfil quando houver catálogo configurado.
+
+Para desenvolvimento, consulte [arquitetura](ARQUITETURA.md), [testes](TESTES.md), [desempenho](DESEMPENHO.md), [segurança](SEGURANCA.md) e [pendências](PENDENCIAS.md). O piloto não é uma atualização direta do pacote de controle 0.19. Preserve a instalação existente.
 
 ## Mudanças em 0.19
 
 - A opção **ISO/RAR · PS2** também recebe um RAR com uma única imagem de PS2 de até 5 GiB. O conteúdo é lido em processo isolado e o registro de inicialização é conferido. O cartão específico de Infinite World continua exigindo a edição correspondente.
 - A cópia de PSP iniciada em um perfil é descartada se esse perfil deixar de ser o ativo durante a importação.
 - O SHA-256 da edição v0.02 de Racing é verificado na instalação e de novo antes de abrir seus scripts.
-- Os downloads feitos no navegador são importados pelo seletor do Android. O catálogo próprio do site ainda não está integrado ao instalador nativo.
+- Os downloads feitos no navegador são importados pelo seletor do Android. A integração nativa opcional foi adicionada no piloto 2.0.
 
 ## Comece no celular
 
@@ -95,8 +101,6 @@ Abra **Central** ao lado de **Explorar**, pelo cartão da tela inicial ou pelo *
 - **Capturas** vincula até 64 imagens e vídeos por perfil. Escolha o jogo e o arquivo no seletor do Android. A mídia fica onde está e abre em um visualizador externo. Se perder o acesso, desvincule e selecione de novo.
 - **Desempenho** consulta a carga e a temperatura da bateria, a RAM disponível e o espaço interno do Android. Os valores dependem do aparelho.
 - **TV e controles** amplia os alvos da fileira e ajusta as margens. A saída HDMI ou DeX depende do dispositivo. Para testar desvio, mova e solte os dois analógicos. Deixe o controle em repouso por 1,5 s. O botão **Aplicar zona sugerida** ajusta a zona morta de navegação. A sugestão é indicativa e não altera a calibração do Android ou do jogo.
-- **Amigos** permite convites e recados entre perfis do aparelho. O perfil convidado aceita ou recusa. Cada dupla guarda até 30 recados, visíveis a quem abrir esses perfis. Compartilhar o último jogo é opcional. Desfazer a amizade remove os recados dos dois.
-- **Amigos online** vem inativo. A versão pública não inclui um serviço hospedado. O administrador de uma instância compatível pode configurar o domínio HTTPS. Use apenas um serviço de confiança. O perfil online é específico da instalação e não oferece recuperação após limpar os dados. Os recados online não têm criptografia de ponta a ponta.
 
 ### Perfis locais
 
@@ -185,7 +189,7 @@ O comando de testes cobre 172 mil cenários gerados com sementes fixas e casos d
 
 ## Privacidade e colaboração
 
-O manifesto solicita apenas INTERNET. Os downloads de jogos e da demo, a área social e funções de rede do motor integrado podem usar essa conexão. A integração não solicita localização, câmera, microfone ou acesso global ao armazenamento. O perfil online só é ativado por uma ação explícita. O serviço recebe o apelido, os convites e as mensagens. Mostrar o jogo aos contatos começa desligado. O seletor do Android concede acesso só aos documentos escolhidos. O atalho retém o acesso de leitura ao arquivo e compartilha a leitura com o aplicativo usado para abri-lo. A lista local não é transmitida. O acesso ao Google Play é uma ação explícita e abre outro aplicativo. Os serviços e jogos externos têm políticas próprias.
+O manifesto solicita apenas INTERNET. Os downloads de jogos e da demo, o catálogo configurado e funções de rede do motor integrado podem usar essa conexão. A integração não solicita localização, câmera, microfone ou acesso global ao armazenamento. O perfil online só é ativado por uma ação explícita. O serviço recebe o apelido, os convites e as mensagens. Mostrar o jogo aos contatos começa desligado. O seletor do Android concede acesso só aos documentos escolhidos. O atalho retém o acesso de leitura ao arquivo e compartilha a leitura com o aplicativo usado para abri-lo. A lista local não é transmitida. O acesso ao Google Play é uma ação explícita e abre outro aplicativo. Os serviços e jogos externos têm políticas próprias.
 
 Ao relatar bugs, inclua o modelo do aparelho, a versão do Android, o acessório e os passos para reproduzir. Oculte nomes de apps e outras informações particulares nas capturas. Não envie credenciais, chaves, registros pessoais ou relatos de vulnerabilidades em issues públicas.
 
