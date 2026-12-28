@@ -13,6 +13,7 @@ final class StationIntro extends View {
     private final Paint p=new Paint(Paint.ANTI_ALIAS_FLAG);
     private final Paint title=new Paint(Paint.ANTI_ALIAS_FLAG);
     private final ValueAnimator time=ValueAnimator.ofFloat(0f,1f);
+    private final int particles;
     private final float[] cloud=new float[168*4];
     private final RectF arc=new RectF();
     private Shader sky,bloom,flare,edge;
@@ -34,7 +35,8 @@ final class StationIntro extends View {
             cloud[i+2]=.07f+(n*73%169)/169f;
             cloud[i+3]=.24f+(n*37%97)/120f;
         }
-        time.setInterpolator(new LinearInterpolator());time.setDuration(3080);
+        particles=a.option(InputRules.Option.DUST)==0?0:a.option(InputRules.Option.DUST)==1?448:cloud.length;
+        time.setInterpolator(new LinearInterpolator());time.setDuration(a.option(InputRules.Option.INTRO)==2?1050:3080);
         time.addUpdateListener(t->{
             phase=t.getAnimatedFraction();
             if(phase>.75f)setAlpha(1-smooth(.75f,1f,phase));
@@ -78,7 +80,7 @@ final class StationIntro extends View {
             c.drawArc(arc,205,130,false,p);
         }
         p.setStyle(Paint.Style.FILL);p.setShader(null);
-        for(int j=0;j<cloud.length;j+=4){
+        for(int j=0;j<particles;j+=4){
             float z=cloud[j+3],distance=cloud[j+2]*(.40f+t*1.12f);
             float x=cloud[j]*distance*w*.67f,y=cloud[j+1]*distance*h*.72f;
             y=horizon*(1-rise)+y*(.15f+rise*.85f)-t*t*h*z*.13f;
@@ -97,14 +99,14 @@ final class StationIntro extends View {
     void start(){invalidate();}
     void soundReady(){
         if(!done&&started&&phase<.18f&&stream==0&&a.option(InputRules.Option.LAUNCH)==1&&a.option(InputRules.Option.MUTE)==0){
-            float level=a.option(InputRules.Option.LEVEL)*.008f;
+            float level=a.option(InputRules.Option.LEVEL)*.0001f*a.option(InputRules.Option.BOOT_GAIN);
             if(level>0)stream=a.sounds.play(a.bootSound,level,level,2,0,1f);
         }
     }
     void finish(){
         if(done)return;
         done=true;removeCallbacks(timeout);time.cancel();
-        if(stream!=0&&phase<.9f)a.sounds.stop(stream);
+        if(stream!=0&&(phase<.9f||a.option(InputRules.Option.INTRO)==2))a.sounds.stop(stream);
         if(getParent() instanceof ViewGroup)((ViewGroup)getParent()).removeView(this);
         a.opened(this);
     }

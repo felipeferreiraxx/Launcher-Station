@@ -17,7 +17,7 @@ import java.util.concurrent.*;
 import static app.launcherstation.mobile.LibraryRules.*;
 import static app.launcherstation.mobile.InputRules.Option.*;
 
-/** Local profiles and optional friends. All package discovery stays on the device. */
+/** Local profiles. All package discovery stays on the device. */
 public final class MainActivity extends Activity {
     private static final int WHITE=0xfff6faff, MUTED=0xffc6d8eb, ICE=0xfff5f7fb;
     private static final String[] profiles={"Toque", "Controle", "Teclado", "Mouse"};
@@ -53,8 +53,7 @@ public final class MainActivity extends Activity {
     Journal journal;
     Hub hub;
     Ambience ambience;
-    Friends friends;
-    LocalFriends localFriends;
+    LivingRoom room;
     Album album;
     View dim;
     int wallpaper(){return new int[]{R.drawable.horizon,R.drawable.horizon,R.drawable.ambient,R.drawable.wave}[option(WALL)];}
@@ -118,7 +117,7 @@ public final class MainActivity extends Activity {
         boolean changed=state!=null&&state.getInt("player",0)!=players.active;
         if(changed)state=new Bundle();
         controls=new ControlPrefs(prefs);
-        controls.retireBuiltins();journal=new Journal(this);album=new Album(this);friends=new Friends(this);localFriends=new LocalFriends(this);
+        controls.retireBuiltins();journal=new Journal(this);album=new Album(this);room=new LivingRoom(this);
         selected=prefs.getString("last","");
         if(state!=null){selected=state.getString("selected",""); page=Math.max(0,Math.min(2,state.getInt("page")));
             libraryFilter=Math.max(0,Math.min(3,state.getInt("libraryFilter")));
@@ -130,7 +129,7 @@ public final class MainActivity extends Activity {
         backSound=sounds.load(this,R.raw.back,1);
         starSound=sounds.load(this,R.raw.favorite,1);
         tabSound=sounds.load(this,R.raw.tab,1);
-        boolean splash=state==null&&option(INTRO)==1&&option(REDUCE)==0&&android.animation.ValueAnimator.areAnimatorsEnabled();
+        boolean splash=state==null&&option(INTRO)!=0&&option(REDUCE)==0&&android.animation.ValueAnimator.areAnimatorsEnabled();
         sounds.setOnLoadCompleteListener((pool,id,status)->{
             if(id==bootSound&&status==0&&!isDestroyed()){chimeLoaded=true;startChime();}
         });
@@ -204,10 +203,10 @@ public final class MainActivity extends Activity {
     @Override protected void onPause(){
         if(intro!=null)intro.finish();
         if(editor!=null)editor.cancel();
-        skipped=-1;ambience.awake(false);launcher.pause();input.release();super.onPause();
+        room.pause();skipped=-1;ambience.awake(false);launcher.pause();input.release();super.onPause();
     }
     @Override protected void onStop(){launcher.stop();watch.stop();input.stop();super.onStop();}
-    @Override protected void onResume(){super.onResume();input.release();input.refresh();immersive();launcher.resume();journal.returned();friends.returned();ambience.awake(true);scan();}
+    @Override protected void onResume(){super.onResume();input.release();input.refresh();immersive();launcher.resume();journal.returned();room.resume();ambience.awake(true);scan();}
     boolean atHome(){return hub==null&&!launcher.busy()&&userScreen==null&&!switching&&panel==null&&page==0&&(dialog==null||!dialog.isShowing());}
     void changeScene(Entry item,boolean animate){
         if(option(WALL)!=0)item=null;
@@ -267,7 +266,7 @@ public final class MainActivity extends Activity {
     }
     @Override protected void onDestroy(){
         imports.own.cancel();psp.cancel();
-        launcher.stop();friends.shutdown();
+        launcher.stop();room.catalog.stop();room.pause();
         if(dialog!=null)dialog.dismiss();
         if(releaseBack!=null){releaseBack.run();releaseBack=null;}
         input.release();revision++;sceneTicket++; images.shutdownNow();worker.shutdownNow(); sounds.release(); super.onDestroy();
@@ -316,6 +315,8 @@ public final class MainActivity extends Activity {
             if(e.id.equals(selected))kept=true;
         }
         if(!loaded)return;
+        if(journal.saving())games.sort(Comparator.comparingLong((Entry e)->journal.last(e.id)).reversed());
+        games.sort(Comparator.comparingInt(e->flag("pin.",e.id)?0:1));
         String old=selected;
         selected=resolve(old,kept,games.isEmpty()?"":games.get(0).id);
         if(!old.equals(selected)&&!scanFailed&&prefs.contains("last")){
@@ -334,11 +335,23 @@ public final class MainActivity extends Activity {
     Entry current(){for(Entry e:games)if(e.id.equals(selected))return e;return null;}
     boolean flag(String prefix,String id){return prefs.getBoolean(prefix+id,false);}
     int option(InputRules.Option key){
+        if(room!=null){
+            if(key==TV&&room.dock&&controls.get("",DOCK)==1)return 1;
+            if(key==REDUCE&&room.economy())return 1;
+        }
         return controls.get(panel!=null?panel.game:page!=2&&!games.isEmpty()?selected:"",key);
     }
+    private long lastMove;
     void tone(int id){
+        if(id==move){
+            long now=SystemClock.uptimeMillis();
+            if(now-lastMove<54)return;
+            lastMove=now;
+        }
         if(option(MUTE)==1 || ((id==move||id==tabSound) && option(NAV)==0))return;
         float v=option(LEVEL)*(id==move?.0056f:.0076f);
+        if(id==gameSound)v*=option(GAME_GAIN)/100f;
+        if(id==starSound)v*=option(AWARD_GAIN)/100f;
         if(v>0)sounds.play(id,v,v,1,0,soundRate());
     }
     void tip(String text){Toast.makeText(this,text,Toast.LENGTH_SHORT).show();}
@@ -526,6 +539,7 @@ public final class MainActivity extends Activity {
             catch(ActivityNotFoundException|SecurityException ignored){tip("Google Play indisponível.");}
         }
     }
+    @Override public void onUserInteraction(){super.onUserInteraction();if(room!=null)room.interact();}
     boolean step(int delta){
         if(!atHome())return false;
         return home.advance(delta);
@@ -564,6 +578,7 @@ public final class MainActivity extends Activity {
         if(next!=null&&next!=current&&next.isShown()&&next.isEnabled())next.requestFocusFromTouch();
     }
     @Override public boolean dispatchKeyEvent(KeyEvent k){
+        if(room!=null&&room.key(k))return true;
         k=PadMapping.translate(this,k,getCurrentFocus());
         if(k.getKeyCode()==skipped){
             if(k.getAction()==KeyEvent.ACTION_UP){skipped=-1;return true;}
@@ -584,10 +599,12 @@ public final class MainActivity extends Activity {
         return input.key(k)||super.dispatchKeyEvent(k);
     }
     @Override public boolean dispatchTouchEvent(MotionEvent e){
+        if(room!=null&&room.touch(e))return true;
         if(panel!=null&&e.isFromSource(InputDevice.SOURCE_MOUSE))panel.motion(e);
         return super.dispatchTouchEvent(e);
     }
     @Override public boolean dispatchGenericMotionEvent(MotionEvent e){
+        if(room!=null&&room.motion(e))return true;
         if(launcher.busy()||switching||intro!=null)return true;
         if(hub!=null&&!AccessoryInput.padMotion(e))return super.dispatchGenericMotionEvent(e);
         return input.motion(e)||super.dispatchGenericMotionEvent(e);

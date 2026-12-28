@@ -44,7 +44,7 @@ final class StationHome extends FrameLayout {
     private boolean pending=true;
     private LinearLayout caption;
     private TextView currentLabel;
-    private int drawToken;
+    private int drawToken,selectionRevision;
     private TextView play;
     StationHome(MainActivity a){
         super(a);h=a;feature=new FrameLayout(a);
@@ -105,13 +105,18 @@ final class StationHome extends FrameLayout {
         v.setCompoundDrawables(d,null,null,null);v.setCompoundDrawablePadding(u(7));
     }
     // Avoid registering a TIME_TICK receiver every time the home screen is rebuilt.
-    private TextView clock;
+    private TextView clock,battery;
     private final Runnable tick=this::updateTime;
     private void updateTime(){
         removeCallbacks(tick);
         if(clock==null||!isShown()||getWindowVisibility()!=VISIBLE)return;
         long now=System.currentTimeMillis();
         clock.setText(android.text.format.DateFormat.format("HH:mm",now));
+        if(battery!=null){
+            android.os.BatteryManager manager=h.getSystemService(android.os.BatteryManager.class);
+            int value=manager==null?-1:manager.getIntProperty(android.os.BatteryManager.BATTERY_PROPERTY_CAPACITY);
+            battery.setText(value>=0&&value<=100?value+"%":"");
+        }
         postDelayed(tick,60020L-(now%60000L));
     }
     @Override public void onVisibilityAggregated(boolean visible){
@@ -140,6 +145,11 @@ final class StationHome extends FrameLayout {
         int right=w-edge;
         clock=text("",16.5f,WHITE,false);
         clock.setGravity(Gravity.CENTER_VERTICAL|Gravity.END);
+        battery=null;
+        if(right-x>u(278)){
+            battery=text("",12.8f,PALE,false);battery.setGravity(Gravity.CENTER);
+            put(this,battery,right-u(256),y,u(58),bar);
+        }
         updateTime();
         put(this,clock,right-u(56),y,u(56),bar);
         ImageView portrait=icon(this,R.drawable.card8,"Perfil local",right-u(99),y+u(8),u(25),u(25),true,h::profileMenu);
@@ -361,8 +371,8 @@ final class StationHome extends FrameLayout {
         focusRing.setX(tileX-margin);focusRing.setY(tileY-margin);
         int right=Math.round(tileX+size);
         focusRing.setVisibility(tileX>=track.getLeft()&&right<=track.getRight()?VISIBLE:INVISIBLE);
-        caption.setY(track.getY()+rail.getY()+v.getTop()+small+u(2));
-        caption.setTranslationX(right+u(12));
+        caption.setY(tileY+small+u(2));
+        caption.setX(right+u(12));
         int available=w-edge-right-u(12);
         if(available>=u(110)){
             int width=Math.min(available,u(312));
@@ -372,10 +382,18 @@ final class StationHome extends FrameLayout {
             caption.setVisibility(VISIBLE);
         }else caption.setVisibility(INVISIBLE);
     }
+    boolean ringAligned(){
+        if(prev<0||prev>=covers.size()||focusRing==null||!focusRing.isShown()||focusRing.getAlpha()<.99f)return false;
+        int[] ring=new int[2],tile=new int[2];View view=covers.get(prev);
+        view.getLocationInWindow(tile);focusRing.getLocationInWindow(ring);
+        int margin=u(15);
+        return Math.abs(tile[0]-ring[0]-margin)<=1&&Math.abs(tile[1]-ring[1]-margin)<=1&&
+            Math.abs(focusRing.getWidth()*focusRing.getScaleX()-view.getWidth()-2*margin)<=1;
+    }
     private void reveal(int at,boolean animate){
         if(at<0||at>=covers.size()||track==null)return;
         int target=Rail.scroll(at,small+gap);
-        if(animate)track.smoothScrollTo(target,0);else track.scrollTo(target,0);
+        if(animate&&Math.abs(target-track.getScrollX())<=small+gap)track.smoothScrollTo(target,0);else track.scrollTo(target,0);
         syncRing();
     }
     boolean focusedOnGames(){return h.getCurrentFocus()==null||covers.contains(h.getCurrentFocus());}
@@ -402,10 +420,10 @@ final class StationHome extends FrameLayout {
         int game=Rail.game(at,h.games.size());
         Entry e=game<0?null:h.games.get(game);
         Tool tool=Rail.tool(at,h.games.size());
-        if(shift!=null)shift.cancel();
+        if(shift!=null&&shift.isRunning())shift.end();
         int old=prev;prev=at;
         boolean motion=animate&&h.option(REDUCE)==0;
-        for(int i=0;i<covers.size();i++){
+        for(int i=old<0?0:Math.min(old,at);i<=(old<0?covers.size()-1:Math.max(old,at));i++){
             FrameLayout cell=covers.get(i);
             boolean sel=i==at;
             cell.setSelected(sel);
@@ -418,7 +436,7 @@ final class StationHome extends FrameLayout {
         tag.setText(e!=null&&e.component==null?"ARQUIVO":"ANDROID");
         currentLabel.setPadding(e==null?0:u(8),0,0,0);
         currentLabel.setText(e==null?label(tool):e.title);
-        if(motion&&old>=0&&old!=at){
+        if(motion&&old>=0&&Math.abs(old-at)==1){
             FrameLayout before=covers.get(old),after=covers.get(at);
             int first=Math.min(at,old)+1,last=Math.max(at,old);
             int offset=(old<at?1:-1)*(big-small);
@@ -443,17 +461,26 @@ final class StationHome extends FrameLayout {
             setSide(covers.get(at),big);
             focusRing.setAlpha(1);caption.setAlpha(1);
         }
-        int token=drawToken;
+        int token=drawToken,seq=++selectionRevision;
         covers.get(at).post(()->{
-            if(token!=drawToken||prev!=at||track==null)return;
+            if(token!=drawToken||seq!=selectionRevision||prev!=at||track==null)return;
             if(h.atHome())covers.get(at).requestFocus();
             reveal(at,motion);
-            postDelayed(()->{if(token==drawToken&&prev==at)syncRing();},260);
+            postDelayed(()->{if(token==drawToken&&seq==selectionRevision&&prev==at)syncRing();},260);
         });
+        if(animate){
+            // Keep a burst of input from decoding and inflating intermediate cards.
+            postOnAnimation(()->{
+                if(seq==selectionRevision&&token==drawToken&&prev==at)present(e,tool,motion);
+            });
+        }else present(e,tool,false);
+    }
+    private void present(Entry e,Tool tool,boolean motion){
         h.changeScene(e,motion);
+        feature.animate().cancel();
         hero(e,tool);
         if(motion){
-        feature.animate().cancel();feature.setAlpha(.36f);feature.setTranslationY(u(11));
+            feature.setAlpha(.36f);feature.setTranslationY(u(11));
             feature.animate().alpha(1).translationY(0).setDuration(240).start();
         }else{feature.setAlpha(1);feature.setTranslationY(0);}
     }
@@ -494,13 +521,13 @@ final class StationHome extends FrameLayout {
         }
     }
     private void activityCard(String title,int icon,int x,int width,int tint,Runnable action){
-        int y=ht-u(48);
+        int y=ht-u(54);
         FrameLayout card=new FrameLayout(h);card.setClipToOutline(true);
         interactive(card,title,tint,0x26ffffff,u(8),action);
-        put(feature,card,x,y,width,u(64));
+        put(feature,card,x,y,width,u(45));
         ImageView glyph=pic(icon,WHITE);
-        put(card,glyph,u(14),u(15),u(19),u(19));
-        put(card,text(title,12.7f,WHITE,false),u(42),u(4),width-u(48),u(41));
+        put(card,glyph,u(14),u(13),u(19),u(19));
+        put(card,text(title,12.7f,WHITE,false),u(42),u(4),width-u(48),u(37));
     }
     private TextView preference;
     private Entry preferenceGame;
@@ -516,7 +543,7 @@ final class StationHome extends FrameLayout {
     private void hero(Entry e,Tool tool){
         preference=null;preferenceGame=e;
         feature.removeAllViews();
-        int x=edge+u(34),base=ht-u(118);
+        int x=edge+u(34),base=ht-u(116);
         int side=u(40);
         boolean file=e!=null&&e.component==null, welcome=tool==Tool.WELCOME;
         boolean empty=welcome&&h.games.isEmpty();
@@ -547,7 +574,7 @@ final class StationHome extends FrameLayout {
         play=button(feature,e==null?primary(tool):"Jogar",x,base,u(151),side,14.2f,true,
             ()->{if(e==null)open(tool);else h.launch(e);});
         play.setTypeface(h.regular);
-        if(e!=null)play.setOnClickListener(v->h.launch(e));
+        if(e!=null)play.setOnClickListener(v->{if(e==h.current()&&!onTool())h.launch(e);});
         if(e!=null){
             icon(feature,R.drawable.ic_dots,"Opções do jogo",x+u(161),base,side,u(21),true,()->h.gameOptions(e));
             boolean liked=h.flag("star.",e.id);
@@ -567,7 +594,10 @@ final class StationHome extends FrameLayout {
         activityCard("Menu rápido",R.drawable.ic_brand,x,cw,0xed1d232d,h::quick);
         if(e!=null)activityCard("Capa e fundo",R.drawable.ic_display,x+cw+g,cw,0xed191f28,()->h.imports.design(e));
         else activityCard("Explorar jogos",R.drawable.ic_bag,x+cw+g,cw,0xed152b46,()->h.tab(2));
-        activityCard("Central",R.drawable.ic_tune,x+2*(cw+g),cw,0xed20252e,()->h.central(0));
+        if(e!=null)activityCard(h.flag("pin.",e.id)?"Desafixar":"Fixar no início",R.drawable.ic_tune,x+2*(cw+g),cw,0xed20252e,()->{
+            h.prefs.edit().putBoolean("pin."+e.id,!h.flag("pin.",e.id)).apply();h.filter();h.render();
+        });
+        else activityCard("Central",R.drawable.ic_tune,x+2*(cw+g),cw,0xed20252e,()->h.central(0));
         if(e!=null)activityCard("Adicionar jogo",R.drawable.ic_add,x+3*(cw+g),cw,0xed18212c,h::choose);
         else activityCard("Biblioteca",R.drawable.ic_library,x+3*(cw+g),cw,0xed1b212c,()->open(Tool.LIBRARY));
     }
@@ -643,6 +673,10 @@ final class StationHome extends FrameLayout {
         }
     }
     private void pilot(LinearLayout items){
+        TextView downloads=text("Downloads    ›    Catálogo Station",15,WHITE,true);
+        downloads.setGravity(Gravity.CENTER_VERTICAL);downloads.setPadding(u(16),0,0,0);
+        interactive(downloads,"Downloads",0xff193653,0x4444bdff,u(10),()->h.central(9));
+        LinearLayout.LayoutParams first=new LinearLayout.LayoutParams(-1,u(46));first.bottomMargin=u(10);items.addView(downloads,first);
         discs(items,false);
         int width=w-edge*2,third=(width-u(20))/3;
         boolean demo=h.psp.demoReady();

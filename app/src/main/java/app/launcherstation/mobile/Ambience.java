@@ -32,13 +32,14 @@ final class Ambience extends View {
         c.save();c.translate(w*(.68f+.24f*(float)Math.sin(t*.18+seed)),h*.56f);
         p.setShader(glow);p.setAlpha(205);c.drawCircle(0,0,h*.62f,p);c.restore();
         p.setShader(null);p.setColor(accent);
-        for(int i=1;i<=29;i++){
+        int limit=a.option(DUST)==0?0:a.option(DUST)==1?24:52;
+        for(int i=1;i<=limit;i++){
             float z=(i%6+1)/6f;
             float f=(i*.371f+t*(.012f+z*.016f))%1f;
             float x=((i*71+seed)%127/127f+.018f*(float)Math.sin(t*.28+i))*w;
             p.setAlpha((int)(136*z*Math.sin(f*Math.PI)));
             c.drawCircle(x,h*(1-f),h*(.001f+.0023f*z),p);
         }
-        postInvalidateDelayed(55);
+        if(a.option(RENDER)==2)postInvalidateOnAnimation();else postInvalidateDelayed(50);
     }
 }

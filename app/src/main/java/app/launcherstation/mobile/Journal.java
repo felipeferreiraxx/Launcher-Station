@@ -22,6 +22,7 @@ final class Journal {
     long time(String id){return db.getLong("time:"+id,0);}
     int visits(String id){return db.getInt("n:"+id,0);}
     long last(String id){return db.getLong("last:"+id,0);}
+    long xp(){return Math.min(Integer.MAX_VALUE,Math.max(0L,count()*10L+unique()*25L+days()*15L+total()/60000));}
     int rank(){return db.getInt("rank",0);}
     int days(){return db.getInt("days",0);}
     int unique(){return db.getInt("unique",0);}
@@ -60,7 +61,7 @@ final class Journal {
             try{if(Long.parseLong(field.substring(2))<date.toEpochDay()-6)ed.remove(field);}
             catch(NumberFormatException invalid){ed.remove(field);}
         }
-        if(rank>rank())a.tip("Troféu conquistado  ·  "+new String[]{"","Bronze","Prata","Ouro","Platina"}[rank]);
+        if(rank>rank()){a.tone(a.starSound);a.tip("Troféu conquistado  ·  "+new String[]{"","Bronze","Prata","Ouro","Platina"}[rank]);}
         ed.apply();key=null;
     }
 }

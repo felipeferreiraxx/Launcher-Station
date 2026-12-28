@@ -145,7 +145,7 @@ final class UserScreen extends FrameLayout {
         int first=users.count()<Players.MAX?-1:0;
         int count=users.count()-first;
         int stride=Math.min(u(154),(width-u(42))/count);
-        int start=count==2?mid-stride:mid-(count-1)*stride/2;
+        int start=mid-(count-1)*stride/2;
         for(int id=first;id<users.count();id++){
             int ix=id+1,which=id,x=start+(id-first)*stride;
             String title=id<0?"Adicionar usuário":users.name(id);

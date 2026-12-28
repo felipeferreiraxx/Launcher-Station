@@ -222,6 +222,8 @@ final class AccessoryPanel extends FrameLayout {
             line("Mapear X, Y, L1, R1, L2, R2, Start, Select, L3 e R3",()->beginMap(true));
         }
         if(group==4){
+            line("Sistema, desempenho e armazenamento",()->{host.closeSettings();host.central(8);});
+            line("Temas e tela de descanso",()->{host.closeSettings();host.central(4);});
             line("Ver abertura",host::previewIntro);
             text(host.scanFailed?"Falha ao buscar aplicativos. Tente atualizar.":"Jogos instalados na biblioteca  ·  "+host.installedCount());
             line("Atualizar jogos",()->{host.closeSettings();host.scan();});

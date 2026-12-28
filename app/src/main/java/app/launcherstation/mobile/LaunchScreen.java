@@ -34,7 +34,7 @@ final class LaunchScreen extends FrameLayout {
         title=caption(game.title,0xffffffff);title.setLetterSpacing(-.023f);
         title.setTypeface(h.bold);title.setMaxLines(2);title.setEllipsize(TextUtils.TruncateAt.END);
         title.setGravity(Gravity.START|Gravity.BOTTOM);title.setIncludeFontPadding(false);
-        status=caption(game.component==null?"Abrindo arquivo":"Iniciando",0xfff3f6ff);
+        status=caption("Iniciando",0xfff3f6ff);
         status.setLetterSpacing(.035f);status.setGravity(Gravity.CENTER_VERTICAL|Gravity.START);
         status.setAccessibilityLiveRegion(ACCESSIBILITY_LIVE_REGION_POLITE);
         cancel=caption("Cancelar",0xffebeff7);cancel.setGravity(Gravity.CENTER);

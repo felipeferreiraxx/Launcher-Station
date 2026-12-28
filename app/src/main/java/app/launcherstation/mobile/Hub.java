@@ -17,8 +17,8 @@ import static app.launcherstation.mobile.InputRules.Option.*;
 
 final class Hub extends FrameLayout {
     static final int WHITE=0xfff6faff,SOFT=0xffbfd0e3;
-    final String[] pages={"Visão geral","Continuar jogando","Troféus","Estatísticas","Loja de temas","Capturas","Desempenho","TV e controles","Amigos"};
-    final int[] icons={R.drawable.ic_home,R.drawable.ic_play,R.drawable.ic_medal,R.drawable.ic_stats,R.drawable.ic_bag,R.drawable.ic_library,R.drawable.ic_power,R.drawable.ic_pad,R.drawable.ic_people};
+    final String[] pages={"Visão geral","Continuar jogando","Troféus","Estatísticas","Temas","Capturas","Desempenho","TV e controles","Sistema","Downloads"};
+    final int[] icons={R.drawable.ic_home,R.drawable.ic_play,R.drawable.ic_medal,R.drawable.ic_stats,R.drawable.ic_bag,R.drawable.ic_library,R.drawable.ic_power,R.drawable.ic_pad,R.drawable.ic_gear,R.drawable.ic_bag};
     final MainActivity a;
     final Journal j;
     final ScrollView scroll,side;
@@ -152,7 +152,8 @@ final class Hub extends FrameLayout {
             case 5:a.album.show(this);break;
             case 6:metrics();break;
             case 7:console();break;
-            case 8:a.localFriends.show(this);break;
+            case 8:a.room.system(this);break;
+            case 9:a.room.catalog.show(this);break;
         }
     }
     void highlight(String[] labels,String[] values){
@@ -173,7 +174,7 @@ final class Hub extends FrameLayout {
         if(recent.isEmpty())row("Comece pela biblioteca","Abra seu primeiro jogo para ver o histórico",R.drawable.ic_play,()->{a.closeCentral();a.tab(1);});
         else entry(recent.get(0),true);
         row("Personalize o menu","Temas, fundos, avatares e som",R.drawable.ic_bag,()->show(4));
-        row("Amigos","Convites e recados entre perfis",R.drawable.ic_people,()->show(8));
+        row("Downloads","Catálogo e transferências",R.drawable.ic_bag,()->show(9));
         row("Ajustar o controle","Teste os analógicos e a zona morta",R.drawable.ic_pad,()->show(7));
     }
     void entry(Entry e,boolean resume){
@@ -195,7 +196,8 @@ final class Hub extends FrameLayout {
         int[] colors={0xfff2ae80,0xffccd6ec,0xffffd379,0xffa1f1ff};
         String[] names={"Bronze   ·   Primeira partida","Prata   ·   Mais uma rodada","Ouro   ·   Explorador","Platina   ·   Presença constante"};
         String[] detail={"Abra 1 jogo","Inicie 3 sessões","Jogue 2 títulos e some 30 minutos","Complete 10 sessões em pelo menos 3 dias e alcance o ouro"};
-        note("Conquistas do launcher   ·   "+j.rank()+" de 4");
+        note("Nível "+(1+j.xp()/250)+"    ·    "+j.xp()+" XP    ·    "+(250-j.xp()%250)+" XP para subir de nível");
+        note("Conquistas do launcher   ·   "+(25*j.rank())+"%");
         for(int i=0;i<4;i++){
             boolean won=i<j.rank();LinearLayout cell=row(names[i],(won?"Conquistado   ·   ":"")+detail[i],R.drawable.ic_medal,null);
             ((ImageView)cell.getChildAt(0)).setColorFilter(won?colors[i]:0xff788294);
@@ -243,12 +245,16 @@ final class Hub extends FrameLayout {
             t.setBackground(swatch);t.setOnFocusChangeListener((v,on)->{v.setAlpha(on?1:.86f);swatch.setStroke(px(on?3:1),on?0xff377294:WHITE);});
             LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(0,-1,1);if(i>0)p.leftMargin=px(7);palette.addView(t,p);
         }
+        setting(RENDER,R.drawable.ic_display);setting(SAVER,R.drawable.ic_power);setting(DUST,R.drawable.ic_tune);
+        row("Clássico","Âmbar, ondas e som suave",R.drawable.ic_display,()->a.room.preset(this,2,3,1));
+        row("Órbita","Nebulosa, noite e cristal",R.drawable.ic_display,()->a.room.preset(this,1,2,2));
+        row("Horizonte","Polar e som original",R.drawable.ic_display,()->a.room.preset(this,0,0,0));
         setting(WALL,R.drawable.ic_display);setting(AUDIOSET,R.drawable.ic_volume);setting(MOTION,R.drawable.ic_tune);
         row("Avatares","Escolher na edição do perfil",R.drawable.ic_people,()->{a.closeCentral();a.showUsers(true,true,null);});
         note("Luz e partículas pausam com a economia de bateria ou ao reduzir animações.");
     }
     void console(){
-        setting(TV,R.drawable.ic_display);
+        setting(TV,R.drawable.ic_display);setting(DOCK,R.drawable.ic_display);
         note("Aumenta as capas e os textos e reserva margens para a TV. Conecte a saída de vídeo ou use o DeX pelo Android.");
         LinearLayout item=row("Central de controles",a.input.devices(0),R.drawable.ic_pad,()->{a.closeCentral();a.settings();});
         controllerStatus=(TextView)((LinearLayout)item.getChildAt(1)).getChildAt(1);
@@ -270,6 +276,7 @@ final class Hub extends FrameLayout {
         highlight(new String[]{"Bateria","Temp. bateria","RAM disponível"},new String[]{
             power<0||scale<1?"—":Math.round(100f*power/scale)+"%",
             heat<=-1000?"—":String.format(Locale.getDefault(),"%.1f °C",heat/10f),gb(mem.availMem)});
+        row("Diagnóstico e armazenamento","Teste local e estado térmico",R.drawable.ic_tune,()->show(8));
         row("Memória RAM",gb(mem.availMem)+" disponíveis de "+gb(mem.totalMem),R.drawable.ic_stats,null);
         row("Armazenamento interno",gb(disk.getAvailableBytes())+" livres de "+gb(disk.getTotalBytes()),R.drawable.ic_library,null);
         note("Leitura do Android a cada 10 segundos. A temperatura é da bateria.");

@@ -163,7 +163,7 @@ final class GameImports {
         String path=a.prefs.getString("doc."+e.id,"");
         if(!path.isEmpty()&&!a.usedByAnotherPlayer(e.id,path))a.psp.release(path);
         SharedPreferences.Editor edit=a.prefs.edit();
-        for(String prefix:new String[]{"doc.","label.","add.","star.","hide.","input.","own."})edit.remove(prefix+e.id);
+        for(String prefix:new String[]{"doc.","label.","add.","star.","pin.","hide.","input.","own."})edit.remove(prefix+e.id);
         for(InputRules.Option o:InputRules.Option.values())if(o.group<3)edit.remove(a.controls.key(e.id,o));
         if(a.prefs.getString("last","").equals(e.id))edit.remove("last");
         edit.apply();a.worker.execute(()->a.art.erase(e.id));

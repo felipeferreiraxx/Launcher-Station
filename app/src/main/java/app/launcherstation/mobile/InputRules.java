@@ -36,7 +36,7 @@ public final class InputRules {
         REDUCE(4,"Reduzir animações",0,"Não","Sim"),
         GAME_INTRO(4,"Animação ao iniciar jogo",1,"Desativada","Padrão","Estendida"),
         TIPS(4,"Mostrar dicas de navegação",1,"Não","Sim"),
-        INTRO(4,"Animação de abertura",1,"Não","Sim"),
+        INTRO(4,"Animação de abertura",1,"Desativada","Completa","Rápida"),
         LAUNCH(3,"Som de abertura",1,"Não","Sim"),
         DIM(4,"Brilho do fundo",0,"Natural","Suave","Escuro"),
         MOTION(4,"Luz e partículas",1,"Não","Sim"),
@@ -44,6 +44,13 @@ public final class InputRules {
         THEME(4,"Tema",0,"Polar","Nebulosa","Âmbar","Jade"),
         WALL(4,"Fundo do menu",0,"Do jogo","Horizonte","Noite","Ondas"),
         AUDIOSET(3,"Pacote de efeitos",0,"Original","Suave","Cristal"),
+        BOOT_GAIN(3,"Volume da abertura",80),
+        GAME_GAIN(3,"Volume ao iniciar jogo",100),
+        AWARD_GAIN(3,"Volume de troféus e favoritos",80),
+        DOCK(4,"Modo TV em tela externa",1,"Não","Sim"),
+        RENDER(4,"Qualidade dos efeitos",1,"Econômica","Equilibrada","Máxima"),
+        SAVER(4,"Tela de descanso",0,"Desativada","1 minuto","5 minutos","15 minutos"),
+        DUST(4,"Partículas",1,"Nenhuma","Discretas","Intensas"),
         FOCUS(4,"Destacar seleção",1,"Não","Sim");
         private static String[] actions(){
             return new String[]{"Opções","Favoritar","Menu rápido","Pesquisar","Configurações","Jogar","Desativado"};
@@ -55,9 +62,9 @@ public final class InputRules {
             group=g;label=text;initial=value;names=values;
         }
         public boolean isKey(){return group==1 && names.length==0;}
-        public boolean range(){return this==LEVEL||this==ZONE;}
+        public boolean range(){return this==LEVEL||this==ZONE||this==BOOT_GAIN||this==GAME_GAIN||this==AWARD_GAIN;}
         public int min(){return this==ZONE?10:0;}
-        public int max(){return this==ZONE?80:this==LEVEL?100:names.length-1;}
+        public int max(){return this==ZONE?80:range()?100:names.length-1;}
         public int check(int value){
             if(isKey())return accepted(value)?value:initial;
             if(value<min()||value>max()||range()&&value%5!=0)return initial;

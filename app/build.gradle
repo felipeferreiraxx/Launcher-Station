@@ -7,14 +7,18 @@ android {
         applicationId 'app.launcherstation.mobile'
         minSdk 26
         targetSdk 36
-        versionCode 21
-        versionName '0.19.0-alpha'
+        versionCode 22
+        testInstrumentationRunner 'app.launcherstation.mobile.StationLab'
+        resValue 'string', 'station_catalog_origin', providers.gradleProperty('stationOrigin').getOrElse('')
+        resValue 'string', 'station_media_origin', providers.gradleProperty('stationMedia').getOrElse('')
+        versionName '2.0.0-dev'
     }
     compileOptions {
         sourceCompatibility JavaVersion.VERSION_17
         targetCompatibility JavaVersion.VERSION_17
     }
     sourceSets.main {
+        java.exclude '**/Friends.java', '**/LocalFriends.java'
         java.srcDir 'build/player/generated/java'
         assets.srcDir 'build/player/generated/assets'
         jniLibs.srcDir 'build/player/generated/lib'

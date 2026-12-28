@@ -116,7 +116,7 @@ final class GameLauncher {
         resumed=false;
         if(state.waiting())clear();
         else if(state.launched()&&!returning){
-            returning=true;a.journal.leave(game);a.localFriends.played(game);a.friends.playing(game);
+            returning=true;a.journal.leave(game);
         }
     }
     void stop(){if(state.busy())clear();}

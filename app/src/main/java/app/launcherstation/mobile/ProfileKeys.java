@@ -19,7 +19,7 @@ final class ProfileKeys extends LinearLayout {
     private final StringBuilder draft;
     private final TextView[][] keys=new TextView[5][];
     private final float unit;
-    private int row=2,col=0;
+    private int row=2,col=0,cursor;
     private boolean upper,accent,sensitive;
     private static final String[] BASIC={"1234567890","qwertyuiop","asdfghjklç","zxcvbnm-_."};
     private static final String[] ALT={"1234567890","áàãâéêíóôõ","úüçñèìòùäö","zxcvbnm-_."};
@@ -30,7 +30,7 @@ final class ProfileKeys extends LinearLayout {
     private ProfileKeys(MainActivity a,java.util.function.Consumer<String> done,String hint,String name,float scale,int max,boolean isName){
         super(a);this.a=a;finish=done;unit=scale;limit=max;profile=isName;
         setOrientation(VERTICAL);setGravity(Gravity.CENTER);setBackgroundColor(0xf707101f);setClickable(true);
-        draft=new StringBuilder(name);upper=profile&&name.isEmpty();
+        draft=new StringBuilder(name);cursor=draft.length();upper=profile&&name.isEmpty();
         LinearLayout heading=bar();
         put(heading,hint,21,388,38,Gravity.START|Gravity.CENTER_VERTICAL).setEllipsize(android.text.TextUtils.TruncateAt.END);
         count=put(heading,"",14,242,38,Gravity.END|Gravity.CENTER_VERTICAL);
@@ -48,7 +48,7 @@ final class ProfileKeys extends LinearLayout {
                 t.setOnFocusChangeListener((v,on)->{if(on)select(rr,cc);});
             }
         }
-        put(bar(),"L1   Aa      R1   Acentos      X   Apagar      Y   Espaço      Options   Concluir",13,630,30,Gravity.CENTER);
+        put(bar(),"L1  Aa     R1  Á     L2/R2  Cursor     X  Apagar     Y  Espaço     Start  OK",13,630,30,Gravity.CENTER);
         TextView cancel=put(bar(),"Cancelar",14,154,35,Gravity.CENTER);
         cancel.setBackground(shape(0x1cffffff,0));cancel.setOnClickListener(v->finish.accept(null));
         labels();refresh();style(keys[row][col],true);
@@ -92,7 +92,11 @@ final class ProfileKeys extends LinearLayout {
             if(next==null||!next.requestFocusFromTouch())t.requestFocusFromTouch();
             a.tone(value==null?a.backSound:a.tabSound);
         },t.getHint()==null?"Digitar":t.getHint().toString(),t.getText().toString(),scale,max,false);
-        keys.sensitive=(t.getInputType()&android.text.InputType.TYPE_MASK_VARIATION)==android.text.InputType.TYPE_TEXT_VARIATION_PASSWORD;
+        keys.sensitive=t.getTransformationMethod() instanceof android.text.method.PasswordTransformationMethod;
+        int variety=t.getInputType()&android.text.InputType.TYPE_MASK_VARIATION;
+        keys.sensitive|=variety==android.text.InputType.TYPE_TEXT_VARIATION_PASSWORD||
+                variety==android.text.InputType.TYPE_TEXT_VARIATION_WEB_PASSWORD||
+                (t.getInputType()&android.text.InputType.TYPE_MASK_CLASS)==android.text.InputType.TYPE_CLASS_NUMBER&&variety==android.text.InputType.TYPE_NUMBER_VARIATION_PASSWORD;
         keys.refresh();
         a.editor=keys;layer.addView(keys,new FrameLayout.LayoutParams(-1,-1));
         return true;
@@ -101,6 +105,7 @@ final class ProfileKeys extends LinearLayout {
         if(a.editor==this){a.editor=null;a.input.release();}
         super.onDetachedFromWindow();
     }
+    String value(){return draft.toString();}
     void cancel(){finish.accept(null);}
     private int px(float n){return Math.max(1,Math.round(n*unit));}
     private LinearLayout bar(){
@@ -144,17 +149,19 @@ final class ProfileKeys extends LinearLayout {
     }
     private int length(){return draft.codePointCount(0,draft.length());}
     private void refresh(){
-        preview.setText((sensitive?new String(new char[length()]).replace((char)0,'•'):draft.toString())+"▏");count.setText(length()+" / "+limit);
+        String shown=sensitive?new String(new char[length()]).replace((char)0,'•'):draft.toString();
+        int mark=sensitive?draft.codePointCount(0,cursor):cursor;
+        preview.setText(shown.substring(0,mark)+"▏"+shown.substring(mark));count.setText(length()+" / "+limit);
         count.setTextColor(length()>=limit?0xffffd198:0xffacdfff);
     }
     private void append(String s){
-        if(profile?length()<limit:draft.length()+s.length()<=limit){draft.append(s);if(upper&&!s.equals(" ")){upper=false;labels();}refresh();}
+        if(profile?length()<limit:draft.length()+s.length()<=limit){draft.insert(cursor,s);cursor+=s.length();if(upper&&!s.equals(" ")){upper=false;labels();}refresh();}
     }
     private void action(int index){
         if(index==0){upper=!upper;labels();}
         if(index==1){accent=!accent;labels();}
         if(index==2)append(" ");
-        if(index==3&&draft.length()>0){draft.setLength(draft.offsetByCodePoints(draft.length(),-1));refresh();}
+        if(index==3&&cursor>0){int prev=draft.offsetByCodePoints(cursor,-1);draft.delete(prev,cursor);cursor=prev;refresh();}
         if(index==4){
             if(profile&&Players.normalize(draft.toString()).isEmpty()){count.setText("Digite um nome válido");return;}
             finish.accept(draft.toString());
@@ -178,6 +185,11 @@ final class ProfileKeys extends LinearLayout {
         else if(c==KEYCODE_DPAD_UP)move(0,-1);
         else if(c==KEYCODE_DPAD_DOWN)move(0,1);
         else if(c==KEYCODE_DEL||c==KEYCODE_BUTTON_X)action(3);
+        else if(c==KEYCODE_BUTTON_L2&&cursor>0){cursor=draft.offsetByCodePoints(cursor,-1);refresh();}
+        else if(c==KEYCODE_BUTTON_R2&&cursor<draft.length()){cursor=draft.offsetByCodePoints(cursor,1);refresh();}
+        else if(c==KEYCODE_MOVE_HOME){cursor=0;refresh();}
+        else if(c==KEYCODE_MOVE_END){cursor=draft.length();refresh();}
+        else if(c==KEYCODE_FORWARD_DEL&&cursor<draft.length()){draft.delete(cursor,draft.offsetByCodePoints(cursor,1));refresh();}
         else if(!repeat){
             boolean swap=a.option(SWAP)==1;
             if(c==(swap?KEYCODE_BUTTON_A:KEYCODE_BUTTON_B))finish.accept(null);

@@ -1,0 +1,199 @@
+package app.launcherstation.mobile;
+
+import android.app.*;
+import android.content.*;
+import android.os.*;
+import android.view.*;
+import android.widget.*;
+import java.util.*;
+import java.util.concurrent.atomic.AtomicReference;
+import static android.view.KeyEvent.*;
+
+/** Instrumentation for a disposable AVD. No network or account required.
+ * Model cases run on ART, not as UI gestures. UI counts are reported separately. */
+public final class StationLab extends Instrumentation {
+    private MainActivity a;
+    private int cases,operations,keys;
+    private Bundle args;
+    private final StringBuilder report=new StringBuilder();
+    @Override public void onCreate(Bundle args){super.onCreate(args);this.args=args==null?new Bundle():args;start();}
+    private void check(boolean ok,String message){if(!ok)throw new AssertionError(message);}
+    private void line(String text){
+        report.append(text).append('\n');
+        android.util.Log.i("StationLab",text);
+        Bundle data=new Bundle();data.putString("stream",text+"\n");sendStatus(1,data);
+    }
+    private void ui(Runnable task){
+        AtomicReference<Throwable> fail=new AtomicReference<>();
+        runOnMainSync(()->{try{task.run();}catch(Throwable t){fail.set(t);}});
+        if(fail.get()!=null)throw new AssertionError(fail.get());
+    }
+    private void until(java.util.function.BooleanSupplier predicate,String label){
+        long end=SystemClock.elapsedRealtime()+180000;
+        boolean[] ready={false};
+        do{ui(()->ready[0]=predicate.getAsBoolean());if(ready[0])return;SystemClock.sleep(160);}while(SystemClock.elapsedRealtime()<end);
+        throw new AssertionError(label);
+    }
+    private void press(int code){
+        for(int action:new int[]{ACTION_DOWN,ACTION_UP}){
+            long now=SystemClock.uptimeMillis();
+            a.dispatchKeyEvent(new KeyEvent(now,now,action,code,0,0,-1,0,0,InputDevice.SOURCE_GAMEPAD));
+        }
+        keys++;
+    }
+    private void rules(){
+        int[] sizes={0,1,2,3,5,7,8,9,10,11,15,16,17,24,30,50,99,100,500,1000,5000};
+        int[] deltas={-10001,-5000,-509,-100,-13,-8,-3,-2,-1,0,1,2,3,9,36,5000,10001};
+        for(int count:sizes)for(int delta:deltas){
+            int n=Rail.size(count);
+            for(int step=0;step<160;step++){
+                int i=(step*113)%n,actual=Rail.advance(i,delta,count);
+                check(actual==((i+delta)%n+n)%n,"rail "+count+"/"+delta+"/"+i);
+                int game=Rail.game(actual,count);
+                check((game<0)==(Rail.tool(actual,count)!=null),"shortcut");
+                if(game>=0)check(game<count&&Rail.position(game)==actual,"index");
+                check(Rail.advance(actual,-delta,count)==i,"reverse");
+                operations++;
+            }
+            cases++;
+        }
+        line("ART • rail cases="+cases+" transitions="+operations);
+        for(int k=0;k<2000;k++){
+            LaunchState state=new LaunchState();Object stale=state.begin(false);state.reset();
+            Object ticket=state.begin(true);
+            state.prepared(stale);state.finishIntro(stale);
+            check(!state.claim(stale)&&!state.claim(ticket),"stale");
+            if(k%2==0)state.prepared(ticket);else state.finishIntro(ticket);
+            check(!state.claim(ticket),"early");state.prepared(ticket);state.finishIntro(ticket);
+            check(state.claim(ticket)&&!state.claim(ticket),"launch once");operations++;
+        }
+        for(int i=0;i<5000;i++){
+            int z=10+5*(i%15);
+            float amount=(i%101)/100f;
+            boolean flip=(i&1)==1;
+            int out=PadRules.choose(0,0,amount,0,0,z,flip,false,0);
+            check(out==(amount<z/100f?0:flip?-1:1),"axis "+i);operations++;
+        }
+        line("ART • launch transitions=2000 axis samples=5000");
+    }
+    private void screen(){
+        a=(MainActivity)startActivitySync(new Intent(getTargetContext(),MainActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
+        until(()->a.loaded&&a.intro==null&&a.window.getWidth()>0,"home ready");
+        ui(()->{if(a.userScreen!=null)a.enter(a.players.active);});
+        until(()->!a.home.covers.isEmpty()&&a.home.covers.get(1).getWidth()>0,"rail ready");
+        ui(()->{check(a.atHome(),"start");a.showUsers(true,true,null);});
+        until(()->a.userScreen!=null&&a.userScreen.getWidth()>0&&find(a.userScreen,EditText.class)!=null,"user form");
+        ui(()->{
+            press(KEYCODE_BUTTON_START);
+            check(find(a.userScreen,ProfileKeys.class)!=null,"open keyboard");
+        });
+        int typing=Integer.parseInt(args.getString("typing","0"));
+        for(int offset=0;offset<typing;offset+=40){
+            int pairs=Math.min(40,typing-offset);
+            ui(()->{
+                ProfileKeys keyboard=(ProfileKeys)find(a.userScreen,ProfileKeys.class);
+                String initial=keyboard.value();
+                for(int i=0;i<pairs;i++){
+                    press(KEYCODE_BUTTON_X);
+                    check(keyboard.value().length()==initial.length()-1,"delete "+keys);
+                    press(KEYCODE_BUTTON_A);
+                    check(keyboard.value().length()==initial.length()&&keyboard.value().endsWith("a"),"insert "+keys);
+                }
+            });
+            if((offset+pairs)%400==0)line("UI • typed pairs="+(offset+pairs));
+        }
+        ui(()->{
+            press(KEYCODE_BUTTON_X);press(KEYCODE_BUTTON_A);
+            ProfileKeys keyboard=(ProfileKeys)find(a.userScreen,ProfileKeys.class);
+            String initial=keyboard.value();
+            press(KEYCODE_BUTTON_L2);press(KEYCODE_BUTTON_X);press(KEYCODE_BUTTON_R2);
+            check(keyboard.value().length()==initial.length()-1&&keyboard.value().endsWith("a"),"cursor");
+            press(KEYCODE_BUTTON_START);
+            check(find(a.userScreen,ProfileKeys.class)==null,"close keyboard");
+            check(((EditText)find(a.userScreen,EditText.class)).getText().toString().endsWith("a"),"input");
+            a.userScreen.back();a.userScreen.back();
+            check(a.atHome(),"return");
+        });
+        line("UI • profile editor opened, typed and cancelled");
+        int target=Integer.parseInt(args.getString("presses","40"));
+        int batch=8;
+        for(int offset=0;offset<target;offset+=batch){
+            int amount=Math.min(batch,target-offset);
+            ui(()->{
+                ArrayList<FrameLayout> cells=a.home.covers;
+                int index=selected(cells);
+                cells.get(index).requestFocusFromTouch();
+                for(int i=0;i<amount;i++){
+                    press(KEYCODE_DPAD_RIGHT);
+                    index=(index+1)%cells.size();
+                    check(selected(cells)==index,"focus "+keys);
+                }
+            });
+            if((offset+amount)%200==0)line("UI • rail presses="+(offset+amount));
+        }
+        SystemClock.sleep(1200);
+        until(()->a.home.ringAligned(),"selector bounds");
+        line("UI • selection geometry verified");
+        capture("home");
+
+        ui(()->{a.settings();check(a.panel!=null,"settings");});
+        capture("settings");
+        for(int i=0;i<5;i++){
+            int n=i;ui(()->{a.panel.show(n);check(a.panel.section==n&&a.panel.entries[n].isShown(),"settings "+n);});
+        }
+        ui(()->{a.closeSettings();a.central(0);});
+        for(int i=0;i<a.hub.pages.length;i++){
+            int n=i;ui(()->{a.hub.show(n);check(a.hub.section==n&&a.hub.content.getChildCount()>0,"central "+n);});
+        }
+        ui(()->{a.closeCentral();a.tab(1);check(a.page==1,"library");});
+        capture("library");
+        ui(()->{a.tab(2);check(a.page==2,"explore");});
+        ui(()->{a.tab(0);check(a.atHome(),"back");});
+        line("UI • settings, central, library and explore checked. Key pairs="+keys);
+    }
+    private void capture(String label){
+        if(!"yes".equals(args.getString("screens")))return;
+        SystemClock.sleep(1200);
+        android.graphics.Bitmap picture=getUiAutomation().takeScreenshot();
+        check(picture!=null,"capture "+label);
+        try(java.io.FileOutputStream dst=getTargetContext().openFileOutput(label+".png",0)){
+            check(picture.compress(android.graphics.Bitmap.CompressFormat.PNG,100,dst),"png");
+        }catch(java.io.IOException ex){throw new AssertionError(ex);}
+        finally{picture.recycle();}
+    }
+    private int selected(ArrayList<FrameLayout> cells){
+        int found=-1;
+        for(int i=0;i<cells.size();i++)if(cells.get(i).isSelected()){check(found==-1,"multiple selected");found=i;}
+        check(found>=0,"no selection");return found;
+    }
+    private View find(View v,Class<?> type){
+        if(type.isInstance(v))return v;
+        if(v instanceof ViewGroup g)for(int i=0;i<g.getChildCount();i++){View child=find(g.getChildAt(i),type);if(child!=null)return child;}
+        return null;
+    }
+    @Override public void onStart(){
+        Bundle b=new Bundle();
+        try{
+            line("API "+Build.VERSION.SDK_INT+" "+Build.MODEL);
+            rules();screen();
+            long end=SystemClock.elapsedRealtime()+1000L*Integer.parseInt(args.getString("soak","0"));
+            int loops=0;
+            while(SystemClock.elapsedRealtime()<end){
+                ui(()->{
+                    check(a.atHome(),"soak home");
+                    int index=selected(a.home.covers);
+                    a.home.covers.get(index).requestFocusFromTouch();
+                    press(KEYCODE_DPAD_RIGHT);
+                    check(selected(a.home.covers)==(index+1)%a.home.covers.size(),"soak focus");
+                });
+                SystemClock.sleep(1700);
+                if(++loops%60==0)line("soak cycles="+loops);
+            }
+            b.putString("stream","STATION_PASS cases="+cases+" model="+operations+" keys="+keys+"\n");
+            finish(Activity.RESULT_OK,b);
+        }catch(Throwable t){
+            b.putString("stream","STATION_FAIL "+android.util.Log.getStackTraceString(t)+"\n");
+            finish(Activity.RESULT_CANCELED,b);
+        }
+    }
+}
