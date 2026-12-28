@@ -7,13 +7,13 @@ on:
 permissions:
   contents: read
 concurrency:
-  group: station-avd-${{ github.ref }}
+  group: station-avd-native-${{ github.ref }}
   cancel-in-progress: true
 jobs:
   emulator:
     if: github.repository == 'felipeferreiraxx/Launcher-Station' && github.event.repository.private == false
     runs-on: ubuntu-24.04
-    timeout-minutes: 175
+    timeout-minutes: 200
     strategy:
       fail-fast: false
       max-parallel: 3
@@ -25,8 +25,9 @@ jobs:
           persist-credentials: false
       - name: Android real no emulador
         env:
-          PRESSES: 1500
-          TYPING: 400
+          PRESSES: 5000
+          MATRIX: "yes"
+          TYPING: 1500
           SOAK: ${{ matrix.api == 30 && '7200' || '0' }}
         run: |
           set -euo pipefail

@@ -388,7 +388,8 @@ final class StationHome extends FrameLayout {
         view.getLocationInWindow(tile);focusRing.getLocationInWindow(ring);
         int margin=u(15);
         return Math.abs(tile[0]-ring[0]-margin)<=1&&Math.abs(tile[1]-ring[1]-margin)<=1&&
-            Math.abs(focusRing.getWidth()*focusRing.getScaleX()-view.getWidth()-2*margin)<=1;
+            Math.abs(focusRing.getWidth()*focusRing.getScaleX()-view.getWidth()-2*margin)<=1&&
+            Math.abs(focusRing.getHeight()*focusRing.getScaleY()-view.getHeight()-2*margin)<=1;
     }
     private void reveal(int at,boolean animate){
         if(at<0||at>=covers.size()||track==null)return;

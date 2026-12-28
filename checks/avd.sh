@@ -18,22 +18,45 @@ esac
 test -w /dev/kvm
 image="system-images;android-$api;google_apis;x86_64"
 sdkmanager "$image" "platforms;android-36" "build-tools;35.0.0" "platform-tools" "emulator"
-gradle --no-daemon :app:assembleDebug :app:assembleDebugAndroidTest
+gradle --no-daemon -PstationOrigin=https://catalog.invalid :app:assembleDebug :app:assembleDebugAndroidTest
 export ANDROID_AVD_HOME="$(mktemp -d)" ANDROID_SERIAL=emulator-5580
 out="app/build/reports/station/$ANDROID_SERIAL"
 mkdir -p "$out"
 echo no | avdmanager create avd --name station --package "$image"
-emulator @station -port 5580 -accel on -no-window -no-boot-anim -no-audio -no-snapshot -gpu swiftshader_indirect -cores 2 -memory "$ram" > "$out/avd.log" 2>&1 &
+config="$ANDROID_AVD_HOME/station.avd/config.ini"
+sed -i -E '/^(hw.lcd.(height|width|density)|skin.(name|path)|hw.gpu.(mode|enabled)|hw.ramSize|hw.device.name|hw.device.hash2) *=/d' "$config"
+cat >>"$config" <<EOF
+hw.lcd.width=${res%x*}
+hw.lcd.height=${res#*x}
+hw.lcd.density=$density
+hw.ramSize=$ram
+skin.name=$res
+skin.path=$res
+hw.gpu.enabled=yes
+hw.gpu.mode=swiftshader
+EOF
+emulator @station -port 5580 -accel on -no-window -no-boot-anim -no-audio -no-snapshot -gpu swiftshader -feature -Vulkan -cores 2 -memory "$ram" > "$out/avd.log" 2>&1 &
 pid=$!
-trap 'kill "$pid" 2>/dev/null || true' EXIT
+cleanup() {
+  if [ "$?" != 0 ]; then
+    tail -25 "$out/avd.log"
+    timeout 10 adb logcat -b crash -d | tail -60 || true
+    timeout 10 adb logcat -b events -d -s am_anr am_crash | tail -25 || true
+    timeout 10 adb exec-out screencap -p > "$out/failure.png" || true
+  fi
+  kill "$pid" 2>/dev/null || true
+}
+trap cleanup EXIT
 timeout 180 adb wait-for-device
 for _ in {1..120}; do
   if [[ $(adb shell getprop sys.boot_completed | tr -d '\r') = 1 ]]; then break; fi
   sleep 2
 done
 adb shell input keyevent 82
-adb shell wm size "$res"
-adb shell wm density "$density"
+adb shell wm size | tee "$out/display.txt"
+adb shell wm density | tee -a "$out/display.txt"
+grep -F "$res" "$out/display.txt"
+grep -F "density: $density" "$out/display.txt"
 adb shell settings put system screen_off_timeout 10800000
 sleep 4
 adb logcat -c
@@ -41,7 +64,20 @@ export SCREENS=yes
 bash checks/device.sh
 for screen in home settings library; do
   adb exec-out run-as app.launcherstation.mobile cat "files/$screen.png" > "$out/$screen.png"
-  test -s "$out/$screen.png"
+  python3 - "$out/$screen.png" "$res" <<'PYTHON'
+import sys,struct
+with open(sys.argv[1],'rb') as f:header=f.read(24)
+assert header.startswith(b'\x89PNG')
+w,h=struct.unpack('>II',header[16:24])
+print(sys.argv[1],w,h)
+assert [h,w]==list(map(int,sys.argv[2].split('x')))
+PYTHON
 done
 adb logcat -b events -d -s am_anr am_crash > "$out/events.log"
+grep -F "installed game detected" "$out/device.txt"
+grep -F "synthetic catalog" "$out/device.txt"
+if [[ "${SOAK:-0}" == 0 ]]; then
+  adb logcat -d -s StationFixture | tee "$out/game-cycle.txt"
+test "$(grep -c 'fixture created' "$out/game-cycle.txt")" = 1
+fi
 if grep -F 'app.launcherstation.mobile' "$out/events.log"; then exit 1; fi

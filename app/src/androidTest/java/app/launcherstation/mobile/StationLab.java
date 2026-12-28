@@ -198,6 +198,72 @@ public final class StationLab extends Instrumentation {
         ui(()->{a.tab(0);check(a.atHome(),"back");});
         line("UI • settings, central, library and explore checked. Key pairs="+keys);
     }
+    private View row(String name){
+        LinearLayout content=a.hub.content;
+        for(int i=0;i<content.getChildCount();i++){
+            View child=content.getChildAt(i);
+            if(name.equals(child.getContentDescription()))return child;
+        }
+        return null;
+    }
+    private void mediaTest()throws Exception{
+        if(!("https://"+MediaFixture.HOST).equals(a.getString(R.string.station_catalog_origin)))return;
+        MediaFixture fixture=new MediaFixture();
+        fixture.install();
+        java.io.File folder=new java.io.File(a.getNoBackupFilesDir(),"psp-"+a.players.active);
+        check(folder.isDirectory()||folder.mkdirs(),"test directory");
+        java.io.File part=new java.io.File(folder,MediaFixture.ID+"-"+fixture.sha+".part");
+        try(java.io.FileOutputStream out=new java.io.FileOutputStream(part)){
+            out.write(fixture.image,0,MediaFixture.START);
+        }
+        String key=MediaFixture.KEY+MediaFixture.ID;
+        String bad=MediaFixture.KEY+MediaFixture.CORRUPT;
+        ui(()->{
+            a.central(9);
+            check(row("Atualizar catálogo").performClick(),"request catalog");
+        });
+        until(()->row(MediaFixture.TITLE)!=null,"test catalog");
+        ui(()->{
+            check(row(MediaFixture.TITLE).performClick(),"request item");
+            check(row("Teste de corrupção").performClick(),"enqueue");
+            check(row("Organizar fila")!=null,"queue visible");
+            check(a.prefs.getString("catalog.queue.1","").length()==192,"queue persisted");
+        });
+        until(()->a.byId(key)!=null&&row("Retomar")!=null,"integrity gate");
+        ui(()->{
+            check(fixture.ranges.get()==1&&!part.exists(),"resume");
+            check(!a.prefs.contains("doc."+bad)&&a.byId(bad)==null,"tampered item rejected");
+            check(a.games.contains(a.byId(key)),"registered in library");
+            check(row("Descartar download").performClick(),"discard");
+            check(!a.prefs.contains("catalog.queue.1"),"queue clean");
+        });
+        String stored=a.prefs.getString("doc."+key,"");
+        check(PspRules.privateCopy(stored),"local path");
+        java.io.File file=new java.io.File(folder,stored.substring(PspRules.LOCAL.length()));
+        check(file.isFile()&&TransferRules.digest(file).equals(fixture.sha),"final bytes");
+        ui(()->{a.closeCentral();a.imports.remove(a.byId(key));});
+        until(()->a.byId(key)==null&&!a.prefs.contains("doc."+key)&&a.atHome(),"remove");
+        check(!file.exists(),"orphan");
+        line("UI • synthetic catalog, range resume, queue, integrity failure, local registration and removal verified");
+    }
+    private void gameCycle(){
+        String fixture=getContext().getPackageName();
+        until(()->a.hasWindowFocus()&&a.atHome()&&a.byId(fixture)!=null&&
+            a.classified.contains(fixture)&&a.games.contains(a.byId(fixture)),"installed game discovery");
+        int before=a.journal.visits(fixture);
+        ui(()->{
+            MainActivity.Entry e=a.byId(fixture);
+            check(!a.flag("add.",fixture)&&e.component!=null,"automatic classification");
+            a.launch(e);a.launch(e);
+            check(a.launcher.busy(),"launch state");
+        });
+        until(()->a.journal.visits(fixture)>before&&a.hasWindowFocus()&&a.atHome(),"game return");
+        ui(()->{
+            check(a.journal.visits(fixture)==before+1,"double dispatch");
+            check(a.selected.equals(fixture)&&a.byId(fixture)!=null,"game restored");
+        });
+        line("UI • installed game detected, double activation suppressed, history and return verified");
+    }
     private void capture(String label){
         if(!"yes".equals(args.getString("screens")))return;
         until(()->a.hasWindowFocus()&&a.window.isShown()&&!a.window.isLayoutRequested()&&
@@ -238,7 +304,7 @@ public final class StationLab extends Instrumentation {
         Bundle b=new Bundle();
         try{
             line("API "+Build.VERSION.SDK_INT+" "+Build.MODEL);
-            rules();screen();
+            rules();screen();gameCycle();mediaTest();
             long end=SystemClock.elapsedRealtime()+1000L*Integer.parseInt(args.getString("soak","0"));
             int loops=0;
             while(SystemClock.elapsedRealtime()<end){

@@ -1,13 +1,10 @@
 name: Station Input Lab
 on:
-  push:
-    branches: [feature/station-launcher-2.0]
-    paths: ['.github/workflows/input.yml', 'app/src/androidTest/**']
   workflow_dispatch:
 permissions:
   contents: read
 concurrency:
-  group: station-input-${{ github.ref }}
+  group: station-input-next-${{ github.ref }}
   cancel-in-progress: true
 jobs:
   emulator:

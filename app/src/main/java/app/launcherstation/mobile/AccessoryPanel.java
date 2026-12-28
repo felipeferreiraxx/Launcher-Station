@@ -80,18 +80,20 @@ final class AccessoryPanel extends FrameLayout {
             new int[]{0x92403b3b,0xd012131b,0xe408090c}));
         addView(mist,new LayoutParams(-1,-1));
         LinearLayout main=column();
-        int side=px(narrow?12:37);
+        int height=getResources().getConfiguration().screenHeightDp;
+        boolean compact=height<370;
+        int side=px(narrow?12:compact?24:37);
         main.setPadding(side,px(9),side,px(7));
         addView(main,new LayoutParams(-1,-1));
         LinearLayout top=new LinearLayout(host);
-        top.setGravity(Gravity.CENTER_VERTICAL);main.addView(top,new LinearLayout.LayoutParams(-1,px(64)));
+        top.setGravity(Gravity.CENTER_VERTICAL);main.addView(top,new LinearLayout.LayoutParams(-1,px(compact?48:64)));
         ImageButton close=new ImageButton(host);
         close.setImageResource(R.drawable.ic_arrow);close.setContentDescription("Voltar");
         close.setSoundEffectsEnabled(false);
         close.setOnClickListener(v->{host.tone(host.click);previous();});
         host.focusStyle(close,0x0affffff,0,24);
         top.addView(close,new LinearLayout.LayoutParams(px(37),px(37)));
-        TextView name=host.label(top,"Configurações",narrow?20:26,Color.WHITE);
+        TextView name=host.label(top,"Configurações",narrow?20:compact?22:26,Color.WHITE);
         name.setPadding(px(13),0,0,0);
         name.setLayoutParams(new LinearLayout.LayoutParams(0,-2,1));
         TextView note=host.label(top,game.isEmpty()?host.players.name(host.players.active):title,13,0xffd7e4f5);
@@ -131,7 +133,9 @@ final class AccessoryPanel extends FrameLayout {
             if(!narrow)entries[i].getLayoutParams().width=LayoutParams.MATCH_PARENT;
             entries[i].setGravity(Gravity.CENTER_VERTICAL|Gravity.START);
             entries[i].setTextSize(narrow?12:15);entries[i].setMaxLines(2);
-            entries[i].setMinHeight(px(44));entries[i].setMinimumHeight(px(44));
+            int tabHeight=compact?40:44;
+            entries[i].setMinHeight(px(tabHeight));entries[i].setMinimumHeight(px(tabHeight));
+            if(compact)((LinearLayout.LayoutParams)entries[i].getLayoutParams()).setMargins(px(3),px(1),px(3),px(1));
             entries[i].setPadding(px(14),0,px(8),0);
             entries[i].setCompoundDrawablesWithIntrinsicBounds(icons[i],0,0,0);
             entries[i].setCompoundDrawablePadding(px(12));
@@ -140,6 +144,7 @@ final class AccessoryPanel extends FrameLayout {
             });
         }
         TextView saved=host.label(main,"Alterações salvas neste aparelho",11,0xffb6b9c1);
+        if(compact)saved.setPadding(px(3),px(2),0,0);
         saved.setCompoundDrawablePadding(px(5));saved.setGravity(Gravity.CENTER_VERTICAL);
         android.graphics.drawable.Drawable mark=host.getDrawable(R.drawable.ic_check);
         mark.setBounds(0,0,px(15),px(15));saved.setCompoundDrawables(mark,null,null,null);
