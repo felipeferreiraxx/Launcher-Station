@@ -15,7 +15,7 @@ final class PrivateDisc {
     private CancellationSignal running;
     PrivateDisc(MainActivity host){a=host;}
     void choose(Uri uri,boolean specific){
-        int original=a.players.active;
+        int original=a.players.storage();
         a.worker.execute(()->{
             String name="";
             try(Cursor c=a.getContentResolver().query(uri,new String[]{OpenableColumns.DISPLAY_NAME},null,null,null)){
@@ -23,7 +23,7 @@ final class PrivateDisc {
             }catch(RuntimeException ignored){}
             final String display=name;boolean rar=name.endsWith(".rar"),iso=name.endsWith(".iso");
             a.runOnUiThread(()->{
-                if(a.isDestroyed()||a.isFinishing()||original!=a.players.active)return;
+                if(a.isDestroyed()||a.isFinishing()||original!=a.players.storage())return;
                 if(rar){
                     String label=ImportRules.title(display.substring(0,display.length()-4)+".iso");
                     if(label.isEmpty()){a.tip("Escolha um RAR com nome válido.");return;}
@@ -53,7 +53,7 @@ final class PrivateDisc {
     void cancel(){if(running!=null)running.cancel();}
     private void start(Uri uri,String password,String label){
         if(running!=null){a.tip("Aguarde a importação em andamento.");return;}
-        boolean rar=password!=null;int owner=a.players.active;
+        boolean rar=password!=null;int owner=a.players.storage();
         CancellationSignal job=new CancellationSignal();running=job;
         ConsoleMenu m=new ConsoleMenu(a);m.heading(label==null?"Dragon Ball Z: Infinite World":label);
         TextView line=a.label(m.body,"Obtendo sua cópia…",15,0xffe2edff);
@@ -104,7 +104,7 @@ final class PrivateDisc {
             }
             final DiscCatalog game=found;boolean ok=saved;String message=failure;
             a.runOnUiThread(()->{
-                boolean visible=!job.isCanceled()&&!a.isFinishing()&&!a.isDestroyed()&&owner==a.players.active&&m.dialog.isShowing();
+                boolean visible=!job.isCanceled()&&!a.isFinishing()&&!a.isDestroyed()&&owner==a.players.storage()&&m.dialog.isShowing();
                 running=null;m.dialog.dismiss();
                 if(!visible){if(ok)dest.delete();return;}
                 if(!ok){a.tip(message);return;}

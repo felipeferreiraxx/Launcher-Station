@@ -18,7 +18,7 @@ final class Album {
     final SharedPreferences db;
     String target="";
     Album(MainActivity a){this.a=a;db=store(a.players.active);}
-    SharedPreferences store(int id){return a.getSharedPreferences("album."+id,0);}
+    SharedPreferences store(int id){return a.getSharedPreferences("album."+a.players.storage(id),0);}
     private static boolean supported(String t){
         return t!=null&&(t.matches("image/(jpeg|png|webp|gif|heif|heic|avif)")||t.matches("video/(mp4|webm|3gpp|x-matroska|quicktime)"));
     }
@@ -97,7 +97,7 @@ final class Album {
     }
     boolean used(String uri){
         for(int i=0;i<a.players.count();i++){
-            if(store(i).getAll().containsValue(uri)||a.getSharedPreferences(Players.library(i),0).getAll().containsValue(uri))return true;
+            if(store(i).getAll().containsValue(uri)||a.getSharedPreferences(Players.library(a.players.storage(i)),0).getAll().containsValue(uri))return true;
         }
         return false;
     }

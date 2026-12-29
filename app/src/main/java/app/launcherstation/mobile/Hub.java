@@ -17,8 +17,8 @@ import static app.launcherstation.mobile.InputRules.Option.*;
 
 final class Hub extends FrameLayout {
     static final int WHITE=0xfff6faff,SOFT=0xffbfd0e3;
-    final String[] pages={"Visão geral","Continuar jogando","Troféus","Estatísticas","Temas","Capturas","Desempenho","TV e controles","Sistema","Downloads"};
-    final int[] icons={R.drawable.ic_home,R.drawable.ic_play,R.drawable.ic_medal,R.drawable.ic_stats,R.drawable.ic_bag,R.drawable.ic_library,R.drawable.ic_power,R.drawable.ic_pad,R.drawable.ic_gear,R.drawable.ic_bag};
+    final String[] pages={"Visão geral","Continuar jogando","Troféus","Estatísticas","Temas","Capturas","Desempenho","TV e controles","Sistema","Downloads","Amigos","Notificações"};
+    final int[] icons={R.drawable.ic_home,R.drawable.ic_play,R.drawable.ic_medal,R.drawable.ic_stats,R.drawable.ic_bag,R.drawable.ic_library,R.drawable.ic_power,R.drawable.ic_pad,R.drawable.ic_gear,R.drawable.ic_bag,R.drawable.ic_people,R.drawable.ic_medal};
     final MainActivity a;
     final Journal j;
     final ScrollView scroll,side;
@@ -153,7 +153,16 @@ final class Hub extends FrameLayout {
             case 6:metrics();break;
             case 7:console();break;
             case 8:a.room.system(this);break;
-            case 9:a.room.catalog.show(this);break;
+            case 9:if(a.access.limited())note("Downloads bloqueados pelo controle parental.");else a.room.catalog.show(this);break;
+            case 10:if(a.players.isGuest()||a.access.limited())note("Amigos indisponíveis neste perfil.");else a.house.show(this);break;
+            case 11:
+                String messages=a.prefs.getString("inbox","").trim();
+                if(messages.isEmpty())note("Nenhuma notificação nova.");
+                else {
+                    note(messages);row("Limpar notificações","Somente deste perfil",R.drawable.ic_close,()->{a.prefs.edit().remove("inbox").apply();show(11);});
+                }
+                row("Recados e convites","Amigos do aparelho",R.drawable.ic_people,()->show(10));
+                break;
         }
     }
     void highlight(String[] labels,String[] values){

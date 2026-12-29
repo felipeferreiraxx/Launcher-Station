@@ -20,7 +20,7 @@ final class PspStore {
     private volatile InputStream active;
     PspStore(MainActivity host){a=host;}
     boolean linked(){return a.byId(GAME)!=null;}
-    private File dir(){return new File(a.getNoBackupFilesDir(),"psp-"+a.players.active);}
+    private File dir(){return new File(a.getNoBackupFilesDir(),"psp-"+a.players.storage());}
     private File file(String id){
         if(!privateCopy(id))throw new IllegalArgumentException();
         File path=new File(dir(),id.substring(LOCAL.length()));
@@ -88,7 +88,7 @@ final class PspStore {
             return;
         }
         if(signal!=null){a.tip("Já existe um download em andamento.");return;}
-        int owner=a.players.active;
+        int owner=a.players.storage();
         File folder=dir();
         boolean single=mars||catalog;
         String id=LOCAL+UUID.randomUUID()+(single?(catalog&&disc.psp?".iso":".ps2.iso"):".pbp");
@@ -182,7 +182,7 @@ final class PspStore {
             final boolean saved=committed;
             a.runOnUiThread(()->{
                 boolean visible=signal==job&&!job.isCanceled()&&menu.dialog.isShowing()
-                    &&!a.isDestroyed()&&!a.isFinishing()&&a.players.active==owner;
+                    &&!a.isDestroyed()&&!a.isFinishing()&&a.players.storage()==owner;
                 signal=null;menu.dialog.dismiss();
                 if(!saved||!visible){
                     if(saved)release(id);
@@ -279,7 +279,7 @@ final class PspStore {
         Button cancel=a.action(menu.body,"Cancelar",false,menu.dialog::cancel);
         menu.show(false);cancel.requestFocusFromTouch();
         menu.dialog.setOnDismissListener(d->{a.input.release();if(a.dialog==menu.dialog)a.dialog=null;if(signal==job)cancel();});
-        int owner=a.players.active;File directory=dir();
+        int owner=a.players.storage();File directory=dir();
         new Thread(()->copy(uri,job,menu,status,bar,local,owner,directory),"PSP-cloud").start();
     }
     private void copy(Uri uri,CancellationSignal job,ConsoleMenu menu,TextView status,ProgressBar bar,boolean local,int owner,File directory){
@@ -337,7 +337,7 @@ final class PspStore {
             File ready=new File(directory,id.substring(LOCAL.length()));
             if(!tmp.renameTo(ready))throw new IOException();
             a.runOnUiThread(()->{
-                boolean ok=a.players.active==owner&&signal==job&&menu.dialog.isShowing()&&!job.isCanceled()&&!a.isDestroyed()&&!a.isFinishing();
+                boolean ok=a.players.storage()==owner&&signal==job&&menu.dialog.isShowing()&&!job.isCanceled()&&!a.isDestroyed()&&!a.isFinishing();
                 signal=null;menu.dialog.dismiss();
                 if(!ok){ready.delete();return;}
                 String previous=a.prefs.getString(key,"");

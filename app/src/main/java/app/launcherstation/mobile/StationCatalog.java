@@ -65,7 +65,7 @@ final class StationCatalog {
         a=host;pendingRestore=a.prefs.contains(SAVED);origin=a.getString(R.string.station_catalog_origin);
         String second=a.getString(R.string.station_media_origin);
         media=second.isEmpty()?origin:second;
-        folder=new File(a.getNoBackupFilesDir(),"psp-"+a.players.active);
+        folder=new File(a.getNoBackupFilesDir(),"psp-"+a.players.storage());
     }
     private HttpsURLConnection open(String url)throws IOException{
         HttpsURLConnection c=(HttpsURLConnection)new URL(url).openConnection();
@@ -76,7 +76,7 @@ final class StationCatalog {
         if(a.hub!=null&&a.hub.section==9&&!a.isDestroyed())a.hub.show(9);
     }
     private boolean current(){
-        return !a.isDestroyed()&&!a.isFinishing()&&!a.switching&&a.players.active==new Players(a.getSharedPreferences("players",0)).active;
+        return !a.isDestroyed()&&!a.isFinishing()&&!a.switching&&a.players.storage()==new Players(a.getSharedPreferences("players",0)).storage();
     }
     private void fetch(){
         if(loading||busy||active!=null)return;
@@ -190,7 +190,7 @@ final class StationCatalog {
                     }
                     a.prefs.edit().putString("doc."+t.key,PspRules.LOCAL+filename).putString("label."+t.key,t.title)
                         .putBoolean("add."+t.key,true).remove("hide."+t.key).apply();
-                    active=null;message=t.title+" disponível offline.";a.tone(a.starSound);a.tip(message);a.scan();next();
+                    active=null;message=t.title+" disponível offline.";a.tone(a.downloadSound);a.notifyLocal(message);a.tip(message);a.scan();next();
                 });
             }catch(Exception ex){
                 a.runOnUiThread(()->{busy=false;if(!current())return;

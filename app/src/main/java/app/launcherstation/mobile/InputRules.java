@@ -32,7 +32,9 @@ public final class InputRules {
         DWELL(2,"Tempo sobre a capa",0,"Normal","Imediato","Longo"),
         MIDDLE(2,"Botão do meio",2,actions()),
         SIDE(2,"Botões laterais",0,"Trocar jogo","Trocar aba","Sistema"),
-        MUTE(3,"Silenciar efeitos",0,"Não","Sim"),
+        MUSIC(3,"Música do menu",25),
+        RATE(4,"Taxa preferida",0,"Automática","60 Hz","90 Hz","120 Hz","144 Hz"),
+        MUTE(3,"Silenciar tudo",0,"Não","Sim"),
         GAME_AUDIO(3,"Som ao iniciar jogo",1,"Não","Sim"),
         LEVEL(3,"Volume dos efeitos",65),
         NAV(3,"Som de navegação",1,"Não","Sim"),
@@ -65,7 +67,7 @@ public final class InputRules {
             group=g;label=text;initial=value;names=values;
         }
         public boolean isKey(){return group==1 && names.length==0;}
-        public boolean range(){return this==LEVEL||this==ZONE||this==BOOT_GAIN||this==GAME_GAIN||this==AWARD_GAIN;}
+        public boolean range(){return this==MUSIC||this==LEVEL||this==ZONE||this==BOOT_GAIN||this==GAME_GAIN||this==AWARD_GAIN;}
         public int min(){return this==ZONE?10:0;}
         public int max(){return this==ZONE?80:range()?100:names.length-1;}
         public int check(int value){

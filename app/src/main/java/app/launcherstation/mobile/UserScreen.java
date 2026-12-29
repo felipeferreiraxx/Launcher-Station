@@ -73,7 +73,7 @@ final class UserScreen extends FrameLayout {
         super(host);a=host;users=a.players;this.canReturn=canReturn;
         motion=a.option(REDUCE)==0&&ValueAnimator.areAnimatorsEnabled();
         focused=users.active;setBackgroundColor(0xff080910);setClickable(true);
-        ImageView background=new ImageView(a);background.setImageResource(R.drawable.ambient);
+        ImageView background=new ImageView(a);background.setImageResource(R.drawable.orbit);background.setAlpha(.34f);
         background.setScaleType(ImageView.ScaleType.CENTER_CROP);addView(background,new LayoutParams(-1,-1));
         if(motion)addView(new Lights(a),new LayoutParams(-1,-1));
         content=new FrameLayout(a);addView(content,new LayoutParams(-1,-1));
@@ -140,7 +140,8 @@ final class UserScreen extends FrameLayout {
     }
     private void chooser(){
         int mid=width/2,center=height/2;
-        text("Quem está jogando?",29,WHITE,mid,center-u(151),width-u(44),u(42));
+        text("S T A T I O N",10.5f,0xffbbdcff,mid,center-u(187),u(172),u(20)).setLetterSpacing(.18f);
+        text("Quem está jogando?",31,WHITE,mid,center-u(151),width-u(44),u(42));
         text("Selecione um perfil para continuar",14,GRAY,mid,center-u(116),width-u(44),u(31));
         int first=users.count()<Players.MAX?-1:0;
         int count=users.count()-first;
@@ -148,7 +149,7 @@ final class UserScreen extends FrameLayout {
         int start=mid-(count-1)*stride/2;
         for(int id=first;id<users.count();id++){
             int ix=id+1,which=id,x=start+(id-first)*stride;
-            String title=id<0?"Adicionar usuário":users.name(id);
+            String title=id<0?"Adicionar usuário":users.name(id)+(a.access.locked(id)?"  ·  PIN":"");
             FrameLayout group=new FrameLayout(a);group.setClipChildren(false);
             int side=u(106);
             place(group,x,center,side,side);
@@ -178,10 +179,13 @@ final class UserScreen extends FrameLayout {
             label.setOnClickListener(v->group.performClick());label.setFocusable(false);label.setSoundEffectsEnabled(false);
             label.setImportantForAccessibility(IMPORTANT_FOR_ACCESSIBILITY_NO);
         }
-        TextView options=text("Editar perfil",12.3f,GRAY,mid,center+u(116),u(125),u(34));
+        TextView options=text("Editar perfil",13,WHITE,mid-u(77),center+u(124),u(140),u(38));
         action(options,"Editar perfil",0x10ffffff,()->{
-            edit=focused<0?users.active:focused;draft=users.name(edit);icon=users.icon(edit);drawPage();
+            int selection=focused<0?users.active:focused;
+            a.access.require(selection,()->{edit=selection;draft=users.name(edit);icon=users.icon(edit);drawPage();});
         });
+        TextView guest=text("Convidado",13,WHITE,mid+u(77),center+u(124),u(140),u(38));
+        action(guest,"Entrar como convidado",0x20ffffff,a.access::guest);
         ImageView exit=new ImageView(a);exit.setImageResource(canReturn?R.drawable.ic_arrow:R.drawable.ic_power);
         exit.setPadding(u(10),u(10),u(10),u(10));place(exit,mid,height-u(33),u(42),u(42));
         action(exit,canReturn?"Voltar":"Sair do launcher",0,this::back);
@@ -207,9 +211,9 @@ final class UserScreen extends FrameLayout {
         focused=id;
         for(int i=0;i<holders.length;i++)if(holders[i]!=null){
             boolean selected=i==id+1;
-            holders[i].setSelected(selected);holders[i].setBackground(selected?oval(0,WHITE):null);
+            holders[i].setSelected(selected);holders[i].setBackground(selected?oval(0x283988ee,WHITE):null);
             controls[i].setVisibility(selected?VISIBLE:INVISIBLE);
-            ImageView face=portraits[i];float scale=selected?1f:.82f;
+            ImageView face=portraits[i];float scale=selected?1f:.84f;
             face.animate().cancel();
             if(animate&&motion)face.animate().scaleX(scale).scaleY(scale).setDuration(155).start();
             else{face.setScaleX(scale);face.setScaleY(scale);}
@@ -265,7 +269,7 @@ final class UserScreen extends FrameLayout {
     }
     private void markIcon(){
         for(int i=0;i<avatars.length;i++){
-            avatars[i].setForeground(i==icon?oval(0,WHITE):null);avatars[i].setSelected(i==icon);
+            avatars[i].setForeground(i==icon?oval(0x283988ee,WHITE):null);avatars[i].setSelected(i==icon);
         }
     }
     private void hideKeyboard(){

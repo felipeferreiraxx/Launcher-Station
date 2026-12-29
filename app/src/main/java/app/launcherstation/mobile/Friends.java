@@ -30,7 +30,7 @@ final class Friends {
     private String issued="";
     private long until;
     Friends(MainActivity activity){
-        a=activity;db=a.getSharedPreferences("social."+a.players.active,0);alias="ls.social."+a.players.active;
+        a=activity;db=a.getSharedPreferences("social."+a.players.storage(),0);alias="ls.social."+a.players.storage();
     }
     void shutdown(){worker.shutdown();}
     private String host(){return db.getString("host",a.getString(R.string.community_host));}
@@ -100,12 +100,12 @@ final class Friends {
                 if("join".equals(op))db.edit().putBoolean("active",true).apply();
                 if("delete".equals(op))db.edit().clear().apply();
                 a.runOnUiThread(()->{
-                    busy=false;if(a.hub==h&&h.section==8&&view==h.revision&&!a.isDestroyed())result.accept(reply);
+                    busy=false;if(a.hub==h&&h.section==10&&view==h.revision&&!a.isDestroyed())result.accept(reply);
                 });
             }catch(Exception failure){
                 int code=failure instanceof Failure?((Failure)failure).code:0;
                 a.runOnUiThread(()->{
-                    busy=false;if(a.hub!=h||h.section!=8||view!=h.revision||a.isDestroyed())return;
+                    busy=false;if(a.hub!=h||h.section!=10||view!=h.revision||a.isDestroyed())return;
                     a.tip(code==409?"Convite indisponível ou limite atingido.":code==429?"Muitas tentativas. Aguarde um minuto.":
                         code==404?"Contato indisponível. Atualize a lista.":code==401?"Perfil indisponível neste servidor.":
                         code==400?"Revise os dados digitados.":"Sem conexão com o serviço. Tente novamente.");
@@ -123,7 +123,7 @@ final class Friends {
         t.setImportantForAutofill(View.IMPORTANT_FOR_AUTOFILL_NO);h.slot(h.content,t,48,6);return t;
     }
     void page(Hub h){
-        h.start("Amigos online",()->h.show(8));
+        h.start("Amigos online",()->h.show(10));
         if(!db.getBoolean("active",false)){
             if(!valid(host())){
                 h.note("O serviço online ainda não foi ativado nesta instalação. A biblioteca continua disponível offline.");
@@ -182,7 +182,7 @@ final class Friends {
         });
     }
     private void list(Hub h,JSONObject r){
-        h.start("Amigos   ·   "+r.optString("name",""),()->h.show(8));
+        h.start("Amigos   ·   "+r.optString("name",""),()->h.show(10));
         JSONArray friends=r.optJSONArray("friends");int n=friends==null?0:Math.min(24,friends.length());
         if(n==0)h.note("Sem contatos ainda. Gere ou insira um convite.");
         for(int i=0;i<n;i++){

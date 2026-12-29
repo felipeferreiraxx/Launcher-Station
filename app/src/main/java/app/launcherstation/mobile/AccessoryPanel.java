@@ -239,7 +239,7 @@ final class AccessoryPanel extends FrameLayout {
         if(group<3)line("Abrir Bluetooth do Android",this::bluetooth);
         if(group==3)line("Ouvir efeitos",()->{
             if(host.option(MUTE)>0||host.option(LEVEL)==0){host.tip("Ative o som e aumente o volume.");return;}
-            int[] clips={host.move,host.click,host.openSound,host.backSound,host.starSound,host.tabSound,host.bootSound,host.gameSound};
+            int[] clips={host.move,host.click,host.openSound,host.backSound,host.starSound,host.tabSound,host.loginSound,host.alertSound,host.errorSound,host.downloadSound,host.exitSound,host.bootSound,host.gameSound};
             int token=++preview;
             for(int i=0;i<clips.length;i++){
                 int clip=clips[i];
@@ -252,7 +252,7 @@ final class AccessoryPanel extends FrameLayout {
         if(group<3)text("Jogos externos usam os próprios comandos. Para conexão com fio, use uma porta USB compatível com dados.");
     }
     private void restore(int group){
-        prefs.reset(game,group);if(group==0)PadMapping.reset(host.prefs,game);show(group);
+        prefs.reset(game,group);host.score.sync();if(group==0)PadMapping.reset(host.prefs,game);show(group);
     }
     private void beginMap(){beginMap(false);}
     private void beginMap(boolean extra){
@@ -347,7 +347,7 @@ final class AccessoryPanel extends FrameLayout {
             range.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener(){
                 public void onProgressChanged(SeekBar bar,int position,boolean byUser){
                     if(!byUser)return;
-                    int result=position*5+o.min();prefs.put(game,o,result);value.setText(o.display(result));
+                    int result=position*5+o.min();prefs.put(game,o,result);value.setText(o.display(result));if(o==MUSIC)host.score.sync();
                 }
                 public void onStartTrackingTouch(SeekBar bar){}
                 public void onStopTrackingTouch(SeekBar bar){host.tone(host.click);}
@@ -379,7 +379,7 @@ final class AccessoryPanel extends FrameLayout {
                     binding=o;active=value;value.setText("Letra ou número");
                 }else{
                     int next=(prefs.get(game,o)+1)%o.names.length;
-                    prefs.put(game,o,next);value.setText(o.display(next));
+                    prefs.put(game,o,next);value.setText(o.display(next));if(o==MUTE||o==RATE||o==RENDER)host.score.sync();
                     if(flag)toggle.setChecked(next==1);
                     if(o==REDUCE&&next==1){content.animate().cancel();content.setAlpha(1f);content.setTranslationX(0);}
                     line.setContentDescription(describe(o));

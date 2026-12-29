@@ -12,7 +12,7 @@ final class Journal {
     private String key;
     private long started;
     Journal(MainActivity a){
-        this.a=a;db=a.getSharedPreferences("journal."+a.players.active,0);
+        this.a=a;db=a.getSharedPreferences("journal."+a.players.storage(),0);
     }
     boolean saving(){return db.getBoolean("enabled",true);}
     void toggle(){db.edit().putBoolean("enabled",!saving()).apply();}
@@ -36,7 +36,7 @@ final class Journal {
     }
     void leave(Entry game){
         if(!saving()||game==null||key!=null)return;
-        key=game.id;started=SystemClock.elapsedRealtime();
+        a.house.played(game);a.friends.playing(game);key=game.id;started=SystemClock.elapsedRealtime();
         LocalDate today=LocalDate.now();
         int n=visits(key);
         SharedPreferences.Editor ed=db.edit().putLong("last:"+key,System.currentTimeMillis())

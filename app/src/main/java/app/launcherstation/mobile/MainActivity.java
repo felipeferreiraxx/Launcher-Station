@@ -56,7 +56,7 @@ public final class MainActivity extends Activity {
     LivingRoom room;
     Album album;
     View dim;
-    int wallpaper(){return new int[]{R.drawable.horizon,R.drawable.horizon,R.drawable.ambient,R.drawable.wave}[option(WALL)];}
+    int wallpaper(){return new int[]{R.drawable.orbit,R.drawable.horizon,R.drawable.ambient,R.drawable.wave}[option(WALL)];}
     float soundRate(){return option(AUDIOSET)==1?.82f:option(AUDIOSET)==2?1.18f:1f;}
     void central(int section){
         if(hub!=null||userScreen!=null||panel!=null||launcher.busy())return;
@@ -71,6 +71,20 @@ public final class MainActivity extends Activity {
     }
     SharedPreferences prefs;
     Players players;
+    Friends friends;
+    LocalFriends house;
+    ProfileAccess access;
+    Soundscape score;
+    int loginSound,alertSound,downloadSound,errorSound,exitSound;
+    void notifyLocal(String message){
+        prefs.edit().putString("inbox",message+"\n"+shortInbox()).apply();
+    }
+    private String shortInbox(){
+        String old=prefs.getString("inbox","");
+        int end=0;
+        for(int i=0;i<8;i++){end=old.indexOf('\n',end);if(end<0)return old;end++;}
+        return old.substring(0,end);
+    }
     UserScreen userScreen;
     boolean switching;
     SoundPool sounds;
@@ -113,7 +127,11 @@ public final class MainActivity extends Activity {
     @Override public void onCreate(Bundle state) {
         super.onCreate(state);
         players=new Players(getSharedPreferences("players",MODE_PRIVATE));
-        prefs=getSharedPreferences(Players.library(players.active),MODE_PRIVATE);
+        if(state==null&&players.isGuest()){
+            ProfileAccess.erase(this,players.active);players=new Players(getSharedPreferences("players",0));
+        }
+        prefs=getSharedPreferences(Players.library(players.storage()),MODE_PRIVATE);
+        access=new ProfileAccess(this);friends=new Friends(this);house=new LocalFriends(this);
         boolean changed=state!=null&&state.getInt("player",0)!=players.active;
         if(changed)state=new Bundle();
         controls=new ControlPrefs(prefs);
@@ -135,6 +153,9 @@ public final class MainActivity extends Activity {
         });
         gameSound=sounds.load(this,R.raw.game_start,1);
         bootSound=sounds.load(this,R.raw.startup,1);
+        loginSound=sounds.load(this,R.raw.signin,1);alertSound=sounds.load(this,R.raw.notice,1);
+        downloadSound=sounds.load(this,R.raw.complete,1);errorSound=sounds.load(this,R.raw.error,1);exitSound=sounds.load(this,R.raw.sleep,1);
+        score=new Soundscape(this);
         regular=getResources().getFont(R.font.dm_regular);bold=getResources().getFont(R.font.dm_bold);
         window=new FrameLayout(this);
         window.setBackgroundColor(0xff060d19);
@@ -168,7 +189,10 @@ public final class MainActivity extends Activity {
             if(panel!=null&&panel.section==0&&state.getBoolean("padTest"))panel.beginTest();
         }
         render();
-        if(state==null&&!players.auto())showUsers(false,false,null);
+        if(!access.justUnlocked()&&access.locked(players.active)){
+            if(panel!=null)closeSettings();
+            showUsers(false,false,null);
+        }else if(state==null&&!players.auto())showUsers(false,false,null);
         else if(state!=null&&state.getBoolean("picker")&&panel==null)showUsers(state.getBoolean("canReturn"),false,state);
         if(state!=null&&state.containsKey("central")&&panel==null&&userScreen==null)central(state.getInt("central"));
         if(splash)previewIntro();
@@ -203,10 +227,10 @@ public final class MainActivity extends Activity {
     @Override protected void onPause(){
         if(intro!=null)intro.finish();
         if(editor!=null)editor.cancel();
-        room.pause();skipped=-1;ambience.awake(false);launcher.pause();input.release();super.onPause();
+        score.pause();room.pause();skipped=-1;ambience.awake(false);launcher.pause();input.release();super.onPause();
     }
     @Override protected void onStop(){launcher.stop();watch.stop();input.stop();super.onStop();}
-    @Override protected void onResume(){super.onResume();input.release();input.refresh();immersive();launcher.resume();journal.returned();room.resume();ambience.awake(true);scan();}
+    @Override protected void onResume(){super.onResume();input.release();input.refresh();immersive();launcher.resume();journal.returned();friends.returned();room.resume();score.resume();ambience.awake(true);scan();}
     boolean atHome(){return hub==null&&!launcher.busy()&&userScreen==null&&!switching&&panel==null&&page==0&&(dialog==null||!dialog.isShowing());}
     void changeScene(Entry item,boolean animate){
         if(option(WALL)!=0)item=null;
@@ -269,7 +293,7 @@ public final class MainActivity extends Activity {
         launcher.stop();room.catalog.stop();room.pause();
         if(dialog!=null)dialog.dismiss();
         if(releaseBack!=null){releaseBack.run();releaseBack=null;}
-        input.release();revision++;sceneTicket++; images.shutdownNow();worker.shutdownNow(); sounds.release(); super.onDestroy();
+        input.release();revision++;sceneTicket++; score.release();friends.shutdown();images.shutdownNow();worker.shutdownNow(); sounds.release(); super.onDestroy();
     }
     void scan(){scan(false,false);}
     void scanPackages(boolean visibleChange){scan(true,visibleChange);}
@@ -431,6 +455,10 @@ public final class MainActivity extends Activity {
         home.updateSelection(changed);
     }
     void favorite(Entry e){
+        if(access.limited()){access.require(players.active,()->saveFavorite(e));return;}
+        saveFavorite(e);
+    }
+    private void saveFavorite(Entry e){
         tone(starSound);prefs.edit().putBoolean("star."+e.id,!flag("star.",e.id)).apply();
         if(page==0)home.updateSelection(false);else render();
     }
@@ -442,6 +470,7 @@ public final class MainActivity extends Activity {
             i->{prefs.edit().putInt("input."+e.id,i).apply();render();tip(profiles[i]+" preferido. O jogo usa os próprios comandos.");});
     }
     void gameOptions(Entry e){
+        if(access.restrict(e))return;
         boolean file=e.component==null;
         boolean offline=file&&PspRules.privateCopy(prefs.getString("doc."+e.id,""));
         new ConsoleMenu(this).options(e.title,new String[]{"Capa e fundo","Configurar acessórios",
@@ -462,7 +491,7 @@ public final class MainActivity extends Activity {
     boolean usedByAnotherPlayer(String id,String uri){
         for(int i=0;i<players.count();i++)if(album.store(i).getAll().containsValue(uri))return true;
         for(int i=0;i<players.count();i++){
-            for(Map.Entry<String,?> f:getSharedPreferences(Players.library(i),MODE_PRIVATE).getAll().entrySet())
+            for(Map.Entry<String,?> f:getSharedPreferences(Players.library(players.storage(i)),MODE_PRIVATE).getAll().entrySet())
                 if(f.getKey().startsWith("doc.")&&uri.equals(f.getValue())&&
                     (i!=players.active||!f.getKey().equals("doc."+id)))return true;
         }
@@ -470,6 +499,7 @@ public final class MainActivity extends Activity {
     }
     void showUsers(boolean back,boolean edit,Bundle state){
         if(userScreen!=null||panel!=null)return;
+        if(back&&players.isGuest()){access.endGuest();return;}
         input.release();
         home.setVisibility(View.GONE);
         userScreen=new UserScreen(this,back,edit,state);
@@ -477,13 +507,18 @@ public final class MainActivity extends Activity {
         updateBack();
     }
     void enter(int id){
+        if(userScreen==null||switching)return;
+        access.require(id,()->enterVerified(id));
+    }
+    private void enterVerified(int id){
         if(switching||userScreen==null||!players.activate(id))return;
         input.release();
         if(id!=players.active){
+            access.handoff(id);
             switching=true;
             recreate();return;
         }
-        window.removeView(userScreen);userScreen=null;
+        tone(loginSound);window.removeView(userScreen);userScreen=null;
         home.setVisibility(View.VISIBLE);render();
         if(option(REDUCE)==0){
             home.setAlpha(.07f);home.setTranslationY(dp(12));home.setScaleX(1.036f);home.setScaleY(1.036f);
@@ -492,28 +527,31 @@ public final class MainActivity extends Activity {
         }
     }
     void profileMenu(){
+        if(players.isGuest()){access.endGuest();return;}
         new ConsoleMenu(this).options(players.name(players.active),new String[]{"Trocar usuário","Editar perfil",
-            players.auto()?"Desativar entrada automática":"Ativar entrada automática","Favoritos","Arquivos importados","Configurações"},
-            new int[]{R.drawable.ic_home,R.drawable.ic_tune,R.drawable.ic_power,R.drawable.ic_heart,R.drawable.ic_library,R.drawable.ic_gear},i->{
+            players.auto()?"Desativar entrada automática":"Ativar entrada automática","Favoritos","Arquivos importados","Configurações","PIN e controle parental","Excluir este perfil"},
+            new int[]{R.drawable.ic_home,R.drawable.ic_tune,R.drawable.ic_power,R.drawable.ic_heart,R.drawable.ic_library,R.drawable.ic_gear,R.drawable.ic_tune,R.drawable.ic_close},i->{
                 if(i<2)showUsers(true,i==1,null);
-                else if(i==2){players.auto(!players.auto());tip(players.auto()?"Entrada automática ativada":"Escolha o usuário ao iniciar");}
+                else if(i==2){if(access.locked(players.active)){tip("Desative o PIN primeiro.");return;}players.auto(!players.auto());tip(players.auto()?"Entrada automática ativada":"Escolha o usuário ao iniciar");}
                 else if(i<5){libraryFilter=i==3?1:3;tab(1);}
-                else settings();
+                else if(i==5)settings();
+                else if(i==6)access.options();else access.delete();
             });
     }
     void quick(){new ConsoleMenu(this).quick();}
     void tab(int target){
         int nextPage=Math.floorMod(target,3);
+        if(nextPage==2&&access.limited()){tip("Loja bloqueada neste perfil.");return;}
         if(page!=nextPage)tone(tabSound);
         page=nextPage;filter();render();
     }
-    void choose(){imports.addMenu();}
-    void lookup(boolean add){new ConsoleMenu(this).lookup(add);}
+    void choose(){if(access.limited()){tip("Importação bloqueada neste perfil.");return;}imports.addMenu();}
+    void lookup(boolean add){if(add&&access.limited()){tip("Importação bloqueada.");return;}new ConsoleMenu(this).lookup(add);}
     void toggleSound(){
         boolean muted=option(MUTE)==1||option(LEVEL)==0;
         controls.put("",MUTE,muted?0:1);
         if(muted&&option(LEVEL)==0)controls.put("",LEVEL,65);
-        if(muted)tone(click);
+        score.sync();if(muted)tone(click);
         render();
     }
     void settings(){showSettings("","");}
@@ -549,9 +587,11 @@ public final class MainActivity extends Activity {
         else super.onBackPressed();
     }
     void launch(Entry e){
+        if(access.restrict(e))return;
         launcher.start(e);
     }
     void store(String id){
+        if(access.limited()){tip("Loja bloqueada neste perfil.");return;}
         Uri uri=Uri.parse(playUrl(id));
         if(id.equals("com.shatteredpixel.shatteredpixeldungeon")){
             new ConsoleMenu(this).options("Shattered Pixel Dungeon",new String[]{"Google Play","GitHub • Versões oficiais"},
@@ -564,6 +604,7 @@ public final class MainActivity extends Activity {
         openStore(uri);
     }
     void openStore(Uri uri){
+        if(access.limited()){tip("Loja bloqueada.");return;}
         try{startActivity(new Intent(Intent.ACTION_VIEW,uri).setPackage("com.android.vending"));}
         catch(ActivityNotFoundException|SecurityException ex){
             try{startActivity(new Intent(Intent.ACTION_VIEW,uri));}
