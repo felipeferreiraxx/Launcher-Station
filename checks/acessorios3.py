@@ -58,12 +58,15 @@ snap('keyboard')
 back()
 select('mouse-tab','Mouse')
 select('mouse','Testar mouse')
-shell('input','mouse','tap',w*6//10,h*4//10)
+feedback=locate(tree('mouse-ready'),'Aguardando entrada…')
+assert feedback,'área de leitura do mouse'
+shell('input','mouse','tap',*feedback[:2])
 sleep(1)
 snap('mouse')
 labels=[n.get('text','') for n in tree('mouse-tap')]
 print('mouse',labels[-6:],flush=True)
-assert any(re.search(r'X\s+\d+\s+Y\s+\d+',s) for s in labels)
+point=next((m for s in labels if (m:=re.search(r'X\s+(\d+)\s+Y\s+(\d+)',s))),None)
+assert point and (int(point[1]),int(point[2]))==feedback[:2],feedback
 back()
 back()
 assert locate(tree('returned'),'Jogos')

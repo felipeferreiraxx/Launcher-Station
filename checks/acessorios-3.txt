@@ -1,1 +1,1 @@
-Registrar o estado do foco do Android ao trocar de toque para direcional. Validar direita e esquerda separadamente.
+Conferir as coordenadas do ponteiro diretamente no texto de resposta, longe do botão para encerrar.
