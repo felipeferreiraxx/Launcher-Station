@@ -50,17 +50,17 @@ Use JDK 17, Gradle 8.13, SDK Android 36 e Build Tools 35.0.0. Siga os requisitos
 bash checks/check.sh
 bash checks/build3.sh
 gradle :app:lintDebug
-python3 checks/verify_apk.py packages/Station-3.0.apk --pilot
+python3 checks/verify_apk.py packages/Station-3.0.1.apk --pilot
 ```
 
-A construção prepara o cliente de laboratório e sua instrumentação em `packages/lab.tar`. Também gera `packages/Station-3.0.apk` sem depuração e o arquivo de hashes. O campo `stationOrigin` do laboratório aponta para o host reservado de dados sintéticos. O piloto mantém a configuração comum sem servidor de produção. O processo usa a chave de desenvolvimento do ambiente para o teste. Guarde chaves e dados pessoais fora do Git.
+A construção prepara o cliente de laboratório e sua instrumentação em `packages/lab.tar`. Também gera `packages/Station-3.0.1.apk` sem depuração e o arquivo de hashes. O campo `stationOrigin` do laboratório aponta para o host reservado de dados sintéticos. O piloto mantém a configuração comum sem servidor de produção. O processo usa a chave de desenvolvimento do ambiente para o teste. Guarde chaves e dados pessoais fora do Git.
 
 Para uma rodada completa, altere o identificador de `checks/candidato-3.txt` e envie o commit na branch 3.0 do cliente. O fluxo monta os dois pacotes uma vez e distribui os mesmos arquivos aos emuladores. Cada instância instala o piloto, confere o pacote, abre a interface e registra a tela. A instrumentação executa a bateria longa no cliente de laboratório com o mesmo código da interface. Os ensaios de estabilidade e de vídeo têm instâncias próprias.
 
 Para conferir as evidências baixadas, extraia cada arquivo de resultados em uma subpasta diferente e execute o comando abaixo com o APK da mesma rodada.
 
 ```sh
-python3 checks/evidence3.py resultados packages/Station-3.0.apk
+python3 checks/evidence3.py resultados packages/Station-3.0.1.apk
 ```
 
 O verificador exige as sete APIs, a mesma assinatura de arquivo SHA-256 do piloto, dimensões das imagens, passagem pelas funções, ausência de falhas registradas do app e duração do ensaio. As contagens de dispositivos são independentes dos cenários de regras do computador. Os passos de teclado e controle são eventos injetados na atividade. Cada sequência de toque direta passa pela própria vista do carrossel. Há também uma bateria menor de gestos injetados pelo sistema Android.

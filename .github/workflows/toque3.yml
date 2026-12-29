@@ -1,0 +1,38 @@
+name: Station 3 • Testes de toque na JVM
+on:
+  push:
+    branches: [feature/station-launcher-3.0]
+    paths: ['checks/robolectric/rodada-3.txt']
+permissions:
+  contents: read
+jobs:
+  gesture:
+    if: github.repository == 'felipeferreiraxx/Launcher-Station' && github.event.repository.private == false
+    runs-on: ubuntu-24.04
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - name: Arrasto, atalhos, troca de direção e mudança de acervo durante o toque
+        run: |
+          set -euo pipefail
+          curl --retry 3 -fsSL https://downloads.gradle.org/distributions/gradle-8.13-bin.zip -o "$RUNNER_TEMP/station-gradle.zip"
+          echo "20f1b1176237254a6fc204d8434196fa11a4cfb387567519c61556e8710aed78  $RUNNER_TEMP/station-gradle.zip" | sha256sum -c -
+          unzip -q "$RUNNER_TEMP/station-gradle.zip" -d "$RUNNER_TEMP"
+          export PATH="$RUNNER_TEMP/gradle-8.13/bin:$PATH"
+          for delay in 0 55; do
+            sleep "$delay"
+            if gradle --max-workers 2 -I checks/robolectric/touch.gradle :app:testDebugUnitTest --tests 'app.launcherstation.mobile.TouchRailTest'; then
+              exit 0
+            fi
+            if test -f app/build/test-results/testDebugUnitTest/TEST-app.launcherstation.mobile.TouchRailTest.xml; then exit 1; fi
+          done
+          exit 1
+      - if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: jvm-gestos
+          path: app/build/test-results/testDebugUnitTest/*.xml
+          retention-days: 7
+          if-no-files-found: warn

@@ -2,11 +2,11 @@
 
 Central de jogos para Android 8 ou posterior. Uma interface independente para organizar jogos instalados, com navegação por controle, teclado, mouse e toque. Funciona offline com perfis locais, sem cadastro online.
 
-**Versão 3.0.0-pilot para testes.** Este repositório contém o projeto Android nativo. Ainda não há lançamento oficial nem compatibilidade certificada com aparelhos ou controles. O app abre os jogos Android do usuário. Inclui motores de PSP e PS2 (experimental) para dispositivos ARM64 ou x86_64. Nenhum jogo de console acompanha o APK.
+**Versão 3.0.1-pilot para testes.** Este repositório contém o projeto Android nativo. Ainda não há lançamento oficial nem compatibilidade certificada com aparelhos ou controles. O app abre os jogos Android do usuário. Inclui motores de PSP e PS2 (experimental) para dispositivos ARM64 ou x86_64. Nenhum jogo de console acompanha o APK.
 
 ## Começar na 3.0
 
-Instale **Station-3.0.apk** e procure **Station 3**. A edição de teste usa o identificador `app.launcherstation.mobile.pilot3` e armazena seus próprios perfis. Mantenha a instalação 2.0 e seus arquivos. A assinatura de laboratório muda quando um novo ambiente gera o piloto.
+Instale **Station-3.0.1.apk** e procure **Station 3.0.1**. A edição de teste usa o identificador `app.launcherstation.mobile.pilot3.r1` e armazena seus próprios perfis. Mantenha a instalação 2.0 e seus arquivos. A assinatura de laboratório muda quando um novo ambiente gera o piloto.
 
 - Selecione um avatar, adicione um usuário ou entre como convidado. Para encerrar o convidado, toque na foto do perfil e confirme a limpeza.
 - Abra a foto do usuário para configurar o PIN. A opção de acesso por Favoritos vale para o perfil selecionado. O PIN protege a entrada na interface. Outros perfis e o próprio Android continuam independentes.
