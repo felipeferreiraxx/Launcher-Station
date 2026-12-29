@@ -72,7 +72,7 @@ def accessories(folder,sha):
     require('mInTouchMode=false' in read(folder/'after-direction.txt'),'modo de teclas')
     print(folder.name,'| controles de diagnóstico, mouse',cursor.groups(),'e retomada com monitor removido')
 
-def extra(root,sha):
+def extra(root,sha,ci=False):
     for api in [29,30,34]:
         input_test(root/'entrada'/f'api-{api}',sha)
     result=ET.parse(root/'jvm'/'gestos.xml').getroot()
@@ -80,28 +80,34 @@ def extra(root,sha):
     metrics=re.findall(r'PASS sdk=(\d+) .*?gestures=(\d+) events=(\d+)',result.findtext('system-out') or '')
     require(len(metrics)==10 and set(m[0] for m in metrics)=={'29','32','33','34','35'},'resultados de toque')
     print('JVM | 15 testes |',sum(int(m[1]) for m in metrics),'gestos |',sum(int(m[2]) for m in metrics),'eventos')
-    pad=read(root/'diagnostico'/'pad.log')
-    require('PSP • return and cleanup verified' in pad and 'STATION_PASS' in pad and 'STATION_FAIL' not in pad,'diagnóstico PSP')
-    require('cache-clean' in read(root/'diagnostico'/'cache.txt'),'limpeza')
-    print('Station Pad | abertura, retorno e limpeza')
+    if not ci:
+        pad=read(root/'diagnostico'/'pad.log')
+        require('PSP • return and cleanup verified' in pad and 'STATION_PASS' in pad and 'STATION_FAIL' not in pad,'diagnóstico PSP')
+        require('cache-clean' in read(root/'diagnostico'/'cache.txt'),'limpeza')
+        print('Station Pad | abertura, retorno e limpeza')
     require('100000 generated swipes, 7294594 checks' in read(root/'local'/'unit.log'),'modelo')
     audio=root/'som'
     same(audio,sha)
     subprocess.run([sys.executable,str(Path(__file__).with_name('verify_sound3.py')),str(audio)],check=True)
 
 def main():
-    if len(sys.argv)!=3:raise SystemExit('python3 checks/provas3.py pasta-das-evidencias Station-3.0.1.apk')
+    ci=sys.argv[3:]==['--ci']
+    if len(sys.argv)!=3 and not ci:raise SystemExit('python3 checks/provas3.py pasta-das-evidencias Station-3.0.1.apk [--ci]')
     root=Path(sys.argv[1])
     apk=Path(sys.argv[2])
     sha=hashlib.sha256(apk.read_bytes()).hexdigest()
     require(sha==read(root/'local'/'SHA256SUMS').split()[0],'pacote escolhido')
     subprocess.run([sys.executable,str(Path(__file__).with_name('evidence3.py')),str(root/'android'),str(apk)],check=True)
-    extra(root,sha)
+    extra(root,sha,ci)
     for api in [29,30]:
         benchmark(root/'fluidez'/f'api-{api}',sha)
     for api in [29,34]:
         accessories(root/'acessorios'/f'api-{api}',sha)
-    side_by_side(root/'instalacao',sha)
-    print('STATION_BUNDLE_PASS')
+    if ci:
+        print('Somente as evidências dos runners do GitHub. Station Pad e instalação com a 2.0 foram conferidos separadamente no emulador local.')
+        print('STATION_CI_BUNDLE_PASS')
+    else:
+        side_by_side(root/'instalacao',sha)
+        print('STATION_BUNDLE_PASS')
 
 if __name__=='__main__':main()

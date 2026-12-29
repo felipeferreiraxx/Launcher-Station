@@ -1,0 +1,112 @@
+name: Station 3 • Arquivo de validação dos emuladores
+on:
+  push:
+    branches: [feature/station-launcher-3.0]
+    paths: ['checks/recolher-3.txt']
+permissions:
+  contents: read
+  actions: read
+jobs:
+  conferir:
+    if: github.repository == 'felipeferreiraxx/Launcher-Station' && github.event.repository.private == false && github.ref == 'refs/heads/feature/station-launcher-3.0'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    outputs:
+      sha: ${{ steps.arquivo.outputs.sha }}
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+        with:
+          run-id: 52607414774
+          github-token: ${{ github.token }}
+          name: 'Station-3.0.1'
+          path: rodadas/piloto
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+        with:
+          run-id: 52607414774
+          github-token: ${{ github.token }}
+          pattern: 'prova-*'
+          path: rodadas/matriz
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+        with:
+          run-id: 52608904279
+          github-token: ${{ github.token }}
+          pattern: 'piloto-*'
+          path: rodadas/entrada
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+        with:
+          run-id: 52608500583
+          github-token: ${{ github.token }}
+          name: 'jvm-gestos'
+          path: rodadas/jvm
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+        with:
+          run-id: 52610771220
+          github-token: ${{ github.token }}
+          pattern: 'som-*'
+          path: rodadas/som
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+        with:
+          run-id: 52610574172
+          github-token: ${{ github.token }}
+          pattern: 'quadros-*'
+          path: rodadas/fluidez
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+        with:
+          run-id: 52613258578
+          github-token: ${{ github.token }}
+          pattern: 'dispositivos-*'
+          path: rodadas/acessorios
+      - name: Executar testes de regras, verificar as provas e abrir o ZIP novamente
+        id: arquivo
+        run: |
+          set -euo pipefail
+          bash checks/check.sh 2>&1 | tee unit.log
+          python3 -B checks/montar_provas3.py
+          echo "sha=$(sha256sum Station-3.0.1-Testes.zip | cut -d' ' -f1)" >> "$GITHUB_OUTPUT"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: Station-3.0.1-Testes
+          path: Station-3.0.1-Testes.zip
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 90
+  arquivar:
+    needs: conferir
+    if: github.repository == 'felipeferreiraxx/Launcher-Station' && github.ref == 'refs/heads/feature/station-launcher-3.0' && github.event_name == 'push'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: write
+      actions: read
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          ref: ${{ github.sha }}
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+        with:
+          name: Station-3.0.1-Testes
+          path: ${{ runner.temp }}/evidencia
+      - name: Preservar somente o ZIP sintético verificado na branch 3.0
+        env:
+          DIGEST: ${{ needs.conferir.outputs.sha }}
+        run: |
+          set -euo pipefail
+          branch=refs/heads/feature/station-launcher-3.0
+          test "$GITHUB_REF" = "$branch"
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          test "$(git ls-remote origin "$branch" | cut -f1)" = "$GITHUB_SHA"
+          file=Station-3.0.1-Testes.zip
+          src="$RUNNER_TEMP/evidencia/$file"
+          test -f "$src" && test ! -L "$src"
+          [[ $DIGEST =~ ^[a-f0-9]{64}$ ]]
+          printf '%s  %s\n' "$DIGEST" "$src" | sha256sum -c -
+          path="checks/evidencias/$file"
+          test ! -e "$path"
+          install -D -m 0644 "$src" "$path"
+          git add -- "$path"
+          test "$(git diff --cached --name-only)" = "$path"
+          git -c user.name='github-actions[bot]' -c user.email='41898282+github-actions[bot]@users.noreply.github.com' commit -m 'Station 3.0.1 • Arquivar evidências sintéticas dos emuladores [skip ci]' -- "$path"
+          git push origin "HEAD:$branch"
