@@ -1,0 +1,1 @@
+Saída de áudio do emulador para o piloto assinado 3.0.1

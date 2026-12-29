@@ -61,7 +61,10 @@ hw.gpu.enabled=yes
 hw.gpu.mode=$gpu
 EOF
 audio=(-no-audio)
-if [[ "${STATION_AUDIO:-}" == yes ]]; then
+if [[ "${SESSION:-}" == sound ]]; then
+  audio=()
+  export QEMU_AUDIO_DRV=wav QEMU_WAV_PATH="$PWD/$out/qemu.wav"
+elif [[ "${STATION_AUDIO:-}" == yes ]]; then
   audio=()
   export QEMU_AUDIO_DRV=pa PULSE_SINK=station
 fi
@@ -106,6 +109,10 @@ adb shell settings put system screen_off_timeout 10800000
 sleep 4
 adb logcat -c
 if [[ "${PREBUILT:-no}" == yes ]]; then
+  if [[ "${SESSION:-}" == sound ]]; then
+    bash checks/som3.sh "$out" | tee "$out/audio.log"
+    exit 0
+  fi
   if [[ "${SESSION:-}" == input ]]; then
     bash checks/pilot-input.sh "$api" "$out"
     exit 0
