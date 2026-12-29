@@ -2,9 +2,22 @@
 
 Central de jogos para Android 8 ou posterior. Uma interface independente para organizar jogos instalados, com navegação por controle, teclado, mouse e toque. Funciona offline com perfis locais, sem cadastro online.
 
-**Versão 2.0.0-dev em validação.** Este repositório contém o projeto Android nativo. Ainda não há lançamento oficial nem compatibilidade certificada com aparelhos ou controles. O app abre os jogos Android do usuário. Inclui motores de PSP e PS2 (experimental) para dispositivos ARM64 ou x86_64. Nenhum jogo de console acompanha o APK.
+**Versão 3.0.0-pilot para testes.** Este repositório contém o projeto Android nativo. Ainda não há lançamento oficial nem compatibilidade certificada com aparelhos ou controles. O app abre os jogos Android do usuário. Inclui motores de PSP e PS2 (experimental) para dispositivos ARM64 ou x86_64. Nenhum jogo de console acompanha o APK.
 
-## Piloto 2.0
+## Começar na 3.0
+
+Instale **Station-3.0.apk** e procure **Station 3**. A edição de teste usa o identificador `app.launcherstation.mobile.pilot3` e armazena seus próprios perfis. Mantenha a instalação 2.0 e seus arquivos. A assinatura de laboratório muda quando um novo ambiente gera o piloto.
+
+- Selecione um avatar, adicione um usuário ou entre como convidado. Para encerrar o convidado, toque na foto do perfil e confirme a limpeza.
+- Abra a foto do usuário para configurar o PIN. A opção de acesso por Favoritos vale para o perfil selecionado. O PIN protege a entrada na interface. Outros perfis e o próprio Android continuam independentes.
+- Em **Explorar**, selecione um dos destaques e abra a página oficial no Google Play. Consulte o preço e os requisitos no aparelho. Ao voltar, a Station reavalia os apps instalados. Os dados e a conta da loja permanecem no Android.
+- Em **Opções do jogo → Organizar em pasta**, escolha uma coleção. Use **Biblioteca → Pastas** para filtrar. No menu rápido, role para acessar os controles, amigos, notificações, downloads e Wi-Fi.
+- Em **Configurações → Som**, altere o volume individual da música e dos efeitos. Em **Tela e biblioteca**, escolha a taxa desejada. A tela e o Android determinam a taxa disponível, inclusive em DeX.
+- **Central → Amigos** inclui mensagens entre perfis locais. A integração online e o servidor de catálogo são opcionais. O piloto não inclui um host de produção.
+
+Consulte [a configuração e os testes da 3.0](STATION-3.md). As avaliações da 2.0 ficam como histórico.
+
+## Sistema e biblioteca
 
 A interface abre na horizontal, com perfis locais e navegação por toque, controle, teclado e mouse. Em **Central → Sistema**, teste o ritmo das animações e ajuste a qualidade de efeitos. **TV e controles** inclui um modo de tela externa. O painel de downloads organiza uma fila por perfil quando houver catálogo configurado.
 

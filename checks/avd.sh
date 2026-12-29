@@ -55,7 +55,12 @@ skin.path=$res
 hw.gpu.enabled=yes
 hw.gpu.mode=$gpu
 EOF
-emulator @station -port 5580 -accel on -no-window -no-boot-anim -no-audio -no-snapshot -gpu "$gpu" -feature -Vulkan -cores 2 -memory "$ram" > "$out/avd.log" 2>&1 &
+audio=(-no-audio)
+if [[ "${STATION_AUDIO:-}" == yes ]]; then
+  audio=()
+  export QEMU_AUDIO_DRV=pa PULSE_SINK=station
+fi
+emulator @station -port 5580 -accel on -no-window -no-boot-anim "${audio[@]}" -no-snapshot -gpu "$gpu" -feature -Vulkan -cores 2 -memory "$ram" > "$out/avd.log" 2>&1 &
 pid=$!
 cleanup() {
   if [ "$?" != 0 ]; then
@@ -83,6 +88,10 @@ adb shell settings put system screen_off_timeout 10800000
 sleep 4
 adb logcat -c
 if [[ "${PREBUILT:-no}" == yes ]]; then
+  if [[ "${SESSION:-}" == input ]]; then
+    bash checks/pilot-input.sh "$api" "$out"
+    exit 0
+  fi
   bash checks/pilot.sh "$out"
 fi
 if [[ -n "${SESSION:-}" ]]; then

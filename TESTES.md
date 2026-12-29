@@ -1,5 +1,9 @@
 # Validação do cliente
 
+## Laboratório 3.0
+
+O fluxo completo de candidato está em `.github/workflows/candidato3.yml`. Veja [STATION-3.md](STATION-3.md) para as diferenças entre o APK piloto, o cliente instrumentado e o aplicativo sintético. O registro de evidências usa `checks/evidence3.py`.
+
 ## Preparar
 
 Use JDK 17, Gradle 8.13, Android SDK com plataforma 36, Build Tools 35.0.0, Python 3 e as dependências de preparo dos motores do README. Defina ANDROID_HOME. A compilação comum não contém jogos, conta de jogador ou servidor configurado.

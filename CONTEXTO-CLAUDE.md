@@ -1,6 +1,8 @@
 # Station • continuação
 
-A branch feature/station-launcher-2.0 deriva da série 0.19. A versão de desenvolvimento usa código 22, Android 8 ou superior, interface em português e perfis locais. O primeiro alvo físico é o Galaxy S20 FE em tela horizontal com controle Bluetooth, USB por hub e saída de vídeo. O Android e os jogos externos mantêm o controle das respectivas tarefas e dos próprios dados.
+A branch feature/station-launcher-3.0 deriva do backup da 2.0. A versão de desenvolvimento usa código 30, Android 8 ou superior, interface em português e perfis locais. O primeiro alvo físico é o Galaxy S20 FE em tela horizontal com controle Bluetooth, USB por hub e saída de vídeo. O Android e os jogos externos mantêm o controle das respectivas tarefas e dos próprios dados.
+
+Comece por [STATION-3.md](STATION-3.md). Para validar o pacote de teste use `gradle -Ppilot3 :app:assembleRelease` e `python3 checks/verify_apk.py app/build/outputs/apk/release/app-release.apk --pilot`. Use um ambiente de teste com chave descartável. O APK instrumentado é gerado em separado.
 
 Veja o log da branch para obter o último commit. A revisão de um relatório pode ser anterior à revisão do próprio documento. Não confunda a compilação diagnóstica com a variante apta para distribuição.
 
