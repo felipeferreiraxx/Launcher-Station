@@ -1,0 +1,43 @@
+name: Station 3 • Inicialização e qualidade dos efeitos
+on:
+  push:
+    branches: [feature/station-launcher-3.0]
+    paths: ['checks/quadros-3.txt']
+permissions:
+  contents: read
+  actions: read
+jobs:
+  verify:
+    if: github.repository == 'felipeferreiraxx/Launcher-Station' && github.event.repository.private == false
+    runs-on: ubuntu-24.04
+    timeout-minutes: 310
+    strategy:
+      fail-fast: false
+      max-parallel: 9
+      matrix:
+        api: [29, 30]
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+        with:
+          run-id: 52607414774
+          github-token: ${{ github.token }}
+          name: pacotes
+          path: packages
+      - name: Verificação da versão candidata
+        env:
+          SESSION: frames
+          PREBUILT: "yes"
+        run: |
+          set -euo pipefail
+          sudo setfacl -m "u:$(id -un):rw" /dev/kvm
+          bash checks/avd.sh "${{ matrix.api }}"
+      - if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: quadros-${{ matrix.api }}
+          path: app/build/reports/station/
+          retention-days: 7
+          if-no-files-found: warn
