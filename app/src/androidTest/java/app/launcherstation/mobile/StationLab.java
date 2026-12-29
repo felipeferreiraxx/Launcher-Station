@@ -136,12 +136,23 @@ public final class StationLab extends Instrumentation {
         for(int k=0;k<12;k++){
             int mode=k%6;
             int[] point=new int[2],plan=new int[4];
+            RailView[] source=new RailView[1];
+            StringBuilder trace=new StringBuilder();
+
             ui(()->{
                 ArrayList<FrameLayout> cards=a.home.covers;
                 int at=selected(cards);
                 View small=cards.get(at==0?1:0);
                 RailView rail=(RailView)small.getParent().getParent();
+                source[0]=rail;
                 rail.getLocationOnScreen(point);
+                trace.append(" origin=").append(point[0]).append(",").append(point[1])
+                    .append(" width=").append(rail.getWidth()).append(" scroll=").append(rail.getScrollX());
+                rail.setOnTouchListener((view,event)->{
+                    trace.append(' ').append(event.getActionMasked()).append('@')
+                        .append(Math.round(event.getX())).append('/').append(rail.getScrollX());
+                    return false;
+                });
                 // Keep both ends inside the window and clear of system back gesture insets.
                 point[0]+=rail.getWidth()/2;
                 point[1]+=rail.getHeight()/2;
@@ -157,6 +168,7 @@ public final class StationLab extends Instrumentation {
             float dy=mode==3?slop*3:0;
             long down=SystemClock.uptimeMillis();
             finger(down,MotionEvent.ACTION_DOWN,x,y);
+            ui(()->trace.append(" down=").append(source[0].moving()));
             for(int j=1;j<=8;j++){
                 float fraction=mode==4?Math.min(j,8-j)/4f:j/8f;
                 SystemClock.sleep(18);
@@ -165,10 +177,15 @@ public final class StationLab extends Instrumentation {
             if(mode==4)dx=0;
             SystemClock.sleep(140);
             finger(down,MotionEvent.ACTION_MOVE,x-dx,y+dy);
+            ui(()->trace.append(" held=").append(source[0].getScrollX()));
             finger(down,mode==5?MotionEvent.ACTION_CANCEL:MotionEvent.ACTION_UP,x-dx,y+dy);
             waitForIdleSync();
+            float dxForLog=dx;
             String label="gesture="+k+" start="+at+" expected="+next+" stride="+step;
             ui(()->{
+                source[0].setOnTouchListener(null);
+                line(label+trace+" attached="+source[0].isAttachedToWindow()+" x="+x+" y="+y+
+                    " dx="+dxForLog+" ended="+source[0].getScrollX()+" focus="+a.hasWindowFocus());
                 check(a.atHome(),"left home "+label);
                 check(selected(a.home.covers)==next,label+" actual="+selected(a.home.covers));
             });

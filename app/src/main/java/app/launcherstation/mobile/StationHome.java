@@ -388,7 +388,7 @@ final class StationHome extends FrameLayout {
     }
     boolean railSettled(){
         // A ring can be aligned before the profile transition or a relayout finishes.
-        return !pending&&isShown()&&getAlpha()>=.999f&&Math.abs(getScaleX()-1)<.001f&&
+        return !pending&&isAttachedToWindow()&&isShown()&&getAlpha()>=.999f&&Math.abs(getScaleX()-1)<.001f&&
             Math.abs(getTranslationY())<.5f&&!isLayoutRequested()&&track!=null&&track.isLaidOut()&&
             !track.moving()&&(shift==null||!shift.isRunning())&&
             track.getScrollX()==Rail.scroll(prev,small+gap)&&ringAligned();
