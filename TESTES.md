@@ -41,3 +41,11 @@ Em emulador limpo com as duas compilações debug instaladas, defina ANDROID_SER
 ## Renderização dos dispositivos virtuais
 
 Nas APIs 34, 35 e 36 o processo do emulador apresentou falha de segmentação com o renderizador inicial. As mesmas dimensões e o mesmo cliente passaram com o backend swangle. Este é o padrão do laboratório para esses três casos. Nos demais níveis o padrão é swiftshader. A alteração é exclusiva das máquinas de teste.
+
+## Arrasto na fileira inicial • 29/12/2026
+
+A versão 0.19 e a base 4c72ac8 decidiam o destino pela distância entre toque e soltura. Arrastos curtos podiam voltar sem transição e o encaixe anterior podia continuar durante o próximo gesto. RailView agora controla o deslocamento e cancela o encaixe ao tocar. RailDrag projeta a velocidade por 85 ms com limite de 1,5 intervalo e impede que a seleção passe das extremidades. O modo de movimento reduzido elimina a projeção e a animação de encaixe.
+
+- Rode bash checks/check.sh. Em OpenJDK 21 com alvo 17, a semente 20261229 passou em 25.000 trajetórias geradas, com 1.828.342 verificações. A suíte anterior também passou. Esses resultados medem a lógica, sem dados de FPS.
+- StationLab injeta eventos de toque na Activity e verifica seleção, indicador e repouso. Os testes de teclado, controle e mouse continuam separados. Consulte a execução de Android Lab do commit para os resultados dos emuladores.
+- No S20 FE, alterne entre arrasto lento e rápido, inverta a direção, toque durante o encaixe, cancele e tente usar dois dedos. Teste as pontas da lista, o toque para abrir e o toque prolongado. Confirme a fluidez com a tela interna e o DeX separadamente. O APK 0.19 existente permanece inalterado.

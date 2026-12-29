@@ -36,7 +36,7 @@ final class StationHome extends FrameLayout {
     private final MainActivity h;
     private final FrameLayout feature;
     private LinearLayout rail;
-    private HorizontalScrollView track;
+    private RailView track;
     final ArrayList<FrameLayout> covers=new ArrayList<>();
     private ValueAnimator shift;
     private float unit;
@@ -163,6 +163,7 @@ final class StationHome extends FrameLayout {
     void refresh(){
         if(w<=0){pending=true;return;}
         if(shift!=null)shift.cancel();
+        if(track!=null)track.dispose();
         boolean tv=h.option(TV)==1;
         edge=Math.max(u(tv?42:30),Math.round(w*(tv?.069f:.054f)));
         small=u(tv?61:52);big=u(tv?96:85);gap=u(tv?12:9);
@@ -303,29 +304,23 @@ final class StationHome extends FrameLayout {
     private void buildRail(){
         rail=new LinearLayout(h);rail.setOrientation(LinearLayout.HORIZONTAL);
         rail.setGravity(Gravity.TOP);rail.setClipChildren(false);rail.setClipToPadding(false);
-        rail.setPadding(u(7),u(10),Math.max(u(10),w-edge-small-gap-big),u(10));rail.setLayoutDirection(LAYOUT_DIRECTION_LTR);
-        track=new HorizontalScrollView(h){
-            float start;
-            @Override public void fling(int velocityX){ /* Snap once, in dispatchTouchEvent. */ }
-            @Override public boolean dispatchTouchEvent(MotionEvent ev){
-                if(ev.getActionMasked()==MotionEvent.ACTION_DOWN)start=ev.getX();
-                boolean handled=super.dispatchTouchEvent(ev);
-                if(ev.getActionMasked()==MotionEvent.ACTION_UP&&Math.abs(ev.getX()-start)>u(25)){
-                    int delta=Math.max(1,Math.round(Math.abs(start-ev.getX())/(small+gap)));
-                    int dest=Math.max(0,Math.min(covers.size()-1,prev+(start>ev.getX()?delta:-delta)));
-                    int token=drawToken;
-                    post(()->{if(h.atHome()&&drawToken==token)choose(dest);});
-                }else if(ev.getActionMasked()==MotionEvent.ACTION_CANCEL||ev.getActionMasked()==MotionEvent.ACTION_UP){
-                    post(()->{if(track==this)reveal(prev,false);});
-                }
-                return handled;
+        int left=edge+u(34)-small-gap-u(7);
+        // Pad to the same anchor even on the final card.
+        rail.setPadding(u(7),u(10),Math.max(0,w-edge-u(34)-big),u(10));
+        rail.setLayoutDirection(LAYOUT_DIRECTION_LTR);
+        track=new RailView(h,small+gap,new RailView.Host(){
+            public int selection(){return prev;}
+            public int count(){return covers.size();}
+            public boolean reduced(){return h.option(REDUCE)!=0||!ValueAnimator.areAnimatorsEnabled();}
+            public void settle(int index){
+                if(h.atHome()&&!pending)choose(index);
+                else if(track!=null&&prev>=0)track.align(prev,false);
             }
-        };
+        });
         track.setLayoutDirection(LAYOUT_DIRECTION_LTR);
         track.setHorizontalScrollBarEnabled(false);track.setOverScrollMode(OVER_SCROLL_NEVER);
         track.setFocusable(false);track.setClipChildren(false);
         track.addView(rail,new HorizontalScrollView.LayoutParams(-2,-1));
-        int left=edge+u(34)-small-gap-u(7);
         put(this,track,left,u(49),w-left,big+u(22));
         for(int at=0;at<Rail.size(h.games.size());at++){
             int game=Rail.game(at,h.games.size());
@@ -376,7 +371,7 @@ final class StationHome extends FrameLayout {
         int available=w-edge-right-u(12);
         if(available>=u(110)){
             int width=Math.min(available,u(312));
-            if(width!=caption.getLayoutParams().width&&!isInLayout()){
+            if(width!=caption.getLayoutParams().width&&!isInLayout()&&!track.moving()){
                 caption.getLayoutParams().width=width;caption.requestLayout();
             }
             caption.setVisibility(VISIBLE);
@@ -391,11 +386,9 @@ final class StationHome extends FrameLayout {
             Math.abs(focusRing.getWidth()*focusRing.getScaleX()-view.getWidth()-2*margin)<=1&&
             Math.abs(focusRing.getHeight()*focusRing.getScaleY()-view.getHeight()-2*margin)<=1;
     }
-    private void reveal(int at,boolean animate){
-        if(at<0||at>=covers.size()||track==null)return;
-        int target=Rail.scroll(at,small+gap);
-        if(animate&&Math.abs(target-track.getScrollX())<=small+gap)track.smoothScrollTo(target,0);else track.scrollTo(target,0);
-        syncRing();
+    boolean railSettled(){
+        return track!=null&&!track.moving()&&(shift==null||!shift.isRunning())&&
+            track.getScrollX()==Rail.scroll(prev,small+gap)&&ringAligned();
     }
     boolean focusedOnGames(){return h.getCurrentFocus()==null||covers.contains(h.getCurrentFocus());}
     boolean onTool(){return prev>=0&&prev<covers.size()&&Rail.game(prev,h.games.size())<0;}
@@ -423,7 +416,7 @@ final class StationHome extends FrameLayout {
         Tool tool=Rail.tool(at,h.games.size());
         if(shift!=null&&shift.isRunning())shift.end();
         int old=prev;prev=at;
-        boolean motion=animate&&h.option(REDUCE)==0;
+        boolean motion=animate&&h.option(REDUCE)==0&&ValueAnimator.areAnimatorsEnabled();
         for(int i=old<0?0:Math.min(old,at);i<=(old<0?covers.size()-1:Math.max(old,at));i++){
             FrameLayout cell=covers.get(i);
             boolean sel=i==at;
@@ -437,7 +430,7 @@ final class StationHome extends FrameLayout {
         tag.setText(e!=null&&e.component==null?"ARQUIVO":"ANDROID");
         currentLabel.setPadding(e==null?0:u(8),0,0,0);
         currentLabel.setText(e==null?label(tool):e.title);
-        if(motion&&old>=0&&Math.abs(old-at)==1){
+        if(motion&&old>=0&&old!=at&&Math.abs(old-at)<=w/(small+gap)+2){
             FrameLayout before=covers.get(old),after=covers.get(at);
             int first=Math.min(at,old)+1,last=Math.max(at,old);
             int offset=(old<at?1:-1)*(big-small);
@@ -463,11 +456,14 @@ final class StationHome extends FrameLayout {
             focusRing.setAlpha(1);caption.setAlpha(1);
         }
         int token=drawToken,seq=++selectionRevision;
+        // Start from the exact finger position, in the same frame as the size change.
+        boolean laidOut=track.isLaidOut();
+        if(laidOut)track.align(at,motion&&Math.abs(at-old)<=w/(small+gap)+2);
         covers.get(at).post(()->{
             if(token!=drawToken||seq!=selectionRevision||prev!=at||track==null)return;
-            if(h.atHome())covers.get(at).requestFocus();
-            reveal(at,motion);
-            postDelayed(()->{if(token==drawToken&&seq==selectionRevision&&prev==at)syncRing();},260);
+            if(h.atHome()&&!isInTouchMode())covers.get(at).requestFocus();
+            if(!laidOut)track.align(at,false);
+            syncRing();
         });
         if(animate){
             // Keep a burst of input from decoding and inflating intermediate cards.

@@ -121,6 +121,53 @@ public final class StationLab extends Instrumentation {
             press(KEYCODE_BUTTON_START);check(find(a.userScreen,ProfileKeys.class)!=null,"reopen");});
         line("UI • cursor cases="+tested+" commands="+(keys-atStart));
     }
+    private void finger(long down,long time,int action,float x,float y){
+        MotionEvent event=MotionEvent.obtain(down,time,action,x,y,0);
+        event.setSource(InputDevice.SOURCE_TOUCHSCREEN);
+        try{check(a.dispatchTouchEvent(event),"touch consumed "+action);}
+        finally{event.recycle();}
+    }
+    private void touchRail(){
+        until(()->a.home.railSettled(),"initial rail position");
+        int[] initial={0};
+        ui(()->initial[0]=selected(a.home.covers));
+        for(int k=0;k<12;k++){
+            final int mode=k%6;
+            int[] next={-1};
+            ui(()->{
+                ArrayList<FrameLayout> cards=a.home.covers;
+                int at=selected(cards);
+                View cell=cards.get(at);
+                int[] point=new int[2];
+                cell.getLocationInWindow(point);
+                float x=point[0]+cell.getWidth()*.5f,y=point[1]+cell.getHeight()*.45f;
+                int step=cards.get(0).getWidth()+((LinearLayout.LayoutParams)cards.get(0).getLayoutParams()).rightMargin;
+                if(at==0)step=cards.get(1).getWidth()+((LinearLayout.LayoutParams)cards.get(1).getLayoutParams()).rightMargin;
+                int direction=at<cards.size()/2?1:-1;
+                int slop=ViewConfiguration.get(a).getScaledTouchSlop();
+                // Historical timestamps make slow releases independent of emulator load.
+                long down=SystemClock.uptimeMillis()-360;
+                finger(down,down,MotionEvent.ACTION_DOWN,x,y);
+                float dx=direction*(slop+step*(mode==1?2f:mode==2?.18f:1f));
+                float dy=0;
+                if(mode==3){dy=slop*3;dx=1;}
+                for(int j=1;j<=8;j++){
+                    float fraction=mode==4?Math.min(j,8-j)/4f:j/8f;
+                    finger(down,down+j*25,MotionEvent.ACTION_MOVE,x-dx*fraction,y+dy*fraction);
+                }
+                if(mode==4)dx=0;
+                finger(down,down+330,MotionEvent.ACTION_MOVE,x-dx,y+dy);
+                finger(down,down+350,mode==5?MotionEvent.ACTION_CANCEL:MotionEvent.ACTION_UP,x-dx,y+dy);
+                next[0]=at+direction*(mode==0?1:mode==1?2:0);
+                check(selected(cards)==next[0],"drag destination mode="+mode+" from="+at+" actual="+selected(cards));
+            });
+            until(()->a.home.railSettled(),"touch snap "+k);
+            ui(()->check(a.atHome()&&selected(a.home.covers)==next[0],"no unintended launch "+mode));
+        }
+        ui(()->a.home.advance(initial[0]-selected(a.home.covers)));
+        until(()->a.home.railSettled(),"restore touch start");
+        line("UI • 12 touchscreen paths: single, double, short, vertical, reversal, cancel");
+    }
     private void screen(){
         a=(MainActivity)startActivitySync(new Intent(getTargetContext(),MainActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
         until(()->a.loaded&&a.intro==null&&a.window.getWidth()>0,"home ready");
@@ -161,6 +208,7 @@ public final class StationLab extends Instrumentation {
             check(a.atHome(),"return");
         });
         line("UI • profile editor opened, typed and cancelled");
+        touchRail();
         int target=Integer.parseInt(args.getString("presses","40"));
         int batch=8;
         for(int offset=0;offset<target;offset+=batch){
