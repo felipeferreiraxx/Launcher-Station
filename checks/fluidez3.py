@@ -86,38 +86,39 @@ def measure(label):
     assert app in trace
     print(label, [s for s in trace.splitlines() if re.search('^Total frames|^Janky frames:|^50th percentile|^95th percentile',s)][:4],flush=True)
     assert locate(tree(label+'-after'),'Jogos')
-assert shell('getprop','ro.kernel.qemu')=='1'
-record('binary.txt',hashlib.sha256(apk.read_bytes()).hexdigest()+'  '+str(apk))
-adb('install','-r',apk,timeout=120)
-shell('settings','put','system','accelerometer_rotation','0')
-shell('settings','put','system','user_rotation','1')
-shell('svc','wifi','disable')
-shell('svc','data','disable')
-cold=[]
-back=[]
-for i in range(1,11):
-    shell('am','force-stop',app)
-    cold.append(start('cold',i))
-    sleep(6)
-    enter(f'cold-{i}')
-    shell('input','keyevent',3)
-    sleep(2)
-    back.append(start('return',i))
-    sleep(1.5)
-    assert locate(tree('resume-'+str(i)),'Jogos')
-    print(i,cold[-1],back[-1],flush=True)
-for label,series in [('cold',cold),('return',back)]:
-    if None not in series:print(label, 'TotalTime in ms, P50',statistics.median(series),'P95 nearest rank',max(series))
-w,h=sorted(map(int,re.findall('[0-9]+',shell('wm','size').splitlines()[-1])),reverse=True)
-u=min(w/756,h/450)
-measure('normal')
-choose('high','Qualidade dos efeitos','Máxima')
-measure('high')
-choose('low','Qualidade dos efeitos','Econômica')
-measure('low')
-choose('reduced','Reduzir animações','Sim')
-measure('reduced')
-errors=shell('logcat','-b','events','-d','-s','am_anr','am_crash')
-record('events.log',errors)
-assert app not in errors
-print('STATION_FRAME_TEST_PASS')
+if __name__=='__main__':
+    assert shell('getprop','ro.kernel.qemu')=='1'
+    record('binary.txt',hashlib.sha256(apk.read_bytes()).hexdigest()+'  '+str(apk))
+    adb('install','-r',apk,timeout=120)
+    shell('settings','put','system','accelerometer_rotation','0')
+    shell('settings','put','system','user_rotation','1')
+    shell('svc','wifi','disable')
+    shell('svc','data','disable')
+    cold=[]
+    back=[]
+    for i in range(1,11):
+        shell('am','force-stop',app)
+        cold.append(start('cold',i))
+        sleep(6)
+        enter(f'cold-{i}')
+        shell('input','keyevent',3)
+        sleep(2)
+        back.append(start('return',i))
+        sleep(1.5)
+        assert locate(tree('resume-'+str(i)),'Jogos')
+        print(i,cold[-1],back[-1],flush=True)
+    for label,series in [('cold',cold),('return',back)]:
+        if None not in series:print(label, 'TotalTime in ms, P50',statistics.median(series),'P95 nearest rank',max(series))
+    w,h=sorted(map(int,re.findall('[0-9]+',shell('wm','size').splitlines()[-1])),reverse=True)
+    u=min(w/756,h/450)
+    measure('normal')
+    choose('high','Qualidade dos efeitos','Máxima')
+    measure('high')
+    choose('low','Qualidade dos efeitos','Econômica')
+    measure('low')
+    choose('reduced','Reduzir animações','Sim')
+    measure('reduced')
+    errors=shell('logcat','-b','events','-d','-s','am_anr','am_crash')
+    record('events.log',errors)
+    assert app not in errors
+    print('STATION_FRAME_TEST_PASS')

@@ -1,0 +1,1 @@
+Conferir leitura real dos comandos virtuais nos painéis de diagnóstico e conexão de tela adicional de teste.

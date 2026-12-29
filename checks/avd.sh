@@ -109,6 +109,10 @@ adb shell settings put system screen_off_timeout 10800000
 sleep 4
 adb logcat -c
 if [[ "${PREBUILT:-no}" == yes ]]; then
+  if [[ "${SESSION:-}" == devices ]]; then
+    python3 -u checks/acessorios3.py "$out" | tee "$out/devices.log"
+    exit 0
+  fi
   if [[ "${SESSION:-}" == frames ]]; then
     python3 -u checks/fluidez3.py "$out" | tee "$out/frames.log"
     exit 0
