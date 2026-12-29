@@ -67,25 +67,4 @@ adb pull /sdcard/output.mp4 "$out/output.mp4"
 adb logcat -b events -d -s am_anr am_crash > "$out/events.log"
 if grep -F "$pkg" "$out/events.log";then exit 1;fi
 test -s "$QEMU_WAV_PATH"
-python3 - "$out" <<'PY'
-from pathlib import Path
-import sys,struct,array,math
-path=Path(sys.argv[1])
-points={key:int(size) for key,ts,size in [line.split() for line in (path/'sync.txt').read_text().splitlines()]}
-data=(path/'qemu.wav').read_bytes()
-assert data[:4]==b'RIFF' and data[8:12]==b'WAVE'
-nch,hz,bps=struct.unpack_from('<HII',data,22)
-assert struct.unpack_from('<H',data,34)[0]==16 and bps==nch*hz*2
-def level(left,right):
-    samples=array.array('h',data[points[left]:points[right]])
-    assert samples
-    avg=(sum(s*s for s in samples)/len(samples))**.5
-    print(left,right,'RMS',round(avg,2),'peak',max(map(abs,samples)))
-    return avg
-print('Audio',nch,hz,bps)
-menu=level('homepage','store')
-paused=level('paused','resume')
-resumed=level('resume','resumed')
-assert menu>2 and resumed>2 and paused<min(resumed,menu)*.1
-print('STATION_AUDIO_PASS')
-PY
+python3 checks/verify_sound3.py "$out"
