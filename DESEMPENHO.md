@@ -1,5 +1,7 @@
 # Medição de desempenho
 
+Os resultados da versão de teste estão em [VALIDACAO-3.md](VALIDACAO-3.md). Para o piloto atual, use `app.launcherstation.mobile.pilot3.r1` no lugar do identificador de desenvolvimento nos comandos abaixo.
+
 Use a mesma revisão, animações do sistema, resolução, energia, temperatura inicial e tamanho de biblioteca nas comparações. Registre modelo, versão do Android, modo de tela e frequência de atualização. Guarde separados os dados de emulador e hardware.
 
 1. No dispositivo de laboratório, meça dez aberturas a frio e dez retornos. Registre mediana, percentil 95 e erros.

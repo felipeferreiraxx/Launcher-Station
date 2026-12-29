@@ -1,9 +1,9 @@
 # Critérios para liberação
 
-A distribuição continua bloqueada até fechar os itens aplicáveis ao canal de teste.
+A versão 3.0.1 está disponível para teste local em paralelo às anteriores. Antes de distribuir uma versão de produção, confira os itens abaixo.
 
-1. Verificar a matriz de emulação da revisão candidata e o ensaio prolongado. Arquivar evidências por nível de API, resolução, falhas e limites.
-2. Conferir a chave e o identificador da instalação anterior. Se não houver atualização direta, testar a instalação paralela, diferenciar os ícones e preservar os dados anteriores.
+1. Repetir a matriz e o ensaio prolongado se o binário mudar. Os resultados e os limites do piloto atual estão em [VALIDACAO-3.md](VALIDACAO-3.md).
+2. Definir o identificador e guardar a chave definitiva fora do repositório. Testar atualização e migração com dados sintéticos. O piloto tem armazenamento independente.
 3. Homologar os motores por jogo e arquitetura. Registrar falhas em vez de marcar títulos como compatíveis sem evidência.
 4. Testar aparelhos físicos, especialmente S20 FE com e sem DeX, acessórios conectados por USB, por hub e por Bluetooth. Medir temperatura, fluidez, áudio e consumo.
 5. Homologar a operação da biblioteca com HTTPS, objetos autorizados, espaço insuficiente, pausa, reconexão, integridade, restauração e retirada de conteúdo.

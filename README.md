@@ -15,7 +15,7 @@ Instale **Station-3.0.1.apk** e procure **Station 3.0.1**. A edição de teste u
 - Em **Configurações → Som**, altere o volume individual da música e dos efeitos. Em **Tela e biblioteca**, escolha a taxa desejada. A tela e o Android determinam a taxa disponível, inclusive em DeX.
 - **Central → Amigos** inclui mensagens entre perfis locais. A integração online e o servidor de catálogo são opcionais. O piloto não inclui um host de produção.
 
-Consulte [a configuração e os testes da 3.0](STATION-3.md). As avaliações da 2.0 ficam como histórico.
+Consulte [as instruções e o catálogo da 3.0](STATION-3.md) e [os resultados medidos no piloto](VALIDACAO-3.md). As avaliações da 2.0 ficam como histórico.
 
 ## Sistema e biblioteca
 

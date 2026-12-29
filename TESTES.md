@@ -2,7 +2,7 @@
 
 ## Laboratório 3.0
 
-O fluxo completo de candidato está em `.github/workflows/candidato3.yml`. Veja [STATION-3.md](STATION-3.md) para as diferenças entre o APK piloto, o cliente instrumentado e o aplicativo sintético. O registro de evidências usa `checks/evidence3.py`.
+O fluxo completo de candidato está em `.github/workflows/candidato3.yml`. Veja [STATION-3.md](STATION-3.md) para as diferenças entre o APK piloto, o cliente instrumentado e o aplicativo sintético. O registro de evidências usa `checks/evidence3.py`. Os testes suplementares e a conferência do pacote completo estão descritos em [VALIDACAO-3.md](VALIDACAO-3.md).
 
 ## Preparar
 
@@ -21,13 +21,16 @@ Para verificar atualização, acrescente --previous seguido do APK anterior. A v
 Em uma máquina Linux descartável com KVM, SDK, avdmanager, adb e acesso aos pacotes, execute um nível de API por ambiente. A matriz cobre 29, 30, 31, 33, 34, 35 e 36.
 
 ```sh
-PRESSES=5000 TYPING=1500 MATRIX=yes SOAK=0 bash checks/avd.sh 29
-PRESSES=5000 TYPING=1500 MATRIX=yes SOAK=7200 bash checks/avd.sh 30
+bash checks/build3.sh
+PREBUILT=yes PRESSES=7400 TYPING=1500 MATRIX=yes STRESS=yes bash checks/avd.sh 29
+PREBUILT=yes SESSION=longrun bash checks/avd.sh 30
 ```
+
+A primeira linha gera o conjunto de pacotes. Execute as linhas de emulador em máquinas diferentes com os mesmos arquivos de `packages`. Para as APIs 33 a 36, use também `CALM_BOOT=yes`. Os fluxos de repetição da rodada 3.0.1 apontam para a execução 52607414774. Após o prazo de sete dias dos artefatos, gere uma nova rodada e troque o campo `run-id` pelo novo identificador se quiser repetir via GitHub Actions. Uma nova compilação terá outra assinatura de laboratório. Para conferir a edição entregue sem recompilar, consulte [o relatório](VALIDACAO-3.md).
 
 O roteiro instala uma aplicação de teste que se identifica como jogo e volta ao launcher após 1,5 segundo. Nunca distribua a aplicação de teste. O APK de laboratório usa catalog.invalid e a instrumentação fornece respostas sintéticas, sem contato com um servidor público. Testa transferência parcial, fila, recusa de conteúdo alterado, registro e remoção. O teste não executa a imagem sintética.
 
-Um comando é um par de eventos pressionar e soltar enviado à Activity. A instrumentação verifica o foco e o conteúdo nos fluxos de interface. Ela não simula o rádio Bluetooth e os eventos podem ser agrupados no mesmo quadro. As interações de interface são contabilizadas separadamente dos 64.120 passos de regras em ART por execução. A matriz do editor percorre 152 combinações de comprimento e posição, com duas operações cada.
+Um comando é um par de eventos pressionar e soltar enviado à Activity. A instrumentação verifica o foco e o conteúdo nos fluxos de interface. Ela não simula o rádio Bluetooth e os eventos podem ser agrupados no mesmo quadro. As interações de interface são contabilizadas separadamente dos 114.100 passos de regras em ART por execução. A matriz do editor percorre 152 combinações de comprimento e posição, com duas operações cada.
 
 As capturas e os registros ficam em app/build/reports/station. Confira a resolução, o código final, os erros e a revisão. Uma matriz em andamento, um emulador interrompido e um teste de infraestrutura que falhou não entram como aprovação. Um fluxo com duas horas só passa após conclusão.
 
@@ -44,7 +47,7 @@ Em emulador limpo com as duas compilações debug instaladas, defina ANDROID_SER
 
 ## Renderização dos dispositivos virtuais
 
-Nas APIs 34, 35 e 36 o processo do emulador apresentou falha de segmentação com o renderizador inicial. As mesmas dimensões e o mesmo cliente passaram com o backend swangle. Este é o padrão do laboratório para esses três casos. Nos demais níveis o padrão é swiftshader. A alteração é exclusiva das máquinas de teste.
+Nos ensaios anteriores com as APIs 34, 35 e 36 o processo do emulador apresentou falha de segmentação com o renderizador inicial. As mesmas dimensões e o mesmo cliente passaram com o backend swangle. Na 3.0.1, as APIs 33 a 36 usam swangle. As APIs 29 a 31 usam swiftshader. A alteração é exclusiva das máquinas de teste.
 
 ## Arrasto na fileira inicial • 29/12/2026
 

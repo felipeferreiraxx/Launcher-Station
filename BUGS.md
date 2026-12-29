@@ -1,5 +1,12 @@
 # Registro de regressões
 
+## Piloto 3.0.1
+
+- A área de fundo do seletor podia receber o foco do direcional. Agora só os elementos interativos recebem o foco de escolha. O avatar ativo é o padrão. A instrumentação confere a entrada e o teste do APK usa a árvore de acessibilidade antes e depois de cada comando.
+- O toque durante uma transição retoma o deslocamento atual. A escala acompanha a posição fracionária do dedo. A atualização de pacotes aguarda o fim de um gesto ativo. O fundo e os efeitos fazem menos trabalho durante o movimento. As medições em emuladores ainda mostram quadros atrasados.
+- Durante a abertura, um toque ou botão serve para pular a animação. Confirmar o perfil é uma segunda ação. O ensaio inicial baseado em tempo fixo registrou uma falha no Android 10. A repetição usa a página visível como condição de entrada. Consulte [a validação](VALIDACAO-3.md).
+- O teste de áudio agora confere o estado do mesmo reprodutor nas três etapas. Quando o dispositivo virtual interrompe a escrita de amostras, o verificador também exige o estado pausado no Android.
+
 ## Corrigido no código em desenvolvimento
 
 - Seletor desalinhado ao navegar rapidamente. A posição do anel acompanha deslocamento e tamanho do cartão. O laboratório compara posição, largura e altura em pixels e repete após mudanças de sentido.
