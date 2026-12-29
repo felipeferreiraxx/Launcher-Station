@@ -70,14 +70,17 @@ final class ProfileAccess {
     }
     void options(){
         int slot=a.players.active,id=a.players.storage();
-        if(!locked(slot)){prompt(id,true,this::options);return;}
-        require(slot,()->new ConsoleMenu(a).options("Proteção deste perfil",
+        if(!locked(slot)){prompt(id,true,()->manage(id));return;}
+        require(slot,()->manage(id));
+    }
+    private void manage(int id){
+        new ConsoleMenu(a).options("Proteção deste perfil",
             new String[]{limited()?"Liberar todos os jogos":"Permitir só Favoritos e bloquear loja","Alterar PIN","Desativar PIN e restrições"},
             new int[]{R.drawable.ic_heart,R.drawable.ic_tune,R.drawable.ic_close},i->{
                 if(i==0){locks.edit().putBoolean("child."+id,!limited()).apply();a.render();}
                 else if(i==1)prompt(id,true,()->a.tip("PIN salvo."));
                 else locks.edit().remove("child."+id).remove("lock."+id).apply();
-            }));
+            });
     }
     void require(int slot,Runnable granted){
         if(!locked(slot)){granted.run();return;}

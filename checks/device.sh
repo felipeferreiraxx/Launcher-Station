@@ -7,7 +7,9 @@ test "$(adb shell getprop ro.kernel.qemu | tr -d '\r')" = 1
 test "$(adb shell getprop sys.boot_completed | tr -d '\r')" = 1
 out="app/build/reports/station/$ANDROID_SERIAL"
 mkdir -p "$out"
-adb install -r app/build/outputs/apk/debug/app-debug.apk
+if [[ "${PREBUILT:-no}" != yes ]]; then
+  adb install -r app/build/outputs/apk/debug/app-debug.apk
+fi
 adb install -r app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk
 adb shell am instrument -w -r -e stress "${STRESS:-no}" -e matrix "${MATRIX:-no}" -e typing "${TYPING:-0}" -e screens "${SCREENS:-no}" -e soak "${SOAK:-0}" -e presses "${PRESSES:-40}" app.launcherstation.mobile.test/app.launcherstation.mobile.StationLab | tee "$out/device.txt"
 grep -q STATION_PASS "$out/device.txt"

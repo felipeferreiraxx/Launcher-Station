@@ -39,6 +39,36 @@ final class StationHome extends FrameLayout {
     private RailView track;
     final ArrayList<FrameLayout> covers=new ArrayList<>();
     private ValueAnimator shift;
+    private float visual=-1;
+    private boolean previewing;
+    // Size changes during a drag are transforms. The row itself only lays out on commit.
+    private void blend(float pos){
+        int lo=(int)Math.floor(pos),hi=(int)Math.ceil(pos);
+        int left=Math.max(0,Math.min(prev,Math.min((int)visual,lo)));
+        int right=Math.min(covers.size()-1,Math.max(prev,Math.max((int)Math.ceil(visual),hi)));
+        int delta=big-small;
+        for(int i=left;i<=right;i++){
+            View tile=covers.get(i);
+            float weight=Math.max(0,1-Math.abs(pos-i));
+            float scale=(small+weight*delta)/(i==prev?big:small);
+            float before=Math.min(1,Math.max(0,i-pos));
+            tile.setTranslationX((before-(i>prev?1f:0f))*delta);
+            tile.setScaleX(scale);tile.setScaleY(scale);
+        }
+        visual=pos;
+        float proximity=Math.max(0,1-Math.abs(pos-prev));
+        focusRing.setAlpha(proximity);caption.setAlpha(Math.max(0,3*proximity-2));
+        syncRing();
+    }
+    private void animateToSelection(){
+        float start=visual;
+        if(Math.abs(start-prev)<.001f){blend(prev);return;}
+        shift=ValueAnimator.ofFloat(start,prev);
+        shift.setInterpolator(new android.view.animation.DecelerateInterpolator(1.7f));
+        shift.setDuration(Math.min(235,125+Math.round(72*Math.abs(start-prev))));
+        shift.addUpdateListener(v->blend((float)v.getAnimatedValue()));
+        shift.start();
+    }
     private float unit;
     private int w,ht,edge,small,big,gap,prev=-1;
     private boolean pending=true;
@@ -170,6 +200,7 @@ final class StationHome extends FrameLayout {
     void refresh(Tool shortcut){
         if(w<=0){pending=true;return;}
         if(shift!=null)shift.cancel();
+        previewing=false;visual=-1;
         if(track!=null)track.dispose();
         boolean tv=h.option(TV)==1;
         edge=Math.max(u(tv?42:30),Math.round(w*(tv?.069f:.054f)));
@@ -177,6 +208,7 @@ final class StationHome extends FrameLayout {
         feature.animate().cancel();
         feature.removeAllViews();caption=null;currentLabel=null;focusRing=null;
         pending=false;drawToken++;removeAllViews();covers.clear();rail=null;track=null;prev=-1;play=null;
+        if(h.page!=2)sheet=null;
         if(h.page!=0){
             View tint=new View(h);
             tint.setBackground(new GradientDrawable(GradientDrawable.Orientation.TL_BR,new int[]{0xe7141f31,0xdb091222,0xf3060b14}));
@@ -320,6 +352,14 @@ final class StationHome extends FrameLayout {
             public int selection(){return prev;}
             public int count(){return covers.size();}
             public boolean reduced(){return h.option(REDUCE)!=0||!ValueAnimator.areAnimatorsEnabled();}
+            public void preview(float at){
+                if(!h.atHome()||prev<0)return;
+                if(!previewing){if(shift!=null)shift.cancel();previewing=true;}
+                blend(at);
+            }
+            public void resetPreview(){
+                if(previewing){previewing=false;animateToSelection();}
+            }
             public void settle(int index){
                 if(h.atHome()&&!pending)choose(index);
                 else if(track!=null&&prev>=0)track.align(prev,false);
@@ -425,7 +465,8 @@ final class StationHome extends FrameLayout {
         int game=Rail.game(at,h.games.size());
         Entry e=game<0?null:h.games.get(game);
         Tool tool=Rail.tool(at,h.games.size());
-        if(shift!=null&&shift.isRunning())shift.end();
+        if(shift!=null&&shift.isRunning())shift.cancel();
+        previewing=false;
         int old=prev;prev=at;gameAtSelection=h.selected;
         boolean motion=animate&&h.option(REDUCE)==0&&ValueAnimator.areAnimatorsEnabled();
         for(int i=old<0?0:Math.min(old,at);i<=(old<0?covers.size()-1:Math.max(old,at));i++){
@@ -441,30 +482,10 @@ final class StationHome extends FrameLayout {
         tag.setText(e!=null&&e.component==null?"ARQUIVO":"ANDROID");
         currentLabel.setPadding(e==null?0:u(8),0,0,0);
         currentLabel.setText(e==null?label(tool):e.title);
-        if(motion&&old>=0&&old!=at&&Math.abs(old-at)<=w/(small+gap)+2){
-            FrameLayout before=covers.get(old),after=covers.get(at);
-            int first=Math.min(at,old)+1,last=Math.max(at,old);
-            int offset=(old<at?1:-1)*(big-small);
-            float large=big/(float)small,tiny=small/(float)big;
-            before.setScaleX(large);before.setScaleY(large);after.setScaleX(tiny);after.setScaleY(tiny);
-            for(int i=first;i<=last;i++)covers.get(i).setTranslationX(offset);
-            focusRing.animate().cancel();focusRing.setAlpha(0);
-            caption.setAlpha(0);
-            shift=ValueAnimator.ofFloat(0f,1f);
-            shift.setInterpolator(new android.view.animation.DecelerateInterpolator(2));
-            shift.setDuration(205);
-            shift.addUpdateListener(v->{
-                float f=(float)v.getAnimatedValue();
-                float shrink=large+(1-large)*f,grow=tiny+(1-tiny)*f;
-                before.setScaleX(shrink);before.setScaleY(shrink);
-                after.setScaleX(grow);after.setScaleY(grow);
-                for(int i=first;i<=last;i++)covers.get(i).setTranslationX(offset*(1-f));
-                syncRing();focusRing.setAlpha(Math.max(0,2*f-1));caption.setAlpha(Math.max(0f,4*f-3));
-            });
-            shift.start();
+        if(motion&&old>=0&&visual>=0&&Math.abs(visual-at)<=w/(small+gap)+2){
+            blend(visual);animateToSelection();
         }else{
-            setSide(covers.get(at),big);
-            focusRing.setAlpha(1);caption.setAlpha(1);
+            blend(at);
         }
         int token=drawToken,seq=++selectionRevision;
         // Start from the exact finger position, in the same frame as the size change.
@@ -651,7 +672,7 @@ final class StationHome extends FrameLayout {
         int index=0;
         FrameLayout strip=null;
         for(DiscCatalog game:DiscCatalog.values()){
-            if(ps2Only&&game.psp)continue;
+            if(ps2Only==game.psp)continue;
             int slot=index++%3;
             if(slot==0){
                 strip=new FrameLayout(h);
@@ -686,28 +707,28 @@ final class StationHome extends FrameLayout {
             tile.setOnClickListener(v->action.performClick());
         }
     }
-    private void pilot(LinearLayout items){
+    private void pilot(LinearLayout items,boolean ps2){
         TextView downloads=text("Downloads    ›    Catálogo Station",15,WHITE,true);
         downloads.setGravity(Gravity.CENTER_VERTICAL);downloads.setPadding(u(16),0,0,0);
         interactive(downloads,"Downloads",0xff193653,0x4444bdff,u(10),()->h.central(9));
         LinearLayout.LayoutParams first=new LinearLayout.LayoutParams(-1,u(46));first.bottomMargin=u(10);items.addView(downloads,first);
-        discs(items,false);
-        int width=w-edge*2,third=(width-u(20))/3;
+        discs(items,ps2);
+        int width=w-edge*2,half=(width-u(10))/2;
         boolean demo=h.psp.demoReady();
         FrameLayout strip=new FrameLayout(h);
         LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(-1,u(166));lp.bottomMargin=u(8);items.addView(strip,lp);
-        storeCard(strip,0,third,0);
-        storeCard(strip,(width-third)/2,third,1);
-        storeCard(strip,width-third,third,2);
+        if(ps2)storeCard(strip,0,width,2);
+        else{storeCard(strip,0,half,0);storeCard(strip,width-half,half,1);}
         FrameLayout tools=new FrameLayout(h);
         tools.setBackground(shape(0x382b354e,0x31c7d2ef,u(9)));
         lp=new LinearLayout.LayoutParams(-1,u(60));lp.bottomMargin=u(9);items.addView(tools,lp);
-        int x=width-u(416);
+        int x=width-u(300);
         put(tools,text("Meus discos",15,WHITE,true),u(14),u(6),x-u(17),u(25));
-        put(tools,text("PSP integrado   •   PS2 beta",12,PALE,false),u(14),u(30),x-u(16),u(22));
-        button(tools,"ISO ou CSO · PSP",x,u(9),u(164),u(42),13,false,h.imports::psp);
-        button(tools,"ISO/RAR · PS2",x+u(171),u(9),u(131),u(42),13,false,h.imports::ps2);
-        button(tools,"Opções",x+u(309),u(9),u(95),u(42),13,false,h.psp::options);
+        put(tools,text(ps2?"PS2 beta":"PSP integrado",12,PALE,false),u(14),u(30),x-u(16),u(22));
+        if(!ps2)button(tools,"ISO ou CSO · PSP",x,u(9),u(164),u(42),13,false,h.imports::psp);
+        else button(tools,"ISO/RAR · PS2",x,u(9),u(131),u(42),13,false,h.imports::ps2);
+        button(tools,"Opções",x+u(186),u(9),u(95),u(42),13,false,h.psp::options);
+        if(ps2)return;
         FrameLayout sample=new FrameLayout(h);
         sample.setBackground(shape(0xff251322,0,u(9)));sample.setClipToOutline(true);
         lp=new LinearLayout.LayoutParams(-1,u(66));lp.bottomMargin=u(8);items.addView(sample,lp);
@@ -750,7 +771,7 @@ final class StationHome extends FrameLayout {
         if(sheet==null)sheet=BitmapFactory.decodeResource(getResources(),R.drawable.tiles);
         int start=hot?0:6,end=hot?6:LibraryRules.DISCOVER.length;
         int span=w-2*edge,columns=hot?3:4,gap=u(10),cell=(span-(columns-1)*gap)/columns;
-        int height=hot?u(119):u(142);
+        int height=hot?u(119):u(128);
         if(hot){
             TextView label=text("Brasil   /   Destaques de downloads e receita    ·    29 dez 2026",12.4f,PALE,false);
             parent.addView(label,new LinearLayout.LayoutParams(-1,u(25)));
@@ -816,7 +837,7 @@ final class StationHome extends FrameLayout {
         ScrollView list=new ScrollView(h);list.setVerticalScrollBarEnabled(false);
         int visible=Math.max(1,ht-u(160));
         list.setClipBounds(new Rect(0,0,w-2*edge,visible));
-        list.setClipChildren(true);list.setOutlineProvider(ViewOutlineProvider.BOUNDS);
+        list.setVerticalFadingEdgeEnabled(false);list.setFadingEdgeLength(0);list.setClipChildren(true);list.setOutlineProvider(ViewOutlineProvider.BOUNDS);
         list.setClipToOutline(true);list.setOverScrollMode(OVER_SCROLL_NEVER);
         put(this,list,edge,u(114),w-2*edge,visible);
         LinearLayout items=new LinearLayout(h);items.setOrientation(LinearLayout.VERTICAL);
@@ -825,8 +846,8 @@ final class StationHome extends FrameLayout {
         if(!lib){
             String[] filters=GROUPS;
             if(h.catalogFilter<=1){discovery(items,h.catalogFilter==0);return;}
-            if(h.catalogFilter==2){pilot(items);return;}
-            if(h.catalogFilter==3)discs(items,true);
+            if(h.catalogFilter==2){pilot(items,false);return;}
+            if(h.catalogFilter==3)pilot(items,true);
             int[] palette={0xff245786,0xff246883,0xff984636,0xff563984,0xff38726c,0xff904f2e,0xff164798};
             for(String[] row:LibraryRules.CATALOG){
                 if(h.catalogFilter!=0&&!row[3].equals(filters[h.catalogFilter]))continue;

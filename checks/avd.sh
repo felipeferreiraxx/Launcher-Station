@@ -33,7 +33,12 @@ for attempt in 1 2 3; do
   if [[ "$attempt" == 3 ]]; then exit 1; fi
   sleep 10
 done
-gradle --no-daemon -PstationOrigin=https://catalog.invalid :app:assembleDebug :app:assembleDebugAndroidTest
+if [[ "${PREBUILT:-no}" != yes ]]; then
+  gradle --no-daemon --max-workers=2 -PstationOrigin=https://catalog.invalid :app:assembleDebug :app:assembleDebugAndroidTest
+else
+  tar -xf packages/lab.tar
+  (cd packages && sha256sum -c SHA256SUMS)
+fi
 export ANDROID_AVD_HOME="$(mktemp -d)" ANDROID_SERIAL=emulator-5580
 out="app/build/reports/station/$ANDROID_SERIAL"
 mkdir -p "$out"
@@ -77,6 +82,9 @@ grep -F "density: $density" "$out/display.txt"
 adb shell settings put system screen_off_timeout 10800000
 sleep 4
 adb logcat -c
+if [[ "${PREBUILT:-no}" == yes ]]; then
+  bash checks/pilot.sh "$out"
+fi
 if [[ -n "${SESSION:-}" ]]; then
   bash checks/session.sh "$SESSION" "$out"
   exit 0
@@ -97,6 +105,8 @@ done
 adb logcat -b events -d -s am_anr am_crash > "$out/events.log"
 grep -Fm1 "installed game detected" "$out/device.txt"
 grep -F "synthetic catalog" "$out/device.txt"
+adb shell am start -W -n app.launcherstation.mobile/.MainActivity
+sleep 5
 adb shell dumpsys gfxinfo app.launcherstation.mobile framestats > "$out/graphics.log"
 adb shell dumpsys meminfo app.launcherstation.mobile > "$out/memory.log"
 if [[ "${STRESS:-no}" == yes ]]; then

@@ -142,7 +142,7 @@ public final class MainActivity extends Activity {
         }
         prefs=getSharedPreferences(Players.library(players.storage()),MODE_PRIVATE);
         access=new ProfileAccess(this);friends=new Friends(this);house=new LocalFriends(this);
-        boolean changed=state!=null&&state.getInt("player",0)!=players.active;
+        boolean changed=state!=null&&state.getInt("player",0)!=players.storage();
         if(changed)state=new Bundle();
         controls=new ControlPrefs(prefs);
         controls.retireBuiltins();journal=new Journal(this);album=new Album(this);room=new LivingRoom(this);
@@ -207,6 +207,7 @@ public final class MainActivity extends Activity {
         else if(state!=null&&state.getBoolean("picker")&&panel==null)showUsers(state.getBoolean("canReturn"),false,state);
         if(state!=null&&state.containsKey("central")&&panel==null&&userScreen==null)central(state.getInt("central"));
         if(splash)previewIntro();
+        else if(changed&&userScreen==null)window.postDelayed(()->{if(!isDestroyed())tone(loginSound);},330);
     }
     @Override protected void onActivityResult(int request,int result,Intent data){
         super.onActivityResult(request,result,data);
@@ -288,7 +289,7 @@ public final class MainActivity extends Activity {
     @Override protected void onSaveInstanceState(Bundle out){
         if(hub!=null)out.putInt("central",hub.section);
         out.putString("albumTarget",album.target);
-        out.putInt("player",players.active);
+        out.putInt("player",players.storage());
         if(userScreen!=null&&!switching)userScreen.save(out);
         out.putString("target",imports.target);out.putInt("mode",imports.mode);
         out.putString("selected",selected); out.putInt("page",page);

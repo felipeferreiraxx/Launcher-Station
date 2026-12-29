@@ -420,6 +420,7 @@ public final class StationLab extends Instrumentation {
             a.launch(e);a.launch(e);
             check(a.launcher.busy(),"launch state");
         });
+        if("yes".equals(args.getString("tour")))photo("18-iniciando",520);
         until(()->a.journal.visits(fixture)>before&&a.hasWindowFocus()&&a.atHome(),"game return");
         ui(()->{
             check(a.journal.visits(fixture)==before+1,"double dispatch");
@@ -462,6 +463,93 @@ public final class StationLab extends Instrumentation {
         if(type.isInstance(v))return v;
         if(v instanceof ViewGroup g)for(int i=0;i<g.getChildCount();i++){View child=find(g.getChildAt(i),type);if(child!=null)return child;}
         return null;
+    }
+    private View button(View root,String label){
+        if(root instanceof Button b&&label.contentEquals(b.getText()))return b;
+        if(root instanceof ViewGroup group){
+            for(int i=0;i<group.getChildCount();i++){
+                View found=button(group.getChildAt(i),label);if(found!=null)return found;
+            }
+        }
+        return null;
+    }
+    private void click(String label){
+        View item=button(a.dialog.getWindow().getDecorView(),label);
+        check(item!=null&&item.isEnabled()&&item.performClick(),"action "+label);
+    }
+    private void typeCode(String digits){
+        for(int i=0;i<digits.length();i++)click(digits.substring(i,i+1));
+        click("Confirmar");
+    }
+    private void pin(){
+        int slot=a.players.active;
+        SharedPreferences db=a.getSharedPreferences("station.locks",0);
+        int id=a.players.storage();
+        check(!a.access.locked(slot),"clean profile");
+        ui(()->{a.access.options();typeCode("7148");typeCode("7148");});
+        until(()->a.access.locked(slot)&&a.dialog!=null&&button(a.dialog.getWindow().getDecorView(),"Alterar PIN")!=null,"PIN saved");
+        check(!db.getString("lock."+id,"").equals("7148"),"no plain PIN");
+        ui(()->{
+            click("Permitir só Favoritos e bloquear loja");
+            check(a.access.limited(),"restrictions");
+            a.tab(2);check(a.page==0,"store blocked");
+            a.launch(a.byId(getContext().getPackageName()));check(!a.launcher.busy(),"app blocked");
+            a.showUsers(false,false,null);a.enter(slot);typeCode("8111");
+        });
+        until(()->db.getInt("fails."+id,0)==1,"refusal");
+        check(a.userScreen!=null&&a.dialog!=null,"still locked");
+        SystemClock.sleep(1050);
+        ui(()->typeCode("7148"));
+        until(()->a.atHome()&&a.hasWindowFocus(),"correct PIN");
+        ui(()->{a.access.options();typeCode("7148");});
+        until(()->a.dialog!=null&&button(a.dialog.getWindow().getDecorView(),"Desativar PIN e restrições")!=null,"manage");
+        ui(()->click("Desativar PIN e restrições"));
+        until(()->a.atHome()&&!a.access.limited()&&!a.access.locked(slot),"unlocked");
+        line("UI • PIN creation, wrong and correct entry, restrictions, store and launch gates verified");
+    }
+    private void guest(){
+        int id=a.players.storage();
+        String family=Players.library(id);
+        SharedPreferences owner=a.getSharedPreferences(family,0);
+        owner.edit().putString("lab.marker","primary").apply();
+        ActivityMonitor monitor=addMonitor(MainActivity.class.getName(),null,false);
+        ui(()->a.access.guest());
+        Activity guest=waitForMonitorWithTimeout(monitor,45000);removeMonitor(monitor);
+        check(guest!=null&&guest!=a,"guest recreate");
+        a=(MainActivity)guest;
+        until(()->a.hasWindowFocus()&&a.loaded&&a.atHome(),"guest active");
+        int temp=a.players.storage();
+        check(a.players.isGuest()&&temp!=id&&!a.prefs.contains("lab.marker"),"isolated guest");
+        a.prefs.edit().putString("lab.marker","temporary").apply();
+        ActivityMonitor back=addMonitor(MainActivity.class.getName(),null,false);
+        ui(()->{a.profileMenu();click("Encerrar e limpar");});
+        Activity previous=waitForMonitorWithTimeout(back,45000);removeMonitor(back);
+        check(previous!=null&&previous!=a,"guest return");
+        a=(MainActivity)previous;
+        until(()->a.hasWindowFocus()&&a.loaded&&!a.switching,"owner ready");
+        ui(()->{if(a.userScreen!=null)a.enter(a.players.active);});
+        until(()->a.atHome()&&a.home.railSettled(),"owner active");
+        check(a.players.storage()==id&&"primary".equals(a.prefs.getString("lab.marker","")),"owner preserved");
+        check(!a.getSharedPreferences(Players.library(temp),0).contains("lab.marker")&&a.players.guest()<0,"guest cleared");
+        owner.edit().remove("lab.marker").apply();
+        line("UI • guest entered, owner data isolated, guest removed, original profile restored");
+    }
+    private void storeAndFolders(){
+        ui(()->{
+            MainActivity.Entry e=a.byId(getContext().getPackageName());
+            a.folderMenu(e);click("Campanha");check(a.prefs.getInt("folder."+e.id,0)==3,"move to folder");
+            a.tab(1);a.folderMenu(null);click("Campanha");check(a.folder==3,"folder");
+            a.folderMenu(e);click("Remover da pasta");check(a.prefs.getInt("folder."+e.id,0)==0,"remove from folder");
+            a.tab(2);
+        });
+        for(int group=0;group<=6;group++){
+            int index=group;
+            ui(()->{a.catalogFilter=index;a.render();});
+            until(()->a.page==2&&!a.home.isLayoutRequested()&&a.home.getChildCount()>2,"store section "+group);
+        }
+        ui(()->{a.catalogFilter=0;a.tab(0);});
+        until(()->a.hasWindowFocus()&&a.atHome()&&a.home.railSettled(),"back from shelf");
+        line("UI • all seven store filters and library folder lifecycle verified");
     }
     private void profiles(){
         SharedPreferences preferences=getTargetContext().getSharedPreferences("station-lab-only",0);
@@ -556,7 +644,7 @@ public final class StationLab extends Instrumentation {
             check(picture.compress(android.graphics.Bitmap.CompressFormat.PNG,100,dst),"png "+label);
         }catch(java.io.IOException ex){throw new AssertionError(ex);}
         finally{picture.recycle();}
-        line("screen "+label);
+        line("screen "+label+" t="+SystemClock.elapsedRealtime());
     }
     private void startHome(){
         a=(MainActivity)startActivitySync(new Intent(getTargetContext(),MainActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
@@ -568,7 +656,10 @@ public final class StationLab extends Instrumentation {
         Players u=new Players(getTargetContext().getSharedPreferences("players",0));
         check(u.save(0,"Piloto",2).isEmpty()&&u.save(1,"Luna",1).isEmpty()&&u.save(2,"Leo",3).isEmpty(),"lab users");
         a=(MainActivity)startActivitySync(new Intent(getTargetContext(),MainActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
-        photo("01-abertura",1630);
+        // The instrumentation startup barrier can return after the launch animation.
+        until(()->a.loaded&&a.intro==null,"first boot finished");
+        ui(()->a.previewIntro());
+        photo("01-abertura",1740);
         until(()->a.loaded&&a.intro==null&&a.userScreen!=null,"picker");
         photo("02-perfis",980);
         ui(()->press(KEYCODE_DPAD_RIGHT));SystemClock.sleep(620);
@@ -582,6 +673,7 @@ public final class StationLab extends Instrumentation {
         ui(()->a.tab(2));photo("04-em-alta",1120);
         ui(()->{a.catalogFilter=1;a.render();});photo("05-selecao",1180);
         ui(()->{a.catalogFilter=2;a.render();});photo("06-psp",1100);
+        ui(()->{a.catalogFilter=3;a.render();});photo("06-ps-dois",1200);
         ui(()->a.tab(1));photo("07-biblioteca",1000);
         ui(()->a.tab(0));SystemClock.sleep(840);
         ui(()->a.quick());photo("08-rapido",1030);
@@ -598,8 +690,10 @@ public final class StationLab extends Instrumentation {
         ui(()->{a.userScreen.back();a.userScreen.back();a.userScreen.back();});
         until(()->a.atHome()&&a.hasWindowFocus(),"return to home");
         SystemClock.sleep(1000);
-        gameCycle();photo("18-voltar",1350);
+        gameCycle();photo("18-voltar",2940);
+        ui(()->a.home.refresh(Rail.Tool.WELCOME));SystemClock.sleep(850);
         touchRail();SystemClock.sleep(1100);
+        ui(()->a.home.refresh(Rail.Tool.WELCOME));SystemClock.sleep(1300);
     }
     @Override public void onStart(){
         Bundle b=new Bundle();
@@ -609,7 +703,7 @@ public final class StationLab extends Instrumentation {
                 tour();b.putString("stream","STATION_TOUR_PASS\n");finish(Activity.RESULT_OK,b);return;
             }
             if("yes".equals(args.getString("longrun")))startHome();
-            else{rules();screen();if("yes".equals(args.getString("pad")))pad();else{gameCycle();mediaTest();if("yes".equals(args.getString("stress")))stress();}}
+            else{rules();screen();if("yes".equals(args.getString("pad")))pad();else{gameCycle();mediaTest();if("yes".equals(args.getString("stress"))){storeAndFolders();pin();guest();stress();}}}
             long end=SystemClock.elapsedRealtime()+1000L*Integer.parseInt(args.getString("soak","0"));
             int loops=0;
             while(SystemClock.elapsedRealtime()<end){

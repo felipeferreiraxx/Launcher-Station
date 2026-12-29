@@ -41,7 +41,7 @@ final class ConsoleMenu {
         FrameLayout frame=new FrameLayout(a);
         if(bottom){
             frame.setBackground(new GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM,
-                new int[]{0x47010408,0x94020509,0xf306080d,0xff07080d}));
+                new int[]{0x67010408,0xcd020509,0xf306080d,0xff07080d}));
         }else frame.setBackgroundColor(0x9903060b);
         frame.setOnClickListener(v->back());
         body.setClickable(true);

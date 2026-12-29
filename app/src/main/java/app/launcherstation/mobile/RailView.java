@@ -14,6 +14,8 @@ final class RailView extends HorizontalScrollView {
         int count();
         boolean reduced();
         void settle(int index);
+        void preview(float at);
+        void resetPreview();
     }
     private final Host host;
     private final int stride,slop,minFling,maxFling;
@@ -83,7 +85,10 @@ final class RailView extends HorizontalScrollView {
                 lastTravel=event.getEventTime();lastX=event.getX(p);
             }
             drag.move(event.getX(p),event.getY(p));
-            if(drag.active())scrollTo(drag.scroll(),0);
+            if(drag.active()){
+                scrollTo(drag.scroll(),0);
+                if(!host.reduced())host.preview(drag.position());
+            }
         }
         boolean handled=super.dispatchTouchEvent(event);
         if(tracking&&(action==MotionEvent.ACTION_CANCEL||action==MotionEvent.ACTION_UP)){
@@ -93,7 +98,7 @@ final class RailView extends HorizontalScrollView {
             int index=commit?drag.destination(coast?-velocity.getXVelocity(pointer):0,minFling,host.reduced()):host.selection();
             release();
             if(commit&&index!=host.selection())host.settle(index);
-            else if(host.selection()>=0)align(host.selection(),true);
+            else if(host.selection()>=0){host.resetPreview();align(host.selection(),true);}
         }
         return handled;
     }

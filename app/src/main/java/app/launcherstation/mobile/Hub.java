@@ -41,7 +41,7 @@ final class Hub extends FrameLayout {
         int wd=getResources().getConfiguration().screenWidthDp;
         unit=Math.max(.56f,Math.min(wd/770f,getResources().getConfiguration().screenHeightDp/413f))*getResources().getDisplayMetrics().density;
         accent=a.ambience.accent;
-        ImageView image=new ImageView(a);image.setImageResource(R.drawable.horizon);image.setScaleType(ImageView.ScaleType.CENTER_CROP);
+        ImageView image=new ImageView(a);image.setImageResource(a.wallpaper());image.setScaleType(ImageView.ScaleType.CENTER_CROP);
         addView(image,new LayoutParams(-1,-1));
         shade=new View(a);addView(shade,new LayoutParams(-1,-1));
         LinearLayout main=box(true);main.setPadding(px(37),px(14),px(39),px(18));addView(main,new LayoutParams(-1,-1));

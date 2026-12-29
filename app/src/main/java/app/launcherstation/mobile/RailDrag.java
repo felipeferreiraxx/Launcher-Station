@@ -30,6 +30,7 @@ final class RailDrag {
         // Reverse immediately after hitting an edge, without unwinding overshoot.
         if(position!=raw){anchor=position;downX=x;}
     }
+    float position(){return position;}
     int scroll(){return Math.round(Math.max(0,position-1)*stride);}
     int destination(float velocity,int minFling,boolean reduced){
         if(!active())return origin;

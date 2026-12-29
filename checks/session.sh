@@ -29,6 +29,8 @@ else
   date -u +%FT%TZ > "$out/end.txt"
   grep -F STATION_PASS "$out/soak.txt"
 fi
+adb shell am start -W -n "$package/.MainActivity"
+sleep 5
 adb shell dumpsys gfxinfo "$package" framestats > "$out/gfx.txt"
 adb shell dumpsys meminfo "$package" > "$out/memory.txt"
 adb logcat -b events -d -s am_anr am_crash > "$out/events.log"

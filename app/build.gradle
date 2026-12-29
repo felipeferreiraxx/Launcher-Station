@@ -4,15 +4,18 @@ android {
     namespace 'app.launcherstation.mobile'
     compileSdk 36
     defaultConfig {
-        applicationId 'app.launcherstation.mobile'
-        if (project.hasProperty('pilot3')) applicationIdSuffix '.pilot3'
+        applicationId(project.hasProperty('pilot3') ? 'app.launcherstation.mobile.pilot3' : 'app.launcherstation.mobile')
         minSdk 26
         targetSdk 36
         versionCode 30
         testInstrumentationRunner 'app.launcherstation.mobile.StationLab'
         resValue 'string', 'station_catalog_origin', providers.gradleProperty('stationOrigin').getOrElse('')
         resValue 'string', 'station_media_origin', providers.gradleProperty('stationMedia').getOrElse('')
-        versionName '3.0.0-dev'
+        versionName(project.hasProperty('pilot3') ? '3.0.0-pilot' : '3.0.0-dev')
+    }
+    // The pilot never uses production credentials. Each disposable runner has its own test key.
+    if (project.hasProperty('pilot3')) {
+        buildTypes.release.signingConfig = signingConfigs.debug
     }
     compileOptions {
         sourceCompatibility JavaVersion.VERSION_17

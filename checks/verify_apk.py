@@ -10,13 +10,17 @@ def run(tool,*args):
 def expect(cond,why):
     if not cond: raise RuntimeError(why)
 
-def inspect(apk):
+def inspect(apk,pilot=False):
     report=run('apksigner','verify','--verbose','--print-certs',apk)
     expect('Verified using v2 scheme (APK Signature Scheme v2): true' in report,"assinatura v2 inválida")
     signer=re.search(r'Signer #1 certificate SHA-256 digest: ([0-9a-f]{64})',report).group(1)
     run('zipalign','-c','4',apk)
     badging=run('aapt2','dump','badging',apk)
-    expect("package: name='app.launcherstation.mobile'" in badging,"identificador mudou")
+    app_id="app.launcherstation.mobile.pilot3" if pilot else "app.launcherstation.mobile"
+    expect(f"package: name='{app_id}'" in badging,"identificador mudou")
+    if pilot:
+        expect("application-debuggable" not in badging,"piloto depurável")
+        expect("application-label:'Station 3'" in badging,"nome do piloto incorreto")
     expect("launchable-activity: name='app.launcherstation.mobile.MainActivity'" in badging,"sem atividade principal")
     expect("minSdkVersion:'26'" in badging or "sdkVersion:'26'" in badging,"Android mínimo incorreto")
     expect("targetSdkVersion:'36'" in badging,"SDK alvo incorreto")
@@ -29,10 +33,11 @@ def main():
     parser=argparse.ArgumentParser(description=__doc__)
     parser.add_argument('apk',type=Path)
     parser.add_argument('--previous',type=Path)
+    parser.add_argument('--pilot',action='store_true')
     args=parser.parse_args()
-    signer,code=inspect(args.apk)
+    signer,code=inspect(args.apk,args.pilot)
     if args.previous:
-        old,previous=inspect(args.previous)
+        old,previous=inspect(args.previous,args.pilot)
         expect(signer==old and code>previous,"certificado diferente ou versão não crescente")
         print('Mesmo certificado, código de versão',previous,'→',code)
     with zipfile.ZipFile(args.apk) as pkg:
@@ -41,7 +46,13 @@ def main():
         expect('classes.dex' in files,"DEX ausente")
         expect(not any(f.endswith(('.p12','.keystore','.pem','.jks','.apk','.aab')) for f in files),'arquivo privado ou instalador aninhado')
         unique=set()
-        for name in ('move','confirm','panel','back','favorite','startup','tab','game_start'):
+        effects=['move','confirm','panel','back','favorite','startup','tab','game_start']
+        if code>=30:
+            effects+=['signin','sleep','error','notice','complete']
+            expect(pkg.read('res/raw/orbital.ogg')[:4]==b'OggS','trilha ausente')
+            for asset in ['orbit','tiles']:
+                expect(pkg.read(next(k for k in files if k.endswith('/'+asset+'.webp')))[8:12]==b'WEBP','arte 3.0')
+        for name in effects:
             key='res/raw/'+name+'.wav'
             expect(pkg.getinfo(key).compress_type==zipfile.ZIP_STORED,key+' não acessível diretamente pelo SoundPool')
             data=pkg.read(key)
@@ -50,7 +61,7 @@ def main():
                 expect(wav.getnframes()*wav.getsampwidth()*wav.getnchannels()<1000000,'efeito longo')
                 expect(any(wav.readframes(wav.getnframes())), 'efeito silencioso')
             unique.add(hashlib.sha256(data).digest())
-        expect(len(unique)==8,'efeitos repetidos')
+        expect(len(unique)==len(effects),'efeitos repetidos')
         banned=['card'+str(n) for n in range(8)]+['cosmos']+['bg'+str(n) for n in range(1,8)]
         for name in banned:
             expect(not any(f.endswith('/'+name+'.webp') for f in files),'arte descontinuada '+name)
@@ -82,7 +93,7 @@ def main():
         for name in ['card8','wave','horizon','ambient','portraits','mouse','pad','keyboard']:
             key=next(f for f in files if f.endswith('/'+name+'.webp'))
             expect(pkg.read(key)[8:12]==b'WEBP','arte inválida')
-        print('Assinatura, integridade, alinhamento, permissões, 8 efeitos e 8 imagens e ausência dos minijogos verificados.')
+        print('Assinatura, integridade, alinhamento, permissões,',len(effects),'efeitos, imagens e ausência dos minijogos verificados.')
         print('SHA-256',hashlib.sha256(args.apk.read_bytes()).hexdigest())
 
 if __name__=='__main__': main()

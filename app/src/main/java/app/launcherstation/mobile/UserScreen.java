@@ -302,7 +302,7 @@ final class UserScreen extends FrameLayout {
             code==KeyEvent.KEYCODE_NUMPAD_ENTER||(code==KeyEvent.KEYCODE_SPACE&&edit<0);
         boolean left=code==KeyEvent.KEYCODE_DPAD_LEFT||code==KeyEvent.KEYCODE_A;
         boolean right=code==KeyEvent.KEYCODE_DPAD_RIGHT||code==KeyEvent.KEYCODE_D;
-        boolean row=edit<0&&(left||right);
+        boolean row=edit<0&&(left||right)&&(findFocus()==null||findFocus()==holders[focused+1]);
         if(!cancel&&!confirm&&!row)return false;
         if((edit<0&&holders[focused+1]==null)||(edit>=0&&name==null))return true;
         if(event.getAction()!=KeyEvent.ACTION_DOWN||event.getRepeatCount()>0)return true;
