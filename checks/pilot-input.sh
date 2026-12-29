@@ -3,13 +3,14 @@
 set -euo pipefail
 test "$(adb shell getprop ro.kernel.qemu | tr -d '\r')" = 1
 api=$1 out=$2
-pkg=app.launcherstation.mobile.pilot3
+pkg=app.launcherstation.mobile.pilot3.r1
 activity="$pkg/app.launcherstation.mobile.MainActivity"
-adb install -r packages/Station-3.0.apk
-sha256sum packages/Station-3.0.apk | tee "$out/binary.txt"
+adb install -r packages/Station-3.0.1.apk
+sha256sum packages/Station-3.0.1.apk | tee "$out/binary.txt"
 adb shell settings put system accelerometer_rotation 0
 adb shell settings put system user_rotation 1
 adb shell settings put system show_touches 1
+adb shell cmd connectivity airplane-mode enable || true
 adb shell svc wifi disable
 adb shell svc data disable
 sleep 3
@@ -101,6 +102,9 @@ if grep -F "$pkg" "$out/events.log"; then exit 1; fi
 for file in "$out"/*.xml;do
   echo "$(basename "$file")"
   grep -Eo 'text="[^"]+"' "$file" | head -6 || true
+done
+for probe in center enter button;do
+  grep -Fq 'Jogos' "$out/$probe.xml"
 done
 grep -Fq 'Projeto Grau 2' "$out/store.xml"
 grep -Fq 'Controle' "$out/accessories.xml"

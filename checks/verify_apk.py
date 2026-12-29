@@ -16,11 +16,11 @@ def inspect(apk,pilot=False):
     signer=re.search(r'Signer #1 certificate SHA-256 digest: ([0-9a-f]{64})',report).group(1)
     run('zipalign','-c','4',apk)
     badging=run('aapt2','dump','badging',apk)
-    app_id="app.launcherstation.mobile.pilot3" if pilot else "app.launcherstation.mobile"
+    app_id="app.launcherstation.mobile.pilot3.r1" if pilot else "app.launcherstation.mobile"
     expect(f"package: name='{app_id}'" in badging,"identificador mudou")
     if pilot:
         expect("application-debuggable" not in badging,"piloto depurável")
-        expect("application-label:'Station 3'" in badging,"nome do piloto incorreto")
+        expect("application-label:'Station 3.0.1'" in badging,"nome do piloto incorreto")
     expect("launchable-activity: name='app.launcherstation.mobile.MainActivity'" in badging,"sem atividade principal")
     expect("minSdkVersion:'26'" in badging or "sdkVersion:'26'" in badging,"Android mínimo incorreto")
     expect("targetSdkVersion:'36'" in badging,"SDK alvo incorreto")

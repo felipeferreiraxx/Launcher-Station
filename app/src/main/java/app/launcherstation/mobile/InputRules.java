@@ -56,6 +56,7 @@ public final class InputRules {
         RENDER(4,"Qualidade dos efeitos",1,"Econômica","Equilibrada","Máxima"),
         SAVER(4,"Tela de descanso",0,"Desativada","1 minuto","5 minutos","15 minutos"),
         DUST(4,"Partículas",1,"Nenhuma","Discretas","Intensas"),
+        HAPTICS(4,"Vibração ao deslizar",0,"Não","Sim"),
         FOCUS(4,"Destacar seleção",1,"Não","Sim");
         private static String[] actions(){
             return new String[]{"Opções","Favoritar","Menu rápido","Pesquisar","Configurações","Jogar","Desativado"};

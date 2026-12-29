@@ -26,6 +26,11 @@ final class Ambience extends View {
         if(a.option(THEME)!=0)c.drawColor(0x18000000|(accent&0xffffff));
         if(!awake||!a.hasWindowFocus()||!a.atHome()||a.option(MOTION)==0||a.option(REDUCE)!=0||
             !android.animation.ValueAnimator.areAnimatorsEnabled()||power.isPowerSaveMode())return;
+        // Do not ask the GPU for a second full-screen redraw while fingers are moving the rail.
+        if(a.home!=null&&a.home.railBusy()){
+            postInvalidateDelayed(150);
+            return;
+        }
         if(glow==null)glow=new RadialGradient(0,0,h*.62f,(accent&0xffffff)|0x27_000000,accent&0xffffff,Shader.TileMode.CLAMP);
         float t=SystemClock.uptimeMillis()/1000f;
         int seed=a.selected.hashCode()&255;
@@ -40,6 +45,6 @@ final class Ambience extends View {
             p.setAlpha((int)(136*z*Math.sin(f*Math.PI)));
             c.drawCircle(x,h*(1-f),h*(.001f+.0023f*z),p);
         }
-        if(a.option(RENDER)==2)postInvalidateOnAnimation();else postInvalidateDelayed(50);
+        if(a.option(RENDER)==2)postInvalidateOnAnimation();else postInvalidateDelayed(66);
     }
 }

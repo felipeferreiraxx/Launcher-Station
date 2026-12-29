@@ -29,8 +29,8 @@ jobs:
           if-no-files-found: error
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         with:
-          name: Station-3.0
-          path: packages/Station-3.0.apk
+          name: Station-3.0.1
+          path: packages/Station-3.0.1.apk
           retention-days: 7
           if-no-files-found: error
   verify:
@@ -39,7 +39,7 @@ jobs:
     timeout-minutes: 310
     strategy:
       fail-fast: false
-      max-parallel: 9
+      max-parallel: 12
       matrix:
         api: [29, 30, 31, 33, 34, 35, 36]
         session: [""]
@@ -48,6 +48,12 @@ jobs:
             session: tour
           - api: 30
             session: longrun
+          - api: 29
+            session: input
+          - api: 30
+            session: input
+          - api: 34
+            session: input
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
@@ -59,6 +65,7 @@ jobs:
       - name: Verificação da versão candidata
         env:
           SESSION: ${{ matrix.session }}
+          CALM_BOOT: ${{ matrix.api >= 33 && 'yes' || 'no' }}
           PREBUILT: "yes"
           STRESS: "yes"
           PRESSES: 7400

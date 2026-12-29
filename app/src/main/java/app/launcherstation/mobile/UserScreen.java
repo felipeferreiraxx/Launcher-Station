@@ -73,9 +73,11 @@ final class UserScreen extends FrameLayout {
         super(host);a=host;users=a.players;this.canReturn=canReturn;
         motion=a.option(REDUCE)==0&&ValueAnimator.areAnimatorsEnabled();
         focused=users.active;setBackgroundColor(0xff080910);setClickable(true);
+        // This screen consumes background touches, but only a real action may receive DPAD focus.
+        setFocusable(false);setDescendantFocusability(FOCUS_AFTER_DESCENDANTS);
         ImageView background=new ImageView(a);background.setImageResource(R.drawable.orbit);background.setAlpha(.34f);
         background.setScaleType(ImageView.ScaleType.CENTER_CROP);addView(background,new LayoutParams(-1,-1));
-        if(motion)addView(new Lights(a),new LayoutParams(-1,-1));
+        if(motion&&a.option(DUST)>0)addView(new Lights(a),new LayoutParams(-1,-1));
         content=new FrameLayout(a);addView(content,new LayoutParams(-1,-1));
         if(editNow){edit=users.active;icon=users.icon(edit);draft=users.name(edit);}
         if(restore!=null){
@@ -154,7 +156,7 @@ final class UserScreen extends FrameLayout {
             int side=u(106);
             place(group,x,center,side,side);
             holders[ix]=group;
-            group.setContentDescription(title);group.setFocusable(true);group.setSoundEffectsEnabled(false);
+            group.setContentDescription(title);group.setFocusable(true);group.setFocusedByDefault(id==users.active);group.setSoundEffectsEnabled(false);
             group.setOnClickListener(v->{
                 if(a.switching)return;
                 a.tone(a.click);
@@ -197,7 +199,7 @@ final class UserScreen extends FrameLayout {
             action(guide,"Selecionar",0,()->holders[focused+1].performClick());
         }
         highlight(focused,false);
-        holders[focused+1].requestFocus();
+        holders[focused+1].requestFocusFromTouch();
     }
     private int nextIcon(){
         for(int candidate=1;candidate<Players.ICONS;candidate++){
@@ -315,7 +317,7 @@ final class UserScreen extends FrameLayout {
             if(ok||code==KeyEvent.KEYCODE_DPAD_CENTER)openKeys();else save();
         }else{
             View focus=findFocus();
-            if(focus!=null&&focus.isClickable())focus.performClick();
+            if(focus!=null&&focus!=this&&focus.hasOnClickListeners())focus.performClick();
             else if(edit<0&&holders[focused+1]!=null)holders[focused+1].performClick();
         }
         return true;

@@ -18,20 +18,22 @@ import static app.launcherstation.mobile.InputRules.Option.*;
 final class StationHome extends FrameLayout {
     static final int WHITE=0xfff9fbff, PALE=0xffd6e1ee, SKY=0xfface7ff, INK=0xff07101f;
     static final class Shade extends View {
-        private final Paint p=new Paint();
-        private LinearGradient vertical,horizontal;
-        Shade(MainActivity a){super(a);}
-        @Override protected void onSizeChanged(int w,int h,int ow,int oh){
-            if(w==0||h==0)return;
-            vertical=new LinearGradient(0,0,0,h,new int[]{0xad030509,0x3d050815,0x0001070b,
-                0x1603070a,0x4303070c,0xe0030508},new float[]{0,.19f,.39f,.59f,.78f,1},Shader.TileMode.CLAMP);
-            horizontal=new LinearGradient(0,0,w*.76f,0,new int[]{0x9f03060a,0x6a04070e,0x00030a12},
-                new float[]{0,.34f,1},Shader.TileMode.CLAMP);
+        private final Paint p=new Paint(Paint.FILTER_BITMAP_FLAG);
+        private final Rect target=new Rect();
+        private final Bitmap vignette=Bitmap.createBitmap(480,270,Bitmap.Config.ARGB_8888);
+        Shade(MainActivity a){
+            super(a);
+            // Rasterize the two gradients once instead of shading two full frames on every swipe.
+            Canvas canvas=new Canvas(vignette);
+            p.setShader(new LinearGradient(0,0,0,270,new int[]{0xad030509,0x3d050815,0x0001070b,
+                0x1603070a,0x4303070c,0xe0030508},new float[]{0,.19f,.39f,.59f,.78f,1},Shader.TileMode.CLAMP));
+            canvas.drawPaint(p);
+            p.setShader(new LinearGradient(0,0,365,0,new int[]{0x9f03060a,0x6a04070e,0x00030a12},
+                new float[]{0,.34f,1},Shader.TileMode.CLAMP));
+            canvas.drawPaint(p);p.setShader(null);
         }
-        @Override protected void onDraw(Canvas c){
-            p.setShader(vertical);c.drawRect(0,0,getWidth(),getHeight(),p);
-            p.setShader(horizontal);c.drawRect(0,0,getWidth(),getHeight(),p);
-        }
+        @Override protected void onSizeChanged(int w,int h,int ow,int oh){target.set(0,0,w,h);}
+        @Override protected void onDraw(Canvas c){c.drawBitmap(vignette,null,target,p);}
     }
     private final MainActivity h;
     private final FrameLayout feature;
@@ -361,7 +363,10 @@ final class StationHome extends FrameLayout {
                 if(previewing){previewing=false;animateToSelection();}
             }
             public void settle(int index){
-                if(h.atHome()&&!pending)choose(index);
+                if(h.atHome()&&!pending){
+                    if(h.option(HAPTICS)==1)performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK);
+                    choose(index);
+                }
                 else if(track!=null&&prev>=0)track.align(prev,false);
             }
         });

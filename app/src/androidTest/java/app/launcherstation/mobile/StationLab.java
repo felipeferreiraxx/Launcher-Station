@@ -218,7 +218,14 @@ public final class StationLab extends Instrumentation {
     private void screen(){
         a=(MainActivity)startActivitySync(new Intent(getTargetContext(),MainActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
         until(()->a.loaded&&a.intro==null&&a.window.getWidth()>0,"home ready");
-        ui(()->{if(a.userScreen!=null)a.enter(a.players.active);});
+        ui(()->{
+            if(a.userScreen!=null){
+                check(!a.userScreen.isFocusable(),"profile background focus");
+                press(KEYCODE_DPAD_CENTER,InputDevice.SOURCE_DPAD);
+                check(a.userScreen==null,"center enters selected avatar");
+            }
+        });
+        line("UI • DPAD_CENTER enters the highlighted avatar");
         until(()->!a.home.covers.isEmpty()&&a.home.covers.get(1).getWidth()>0,"rail ready");
         ui(()->{check(a.atHome(),"start");a.showUsers(true,true,null);});
         until(()->a.userScreen!=null&&a.userScreen.getWidth()>0&&find(a.userScreen,EditText.class)!=null,"user form");

@@ -47,6 +47,7 @@ config="$ANDROID_AVD_HOME/station.avd/config.ini"
 physical=$res
 if [[ "${CALM_BOOT:-no}" == yes ]];then
   physical=720x1280
+  if ((density>=600));then physical=1080x1920;fi
 fi
 sed -i -E '/^(hw.lcd.(height|width|density)|skin.(name|path)|hw.gpu.(mode|enabled)|hw.ramSize|hw.device.name|hw.device.hash2) *=/d' "$config"
 cat >>"$config" <<EOF

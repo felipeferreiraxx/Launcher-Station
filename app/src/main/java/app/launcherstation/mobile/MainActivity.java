@@ -55,18 +55,24 @@ public final class MainActivity extends Activity {
     Ambience ambience;
     LivingRoom room;
     Album album;
-    View dim;
+    View dim,shade;
+    private void revealHome(boolean visible){
+        int status=visible?View.VISIBLE:View.INVISIBLE;
+        backdrop.setVisibility(status);fade.setVisibility(status);shade.setVisibility(status);
+        dim.setVisibility(status);ambience.setVisibility(status);
+        home.setVisibility(visible?View.VISIBLE:View.GONE);
+    }
     int wallpaper(){return new int[]{R.drawable.orbit,R.drawable.horizon,R.drawable.ambient,R.drawable.wave}[option(WALL)];}
     float soundRate(){return option(AUDIOSET)==1?.82f:option(AUDIOSET)==2?1.18f:1f;}
     void central(int section){
         if(hub!=null||userScreen!=null||panel!=null||launcher.busy())return;
         input.release();tone(openSound);
-        hub=new Hub(this);home.setVisibility(View.GONE);window.addView(hub,new FrameLayout.LayoutParams(-1,-1));
+        hub=new Hub(this);revealHome(false);window.addView(hub,new FrameLayout.LayoutParams(-1,-1));
         hub.show(section);updateBack();
     }
     void closeCentral(){
         if(hub==null)return;
-        input.release();window.removeView(hub);hub=null;home.setVisibility(View.VISIBLE);
+        input.release();window.removeView(hub);hub=null;revealHome(true);
         render();ambience.invalidate();
     }
     SharedPreferences prefs;
@@ -175,7 +181,7 @@ public final class MainActivity extends Activity {
             v.setScaleType(ImageView.ScaleType.CENTER_CROP);
             window.addView(v,new FrameLayout.LayoutParams(-1,-1));
         }
-        window.addView(new StationHome.Shade(this),new FrameLayout.LayoutParams(-1,-1));
+        shade=new StationHome.Shade(this);window.addView(shade,new FrameLayout.LayoutParams(-1,-1));
         dim=new View(this);window.addView(dim,new FrameLayout.LayoutParams(-1,-1));
         ambience=new Ambience(this);window.addView(ambience,new FrameLayout.LayoutParams(-1,-1));
         home=new StationHome(this);
@@ -514,7 +520,7 @@ public final class MainActivity extends Activity {
         if(userScreen!=null||panel!=null)return;
         if(back&&players.isGuest()){access.endGuest();return;}
         input.release();
-        home.setVisibility(View.GONE);
+        revealHome(false);
         userScreen=new UserScreen(this,back,edit,state);
         window.addView(userScreen,new FrameLayout.LayoutParams(-1,-1));
         updateBack();
@@ -532,7 +538,7 @@ public final class MainActivity extends Activity {
             recreate();return;
         }
         tone(loginSound);window.removeView(userScreen);userScreen=null;
-        home.setVisibility(View.VISIBLE);render();
+        revealHome(true);render();
         if(option(REDUCE)==0){
             home.setAlpha(.07f);home.setTranslationY(dp(12));home.setScaleX(1.036f);home.setScaleY(1.036f);
             home.animate().alpha(1).translationY(0).scaleX(1).scaleY(1).setDuration(380)
@@ -576,14 +582,14 @@ public final class MainActivity extends Activity {
     void openSettings(String game,String title,int section){
         input.release();panel=new AccessoryPanel(this,game,title,section);
         updateBack();
-        home.setVisibility(View.GONE);
+        revealHome(false);
         window.addView(panel,new FrameLayout.LayoutParams(-1,-1));
         if(option(REDUCE)==0){panel.setAlpha(.2f);panel.animate().alpha(1f).setDuration(180).start();}
     }
     void closeSettings(){
         if(panel==null)return;
         window.removeView(panel);panel=null;input.release();
-        home.setVisibility(View.VISIBLE);
+        revealHome(true);
         filter();tone(backSound);restyle();
     }
     // Legacy fallback. From API 33, updateBack() registers NewBack only on internal screens.
