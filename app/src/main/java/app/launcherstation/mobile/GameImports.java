@@ -21,8 +21,8 @@ final class GameImports {
     void infinite(){target=DiscCatalog.INFINITE.id;mode=0;pick(PS2);}
     void ps2(){target="";mode=0;pick(PS2);}
     void psp(){target="";mode=0;pick(PSP);}
-    void browse(){target="";mode=0;pick(GAME);}
-    void addMenu(){
+    void browse(){if(a.access.limited()){a.tip("Arquivos bloqueados.");return;}target="";mode=0;pick(GAME);}
+    void addMenu(){if(a.access.limited()){a.tip("Importação bloqueada.");return;}
         new ConsoleMenu(a).options("Adicionar jogo",
             new String[]{"Escolher app instalado","Importar arquivo de jogo","Ver jogos no Google Play"},
             new int[]{R.drawable.ic_phone,R.drawable.ic_add,R.drawable.ic_bag},i->{

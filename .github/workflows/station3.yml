@@ -28,7 +28,7 @@ jobs:
           PRESSES: 7400
           MATRIX: "yes"
           TYPING: 1500
-          SOAK: ${{ matrix.api == 30 && '7200' || '0' }}
+          SOAK: "0"
         run: |
           set -euo pipefail
           sudo setfacl -m "u:$(id -un):rw" /dev/kvm

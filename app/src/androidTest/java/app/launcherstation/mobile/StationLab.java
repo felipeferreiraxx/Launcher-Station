@@ -462,11 +462,68 @@ public final class StationLab extends Instrumentation {
         if(v instanceof ViewGroup g)for(int i=0;i<g.getChildCount();i++){View child=find(g.getChildAt(i),type);if(child!=null)return child;}
         return null;
     }
+    private void photo(String label,long delay){
+        SystemClock.sleep(delay);
+        android.graphics.Bitmap picture=getUiAutomation().takeScreenshot();
+        check(picture!=null,"photo "+label);
+        try(java.io.FileOutputStream dst=getTargetContext().openFileOutput(label+".png",0)){
+            check(picture.compress(android.graphics.Bitmap.CompressFormat.PNG,100,dst),"png "+label);
+        }catch(java.io.IOException ex){throw new AssertionError(ex);}
+        finally{picture.recycle();}
+        line("screen "+label);
+    }
+    private void startHome(){
+        a=(MainActivity)startActivitySync(new Intent(getTargetContext(),MainActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
+        until(()->a.loaded&&a.intro==null&&a.window.getWidth()>0,"ready");
+        ui(()->{if(a.userScreen!=null)a.enter(a.players.active);});
+        until(()->a.hasWindowFocus()&&a.atHome()&&a.home.railSettled(),"ready after login");
+    }
+    private void tour(){
+        Players u=new Players(getTargetContext().getSharedPreferences("players",0));
+        check(u.save(0,"Piloto",2).isEmpty()&&u.save(1,"Luna",1).isEmpty()&&u.save(2,"Leo",3).isEmpty(),"lab users");
+        a=(MainActivity)startActivitySync(new Intent(getTargetContext(),MainActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
+        photo("01-abertura",1630);
+        until(()->a.loaded&&a.intro==null&&a.userScreen!=null,"picker");
+        photo("02-perfis",980);
+        ui(()->press(KEYCODE_DPAD_RIGHT));SystemClock.sleep(620);
+        ui(()->press(KEYCODE_DPAD_LEFT));SystemClock.sleep(550);
+        ui(()->a.enter(0));
+        until(()->a.hasWindowFocus()&&a.atHome()&&a.home.railSettled(),"home");
+        ui(()->a.home.refresh(Rail.Tool.WELCOME));
+        photo("03-inicio",1260);
+        ui(()->a.step(-1));SystemClock.sleep(850);
+        ui(()->a.step(1));SystemClock.sleep(730);
+        ui(()->a.tab(2));photo("04-em-alta",1120);
+        ui(()->{a.catalogFilter=1;a.render();});photo("05-selecao",1180);
+        ui(()->{a.catalogFilter=2;a.render();});photo("06-psp",1100);
+        ui(()->a.tab(1));photo("07-biblioteca",1000);
+        ui(()->a.tab(0));SystemClock.sleep(840);
+        ui(()->a.quick());photo("08-rapido",1030);
+        ui(()->a.dialog.dismiss());SystemClock.sleep(610);
+        ui(()->a.settings());photo("09-controle",1100);
+        ui(()->a.panel.entries[1].performClick());photo("10-teclado",1020);
+        ui(()->a.panel.entries[2].performClick());photo("11-mouse",1020);
+        ui(()->a.panel.entries[3].performClick());photo("12-som",1000);
+        ui(()->{a.closeSettings();a.central(0);});photo("13-central",1070);
+        ui(()->a.hub.show(2));photo("14-trofeus",1000);
+        ui(()->a.hub.show(10));photo("15-amigos",1020);
+        ui(()->{a.closeCentral();a.showUsers(true,true,null);});photo("16-editar",1040);
+        ui(()->press(KEYCODE_BUTTON_START));photo("17-digitar",1000);
+        ui(()->{a.userScreen.back();a.userScreen.back();a.userScreen.back();});
+        until(()->a.atHome()&&a.hasWindowFocus(),"return to home");
+        SystemClock.sleep(1000);
+        gameCycle();photo("18-voltar",1350);
+        touchRail();SystemClock.sleep(1100);
+    }
     @Override public void onStart(){
         Bundle b=new Bundle();
         try{
             line("API "+Build.VERSION.SDK_INT+" "+Build.MODEL);
-            rules();screen();if("yes".equals(args.getString("pad")))pad();else{gameCycle();mediaTest();}
+            if("yes".equals(args.getString("tour"))){
+                tour();b.putString("stream","STATION_TOUR_PASS\n");finish(Activity.RESULT_OK,b);return;
+            }
+            if("yes".equals(args.getString("longrun")))startHome();
+            else{rules();screen();if("yes".equals(args.getString("pad")))pad();else{gameCycle();mediaTest();}}
             long end=SystemClock.elapsedRealtime()+1000L*Integer.parseInt(args.getString("soak","0"));
             int loops=0;
             while(SystemClock.elapsedRealtime()<end){
@@ -478,8 +535,10 @@ public final class StationLab extends Instrumentation {
                     check(selected(a.home.covers)==(index+1)%a.home.covers.size(),"soak focus");
                 });
                 SystemClock.sleep(1700);
-                if(++loops%60==0)line("soak cycles="+loops);
+                if(++loops%60==0)line("soak cycles="+loops+" heapKiB="+(Runtime.getRuntime().totalMemory()-Runtime.getRuntime().freeMemory())/1024);
+                if(loops%120==0)gameCycle();
             }
+            line("completed cycles="+loops);
             b.putString("stream","STATION_PASS cases="+cases+" model="+operations+" keys="+keys+"\n");
             finish(Activity.RESULT_OK,b);
         }catch(Throwable t){

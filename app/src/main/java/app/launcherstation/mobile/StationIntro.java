@@ -27,7 +27,7 @@ final class StationIntro extends View {
         setOnClickListener(v->finish());setBackgroundColor(0xff030710);
         emblem=host.getDrawable(R.drawable.ic_brand).mutate();emblem.setTint(0xfff7fbff);
         title.setTextAlign(Paint.Align.CENTER);title.setColor(Color.WHITE);title.setTypeface(host.regular);
-        title.setLetterSpacing(.32f);title.setTextSize(15f);
+        title.setLetterSpacing(.42f);title.setTextSize(22f);
         for(int i=0;i<cloud.length;i+=4){
             int n=i/4+1;
             cloud[i]=(float)Math.cos(n*2.39996);
@@ -94,7 +94,12 @@ final class StationIntro extends View {
         c.save();c.scale(scale,scale);emblem.setBounds(-52,-79,52,25);
         emblem.setAlpha((int)(255*smooth(.19f,.37f,t)));emblem.draw(c);c.restore();
         float label=smooth(.29f,.54f,t);title.setAlpha((int)(label*255));
-        c.drawText("LAUNCHER STATION",0,59+(1-label)*10,title);
+        c.drawText("STATION",0,61+(1-label)*10,title);
+        p.setStyle(Paint.Style.STROKE);p.setStrokeWidth(1.2f);p.setColor(0xffb5ddff);
+        p.setAlpha((int)(124*open*(1-smooth(.57f,.85f,t))));
+        float r=62+rise*24;
+        arc.set(-r,-27-r,r,-27+r);
+        c.drawArc(arc,360*t,155*rise,false,p);c.drawArc(arc,180+360*t,155*rise,false,p);
     }
     void start(){invalidate();}
     void soundReady(){

@@ -169,9 +169,9 @@ final class ConsoleMenu {
         LinearLayout.LayoutParams hr=new LinearLayout.LayoutParams(-1,Math.max(1,dp(1)));
         hr.setMargins(dp(6),dp(9),dp(6),dp(5));body.addView(rule,hr);
         boolean mute=a.option(MUTE)==1||a.option(LEVEL)==0;
-        String[] names={"Início","Explorar","Adicionar","Pesquisar",mute?"Ativar som":"Silenciar","Som","Atualizar","Perfil"};
+        String[] names={"Início","Explorar","Adicionar","Pesquisar",mute?"Ativar som":"Silenciar","Som","Atualizar","Perfil","Controle","Amigos","Avisos","Downloads","Wi-Fi"};
         int[] symbols={R.drawable.ic_home,R.drawable.ic_bag,R.drawable.ic_add,R.drawable.ic_search,
-            mute?R.drawable.ic_muted:R.drawable.ic_volume,R.drawable.ic_tune,R.drawable.ic_refresh,R.drawable.ic_phone};
+            mute?R.drawable.ic_muted:R.drawable.ic_volume,R.drawable.ic_tune,R.drawable.ic_refresh,R.drawable.ic_phone,R.drawable.ic_pad,R.drawable.ic_people,R.drawable.ic_medal,R.drawable.ic_bag,R.drawable.ic_gear};
         HorizontalScrollView sc=new HorizontalScrollView(a);sc.setFillViewport(true);sc.setHorizontalScrollBarEnabled(false);
         LinearLayout row=new LinearLayout(a);row.setGravity(Gravity.CENTER);
         sc.addView(row);body.addView(sc,new LinearLayout.LayoutParams(-1,-2));
@@ -187,7 +187,13 @@ final class ConsoleMenu {
                     case 4:a.toggleSound();break;
                     case 5:a.openSettings("","",3);break;
                     case 6:a.scan();a.tip("Atualizando a biblioteca");break;
-                    default:a.profileMenu();
+                    case 7:a.profileMenu();break;
+                    case 8:a.settings();break;
+                    case 9:a.central(10);break;
+                    case 10:a.central(11);break;
+                    case 11:a.central(9);break;
+                    default:try{a.startActivity(new android.content.Intent(android.provider.Settings.ACTION_WIFI_SETTINGS));}
+                        catch(RuntimeException ex){a.tip("Rede indisponível.");}
                 }
             });
             b.setTextSize(11);b.setSingleLine(true);b.setPadding(0,dp(9),0,dp(8));

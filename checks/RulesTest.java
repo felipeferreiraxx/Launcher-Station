@@ -21,9 +21,18 @@ class RulesTest {
             check(include(pkg,"self",false,false,false));
             check(!include(pkg,"self",false,true,true));
             check(!include(pkg+".unrelated","self",false,false,false));
-            check(!known(pkg));
+            check(known(pkg)==java.util.Set.of("com.roblox.client","com.supercell.brawlstars","com.dts.freefireth","com.tencent.ig","com.activision.callofduty.shooter").contains(pkg));
         }
         var seen = new HashSet<String>();
+        check(DISCOVER.length==16);
+        for(String[] g:DISCOVER){
+            check(g.length==4&&seen.add(g[1]));
+            check(Integer.parseInt(g[3])>=0&&Integer.parseInt(g[3])<16);
+            check(g[1].matches("[a-zA-Z][a-zA-Z0-9_]*(\\.[a-zA-Z0-9_]+)+"));
+            check(playUrl(g[1]).equals("https://play.google.com/store/apps/details?id="+g[1]));
+            check(include(g[1],"self",false,false,false));
+            check(!include(g[1],"self",true,true,true));
+        }
         for (String[] g : CATALOG) {
             check(seen.add(g[1]));
             check(include(g[1],"self",false,false,false));

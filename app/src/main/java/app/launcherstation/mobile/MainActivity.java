@@ -94,7 +94,17 @@ public final class MainActivity extends Activity {
     AccessoryPanel panel;
     Runnable releaseBack;
     Typeface regular,bold;
-    int libraryFilter;
+    int libraryFilter,folder;
+    static final String[] SHELVES={"Todos os jogos","Para jogar","Multijogador","Campanha","Concluídos"};
+    void folderMenu(Entry e){
+        String[] labels=SHELVES.clone();if(e!=null)labels[0]="Remover da pasta";
+        new ConsoleMenu(this).options(e==null?"Minhas pastas":"Mover para a pasta",labels,
+            new int[]{R.drawable.ic_library,R.drawable.ic_play,R.drawable.ic_people,R.drawable.ic_pad,R.drawable.ic_check},i->{
+                if(e==null){folder=i;libraryFilter=0;}
+                else{prefs.edit().putInt("folder."+e.id,i).apply();tip(i==0?"Jogo sem pasta":"Salvo em "+SHELVES[i]);}
+                render();
+            });
+    }
     boolean padMode,keyMode;
     StationHome home;
     ImageView backdrop,fade;
@@ -138,8 +148,9 @@ public final class MainActivity extends Activity {
         controls.retireBuiltins();journal=new Journal(this);album=new Album(this);room=new LivingRoom(this);
         selected=prefs.getString("last","");
         if(state!=null){selected=state.getString("selected",""); page=Math.max(0,Math.min(2,state.getInt("page")));
+            folder=Math.max(0,Math.min(SHELVES.length-1,state.getInt("folder")));
             libraryFilter=Math.max(0,Math.min(3,state.getInt("libraryFilter")));
-            catalogFilter=Math.max(0,Math.min(4,state.getInt("catalogFilter")));}
+            catalogFilter=Math.max(0,Math.min(6,state.getInt("catalogFilter")));}
         sounds=new SoundPool.Builder().setMaxStreams(3).setAudioAttributes(new AudioAttributes.Builder()
             .setUsage(AudioAttributes.USAGE_ASSISTANCE_SONIFICATION).build()).build();
         click=sounds.load(this,R.raw.confirm,1); move=sounds.load(this,R.raw.move,1);
@@ -281,7 +292,7 @@ public final class MainActivity extends Activity {
         if(userScreen!=null&&!switching)userScreen.save(out);
         out.putString("target",imports.target);out.putInt("mode",imports.mode);
         out.putString("selected",selected); out.putInt("page",page);
-        out.putInt("libraryFilter",libraryFilter);out.putInt("catalogFilter",catalogFilter);
+        out.putInt("folder",folder);out.putInt("libraryFilter",libraryFilter);out.putInt("catalogFilter",catalogFilter);
         if(panel!=null){
             out.putBoolean("padTest",panel.testing&&panel.section==0);
             out.putString("panel",panel.game);out.putString("title",panel.title);out.putInt("section",panel.section);
@@ -475,12 +486,13 @@ public final class MainActivity extends Activity {
         boolean offline=file&&PspRules.privateCopy(prefs.getString("doc."+e.id,""));
         new ConsoleMenu(this).options(e.title,new String[]{"Capa e fundo","Configurar acessórios",
                 "Acessório preferido · "+profileName(e),flag("star.",e.id)?"Desfavoritar":"Favoritar",
-                offline?"Remover cópia baixada":file?"Remover atalho":"Ocultar da biblioteca"},
-                new int[]{R.drawable.ic_display,R.drawable.ic_gear,R.drawable.ic_pad,R.drawable.ic_heart,R.drawable.ic_close},i->{
+                "Organizar em pasta",offline?"Remover cópia baixada":file?"Remover atalho":"Ocultar da biblioteca"},
+                new int[]{R.drawable.ic_display,R.drawable.ic_gear,R.drawable.ic_pad,R.drawable.ic_heart,R.drawable.ic_library,R.drawable.ic_close},i->{
                     if(i==0)imports.design(e);
                     else if(i==1)showSettings(e.id,e.title);
                     else if(i==2)profileDialog(e);
                     else if(i==3)favorite(e);
+                    else if(i==4)folderMenu(e);
                     else if(offline)new ConsoleMenu(this).options("Apagar só a cópia da Station?",
                         new String[]{"Cancelar","Apagar cópia offline"},new int[]{R.drawable.ic_close,R.drawable.ic_library},
                         choice->{if(choice==1)imports.remove(e);});
@@ -542,7 +554,7 @@ public final class MainActivity extends Activity {
     void tab(int target){
         int nextPage=Math.floorMod(target,3);
         if(nextPage==2&&access.limited()){tip("Loja bloqueada neste perfil.");return;}
-        if(page!=nextPage)tone(tabSound);
+        if(page!=nextPage){tone(tabSound);folder=0;}
         page=nextPage;filter();render();
     }
     void choose(){if(access.limited()){tip("Importação bloqueada neste perfil.");return;}imports.addMenu();}

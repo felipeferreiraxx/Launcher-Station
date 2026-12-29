@@ -77,6 +77,10 @@ grep -F "density: $density" "$out/display.txt"
 adb shell settings put system screen_off_timeout 10800000
 sleep 4
 adb logcat -c
+if [[ -n "${SESSION:-}" ]]; then
+  bash checks/session.sh "$SESSION" "$out"
+  exit 0
+fi
 export SCREENS=yes
 bash checks/device.sh
 for screen in home settings library; do

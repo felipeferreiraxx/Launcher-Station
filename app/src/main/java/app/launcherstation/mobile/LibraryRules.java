@@ -20,7 +20,27 @@ public final class LibraryRules {
         {"Shattered Pixel Dungeon", "com.shatteredpixel.shatteredpixeldungeon", "RPG", "Livres"},
         {"Unciv", "com.unciv.app", "Estratégia", "Livres"}
     };
+    // Editorial illustrations, not logos. Ranking snapshot for Brazil, 29 Dec 2026.
+    public static final String[][] DISCOVER = {
+        {"Projeto Grau 2","com.InsanityGroup.ProjetoGrau2","Motos","0"},
+        {"Roblox","com.roblox.client","Criação","1"},
+        {"Free Fire","com.dts.freefireth","Battle royale","2"},
+        {"Brawl Stars","com.supercell.brawlstars","Arena","3"},
+        {"eFootball","jp.konami.pesam","Futebol","4"},
+        {"Paper.io 2","io.voodoo.paper2","Casual","14"},
+        {"Asphalt Legends","com.gameloft.android.ANMP.GloftA9HM","Corrida","5"},
+        {"Call of Duty Mobile","com.activision.callofduty.shooter","Ação","6"},
+        {"Genshin Impact","com.miHoYo.GenshinImpact","Aventura","7"},
+        {"Honkai Star Rail","com.HoYoverse.hkrpgoversea","RPG","8"},
+        {"Granny","com.dvloper.granny","Terror","9"},
+        {"Descenders","com.noodlecake.descenders","Esportes","10"},
+        {"Grimvalor","com.direlight.grimvalor","RPG de ação","11"},
+        {"Beach Buggy Racing","com.vectorunit.purple.googleplay","Corrida","12"},
+        {"PUBG Mobile","com.tencent.ig","Battle royale","13"},
+        {"Hay Day","com.supercell.hayday","Simulação","15"}
+    };
     public static boolean known(String id) {
+        for (String[] game : DISCOVER) if (game[1].equals(id)) return true;
         for (String[] game : CATALOG) if (game[1].equals(id)) return true;
         return false;
     }

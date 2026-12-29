@@ -239,7 +239,7 @@ final class Hub extends FrameLayout {
     }
     void setting(Option o,int ic){
         int v=a.option(o);row(o.label,o.display(v),ic,()->{
-            a.controls.put("",o,(v+1)%(o.max()+1));a.restyle();show(section);
+            a.controls.put("",o,(v+1)%(o.max()+1));a.score.sync();a.restyle();show(section);
             if(o==AUDIOSET)a.tone(a.tabSound);
         });
     }
