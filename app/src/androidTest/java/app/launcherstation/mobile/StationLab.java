@@ -121,48 +121,63 @@ public final class StationLab extends Instrumentation {
             press(KEYCODE_BUTTON_START);check(find(a.userScreen,ProfileKeys.class)!=null,"reopen");});
         line("UI • cursor cases="+tested+" commands="+(keys-atStart));
     }
-    private void finger(long down,long time,int action,float x,float y){
-        MotionEvent event=MotionEvent.obtain(down,time,action,x,y,0);
+    private void finger(long down,int action,float x,float y){
+        MotionEvent event=MotionEvent.obtain(down,SystemClock.uptimeMillis(),action,x,y,0);
         event.setSource(InputDevice.SOURCE_TOUCHSCREEN);
-        try{check(a.dispatchTouchEvent(event),"touch consumed "+action);}
+        // Send through the Android input dispatcher, off the UI thread, in screen coordinates.
+        try{sendPointerSync(event);}
         finally{event.recycle();}
     }
     private void touchRail(){
-        until(()->a.home.railSettled(),"initial rail position");
+        waitForIdleSync();
+        until(()->a.hasWindowFocus()&&a.atHome()&&a.home.railSettled(),"initial rail position");
         int[] initial={0};
         ui(()->initial[0]=selected(a.home.covers));
         for(int k=0;k<12;k++){
-            final int mode=k%6;
-            int[] next={-1};
+            int mode=k%6;
+            int[] point=new int[2],plan=new int[4];
             ui(()->{
                 ArrayList<FrameLayout> cards=a.home.covers;
                 int at=selected(cards);
-                View cell=cards.get(at);
-                int[] point=new int[2];
-                cell.getLocationInWindow(point);
-                float x=point[0]+cell.getWidth()*.5f,y=point[1]+cell.getHeight()*.45f;
-                int step=cards.get(0).getWidth()+((LinearLayout.LayoutParams)cards.get(0).getLayoutParams()).rightMargin;
-                if(at==0)step=cards.get(1).getWidth()+((LinearLayout.LayoutParams)cards.get(1).getLayoutParams()).rightMargin;
-                int direction=at<cards.size()/2?1:-1;
-                int slop=ViewConfiguration.get(a).getScaledTouchSlop();
-                // Historical timestamps make slow releases independent of emulator load.
-                long down=SystemClock.uptimeMillis()-360;
-                finger(down,down,MotionEvent.ACTION_DOWN,x,y);
-                float dx=direction*(slop+step*(mode==1?2f:mode==2?.18f:1f));
-                float dy=0;
-                if(mode==3){dy=slop*3;dx=1;}
-                for(int j=1;j<=8;j++){
-                    float fraction=mode==4?Math.min(j,8-j)/4f:j/8f;
-                    finger(down,down+j*25,MotionEvent.ACTION_MOVE,x-dx*fraction,y+dy*fraction);
-                }
-                if(mode==4)dx=0;
-                finger(down,down+330,MotionEvent.ACTION_MOVE,x-dx,y+dy);
-                finger(down,down+350,mode==5?MotionEvent.ACTION_CANCEL:MotionEvent.ACTION_UP,x-dx,y+dy);
-                next[0]=at+direction*(mode==0?1:mode==1?2:0);
-                check(selected(cards)==next[0],"drag destination mode="+mode+" from="+at+" actual="+selected(cards));
+                View small=cards.get(at==0?1:0);
+                RailView rail=(RailView)small.getParent().getParent();
+                rail.getLocationOnScreen(point);
+                // Keep both ends inside the window and clear of system back gesture insets.
+                point[0]+=rail.getWidth()/2;
+                point[1]+=rail.getHeight()/2;
+                plan[0]=at;
+                plan[1]=small.getWidth()+((LinearLayout.LayoutParams)small.getLayoutParams()).rightMargin;
+                plan[2]=at<cards.size()/2?1:-1;
+                plan[3]=ViewConfiguration.get(a).getScaledTouchSlop();
             });
-            until(()->a.home.railSettled(),"touch snap "+k);
-            ui(()->check(a.atHome()&&selected(a.home.covers)==next[0],"no unintended launch "+mode));
+            int at=plan[0],step=plan[1],direction=plan[2],slop=plan[3];
+            int next=at+direction*(mode==0?1:mode==1?2:0);
+            float x=point[0],y=point[1];
+            float dx=mode==3?1:direction*(slop+step*(mode==1?2f:mode==2?.18f:1f));
+            float dy=mode==3?slop*3:0;
+            long down=SystemClock.uptimeMillis();
+            finger(down,MotionEvent.ACTION_DOWN,x,y);
+            for(int j=1;j<=8;j++){
+                float fraction=mode==4?Math.min(j,8-j)/4f:j/8f;
+                SystemClock.sleep(18);
+                finger(down,MotionEvent.ACTION_MOVE,x-dx*fraction,y+dy*fraction);
+            }
+            if(mode==4)dx=0;
+            SystemClock.sleep(140);
+            finger(down,MotionEvent.ACTION_MOVE,x-dx,y+dy);
+            finger(down,mode==5?MotionEvent.ACTION_CANCEL:MotionEvent.ACTION_UP,x-dx,y+dy);
+            waitForIdleSync();
+            String label="gesture="+k+" start="+at+" expected="+next+" stride="+step;
+            ui(()->{
+                check(a.atHome(),"left home "+label);
+                check(selected(a.home.covers)==next,label+" actual="+selected(a.home.covers));
+            });
+            until(()->a.home.railSettled(),"touch snap "+label);
+            ui(()->{
+                check(a.atHome()&&selected(a.home.covers)==next,"unstable selection "+label);
+                RailView rail=(RailView)a.home.covers.get(next).getParent().getParent();
+                line("UI • "+label+" finalScroll="+rail.getScrollX());
+            });
         }
         ui(()->a.home.advance(initial[0]-selected(a.home.covers)));
         until(()->a.home.railSettled(),"restore touch start");

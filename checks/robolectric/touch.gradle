@@ -1,0 +1,15 @@
+// Enable only for an explicit JVM test run. Android builds do not depend on Robolectric.
+gradle.beforeProject { project ->
+    if (project.path == ':app') {
+        project.pluginManager.withPlugin('com.android.application') {
+            project.android.testOptions.unitTests.includeAndroidResources = true
+            project.android.sourceSets.test.java.srcDir(project.rootProject.file('checks/robolectric'))
+            project.dependencies.add('testImplementation', 'junit:junit:4.13.2')
+            project.dependencies.add('testImplementation', 'org.robolectric:robolectric:4.14.1')
+            project.tasks.withType(org.gradle.api.tasks.testing.Test).configureEach {
+                maxHeapSize = '2200m'
+                testLogging.showStandardStreams = true
+            }
+        }
+    }
+}

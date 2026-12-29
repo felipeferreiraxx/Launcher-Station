@@ -49,3 +49,15 @@ A versão 0.19 e a base 4c72ac8 decidiam o destino pela distância entre toque e
 - Rode bash checks/check.sh. Em OpenJDK 21 com alvo 17, a semente 20261229 passou em 25.000 trajetórias geradas, com 1.828.342 verificações. A suíte anterior também passou. Esses resultados medem a lógica, sem dados de FPS.
 - StationLab injeta eventos de toque na Activity e verifica seleção, indicador e repouso. Os testes de teclado, controle e mouse continuam separados. Consulte a execução de Android Lab do commit para os resultados dos emuladores.
 - No S20 FE, alterne entre arrasto lento e rápido, inverta a direção, toque durante o encaixe, cancele e tente usar dois dedos. Teste as pontas da lista, o toque para abrir e o toque prolongado. Confirme a fluidez com a tela interna e o DeX separadamente. O APK 0.19 existente permanece inalterado.
+
+### Repetição dos gestos
+
+A primeira execução de 1ab7945 falhou nas APIs 29 a 31 com envio direto de eventos à Activity imediatamente após fechar o editor. Houve divergência de seleção e um toque inicial sem resposta. A instrumentação agora aguarda o fim da animação de entrada e da disposição dos cartões. Em seguida, envia os movimentos pelo sistema de entrada do Android, em coordenadas de tela, com intervalos entre eventos. Verifica o cartão imediatamente após soltar e novamente após a animação. Cada gesto registra a posição inicial, o destino esperado, o espaçamento e o deslocamento final.
+
+Os testes de JVM em checks/robolectric exercitam os modos padrão e TV, com movimento normal e reduzido. Incluem pausas, inversão, dois dedos, limites, toques curtos e novo toque durante a desaceleração. As bibliotecas têm zero ou 18 jogos sintéticos. Para executar com Gradle 8.13 a partir da raiz, use o comando abaixo. O script de inicialização configura as dependências apenas nessa execução.
+
+```sh
+gradle -I checks/robolectric/touch.gradle :app:testDebugUnitTest --tests 'app.launcherstation.mobile.TouchRailTest'
+```
+
+A execução local via JUnitCore 4.13.2 e Robolectric 4.14.1 usa as APIs 29, 32, 33, 34 e 35. Os testes de JVM e os testes instrumentados nos emuladores são contagens distintas.
