@@ -44,14 +44,18 @@ out="app/build/reports/station/$ANDROID_SERIAL"
 mkdir -p "$out"
 echo no | avdmanager create avd --name station --package "$image"
 config="$ANDROID_AVD_HOME/station.avd/config.ini"
+physical=$res
+if [[ "${CALM_BOOT:-no}" == yes ]];then
+  physical=720x1280
+fi
 sed -i -E '/^(hw.lcd.(height|width|density)|skin.(name|path)|hw.gpu.(mode|enabled)|hw.ramSize|hw.device.name|hw.device.hash2) *=/d' "$config"
 cat >>"$config" <<EOF
-hw.lcd.width=${res%x*}
-hw.lcd.height=${res#*x}
+hw.lcd.width=${physical%x*}
+hw.lcd.height=${physical#*x}
 hw.lcd.density=$density
 hw.ramSize=$ram
-skin.name=$res
-skin.path=$res
+skin.name=$physical
+skin.path=$physical
 hw.gpu.enabled=yes
 hw.gpu.mode=$gpu
 EOF
@@ -80,6 +84,19 @@ done
 adb shell input keyevent 82
 # A newly provisioned image may put Android's fullscreen coaching overlay above the app.
 adb shell settings put secure immersive_mode_confirmations confirmed
+if [[ "${CALM_BOOT:-no}" == yes ]];then
+  sleep 18
+  adb shell dumpsys window windows | grep -iE 'mCurrentFocus|not responding' > "$out/before-size.txt" || true
+  adb shell wm size "$res"
+  sleep 16
+  adb shell dumpsys window windows | grep -iE 'mCurrentFocus|not responding' > "$out/after-size.txt" || true
+  adb logcat -b events -d -s am_anr am_crash > "$out/boot-events.log"
+  if grep -Fq 'com.google.android.apps.nexuslauncher' "$out/boot-events.log"; then
+    adb shell am force-stop com.google.android.apps.nexuslauncher
+    adb shell input keyevent KEYCODE_HOME
+    sleep 10
+  fi
+fi
 adb shell wm size | tee "$out/display.txt"
 adb shell wm density | tee -a "$out/display.txt"
 grep -F "$res" "$out/display.txt"
