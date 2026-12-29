@@ -1,1 +1,1 @@
-Conferir leitura real dos comandos virtuais nos painéis de diagnóstico e conexão de tela adicional de teste.
+Registrar o estado do foco do Android ao trocar de toque para direcional. Validar direita e esquerda separadamente.
