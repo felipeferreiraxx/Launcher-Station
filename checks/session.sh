@@ -11,6 +11,7 @@ adb shell settings put system accelerometer_rotation 0
 adb shell settings put system user_rotation 1
 sleep 2
 if [[ "$1" == tour ]]; then
+  adb shell settings put system show_touches 1
   adb shell screenrecord --size 1280x720 --bit-rate 4200000 --time-limit 110 /sdcard/tour.mp4 >"$out/recorder.log" 2>&1 &
   cap=$!
   sleep 1

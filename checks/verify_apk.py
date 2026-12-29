@@ -45,15 +45,30 @@ def main():
         files=set(pkg.namelist())
         expect('classes.dex' in files,"DEX ausente")
         expect(not any(f.endswith(('.p12','.keystore','.pem','.jks','.apk','.aab')) for f in files),'arquivo privado ou instalador aninhado')
+        # AAPT2 may shorten physical filenames in release variants. Resolve by compiled ID.
+        resource_table=run('aapt2','dump','resources',args.apk)
+        table={}
+        key=None
+        for line in resource_table.splitlines():
+            header=re.search(r'^\s*resource 0x[0-9a-fA-F]+\s+(?:[\w.]+:)?([\w]+/[\w.]+)',line)
+            if header:
+                key=header.group(1)
+                continue
+            entry=re.search(r'\(file\)\s+(res/[^\s]+)',line)
+            if entry and key: table[key]=entry.group(1)
+        def asset_path(kind,name):
+            key=kind+'/'+name
+            expect(key in table and table[key] in files,'recurso ausente '+key)
+            return table[key]
         unique=set()
         effects=['move','confirm','panel','back','favorite','startup','tab','game_start']
         if code>=30:
             effects+=['signin','sleep','error','notice','complete']
-            expect(pkg.read('res/raw/orbital.ogg')[:4]==b'OggS','trilha ausente')
+            expect(pkg.read(asset_path('raw','orbital'))[:4]==b'OggS','trilha ausente')
             for asset in ['orbit','tiles']:
-                expect(pkg.read(next(k for k in files if k.endswith('/'+asset+'.webp')))[8:12]==b'WEBP','arte 3.0')
+                expect(pkg.read(asset_path('drawable',asset))[8:12]==b'WEBP','arte 3.0')
         for name in effects:
-            key='res/raw/'+name+'.wav'
+            key=asset_path('raw',name)
             expect(pkg.getinfo(key).compress_type==zipfile.ZIP_STORED,key+' não acessível diretamente pelo SoundPool')
             data=pkg.read(key)
             with wave.open(io.BytesIO(data)) as wav:
@@ -64,7 +79,7 @@ def main():
         expect(len(unique)==len(effects),'efeitos repetidos')
         banned=['card'+str(n) for n in range(8)]+['cosmos']+['bg'+str(n) for n in range(1,8)]
         for name in banned:
-            expect(not any(f.endswith('/'+name+'.webp') for f in files),'arte descontinuada '+name)
+            expect('drawable/'+name not in table and not any(f.endswith('/'+name+'.webp') for f in files),'arte descontinuada '+name)
         dex=b''.join(pkg.read(f) for f in files if re.fullmatch(r'classes[0-9]*\.dex',f))
         if code>=14:
             expect(b'Lorg/ppsspp/ppsspp/PpssppActivity;' in dex,'atividade de PSP ausente')
@@ -91,7 +106,7 @@ def main():
             expect(('Lapp/launcherstation/mobile/'+cls).encode() not in dex,'classe descontinuada '+cls)
         expect(not any(f.lower().endswith(('.cso','.gba','.rom','.iso','.chd','.nes','.bin.game')) for f in files),'jogo incorporado')
         for name in ['card8','wave','horizon','ambient','portraits','mouse','pad','keyboard']:
-            key=next(f for f in files if f.endswith('/'+name+'.webp'))
+            key=asset_path('drawable',name)
             expect(pkg.read(key)[8:12]==b'WEBP','arte inválida')
         print('Assinatura, integridade, alinhamento, permissões,',len(effects),'efeitos, imagens e ausência dos minijogos verificados.')
         print('SHA-256',hashlib.sha256(args.apk.read_bytes()).hexdigest())
