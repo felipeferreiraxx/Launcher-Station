@@ -39,7 +39,9 @@ Nas APIs 33 a 36 o emulador iniciou em resolução menor. O roteiro ajustou a re
 
 ## Estabilidade no Android 11
 
-O ensaio de duas horas está em andamento. A contagem de retornos da matriz acima não inclui essa sessão.
+O [ensaio no Android 11](https://github.com/felipeferreiraxx/Launcher-Station/actions/runs/52607414774/job/162789510011) passou. Entre o primeiro registro da instrumentação e o resultado final decorreram 2 horas e 10 segundos. Foram 4.152 ciclos de navegação verificados e 34 aberturas com retorno do Station Lab, além das 1.001 da matriz. Não foi registrado encerramento inesperado ou ANR da Station nesse ensaio.
+
+O teste verificou o foco a cada ciclo, acionou o auxiliar a cada 120 ciclos e anotou o uso do heap Java a cada 60. As 69 amostras ficaram entre 2.925 e 11.344 KiB. Isso não mede toda a memória do processo ou dos motores nativos.
 
 ## Entrada, áudio e tela adicional no piloto assinado
 
@@ -71,9 +73,11 @@ O Android marcou de 99,45% a 100% dos quadros como atrasados nesse ensaio com re
 Extraia `Station-3.0.1-Testes.zip` em uma pasta vazia e coloque o APK na mesma pasta. O verificador usa a biblioteca padrão do Python 3.10 ou superior.
 
 ```sh
-python3 checks/provas3.py . Station-3.0.1.apk
+python3 checks/provas3.py . Station-3.0.1.apk --ci
 ```
 
-O diretório `android` contém o material da matriz, do tour e da estabilidade. Em `entrada`, `acessorios`, `fluidez` e `som` ficam as medições do APK entregue. Os resultados iniciais em `primeira-rodada` permitem conferir as repetições. O GitHub pode exibir uma falha no conjunto original devido à primeira tentativa do botão central. As rodadas específicas têm links próprios acima.
+A opção `--ci` confere as evidências exportadas pelos emuladores do GitHub. O ensaio local com a 2.0 e o diagnóstico com Station Pad estão descritos acima. Seus arquivos brutos ficaram na máquina local que perdeu a conexão. O verificador completo sem `--ci` também exige esses dados. O ZIP não inclui instaladores nem imagens de jogos.
+
+O diretório `android` contém o material da matriz, do tour e da estabilidade. Em `entrada`, `acessorios`, `fluidez` e `som` ficam as medições do APK entregue. Os registros iniciais do teste de entrada em `primeira-rodada` permitem conferir as repetições. O GitHub pode exibir uma falha no conjunto original devido à primeira tentativa do botão central. As rodadas específicas têm links próprios acima.
 
 O vídeo **Som** tem a saída do emulador e a tela do mesmo piloto, com nível ajustado. **Toque** é a captura do piloto com os indicadores de toque. **Tour** mostra os perfis de laboratório e usa a trilha e os efeitos do APK sincronizados na edição. **Retorno** mostra o auxiliar Station Lab e os gestos. Os vídeos preservam o tempo das capturas. As 20 imagens de interface vêm da sessão de laboratório. A imagem **Inicio** mostra o piloto sem jogos instalados.
