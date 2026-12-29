@@ -11,6 +11,8 @@ import android.view.View;
 import android.view.ViewConfiguration;
 import android.widget.LinearLayout;
 import java.time.Duration;
+import java.util.ArrayList;
+import java.util.HashSet;
 import org.junit.Test;
 import org.junit.After;
 import org.robolectric.android.controller.ActivityController;
@@ -188,6 +190,47 @@ public class TouchRailTest {
         }
         System.out.printf("PASS sdk=%d %dx%d games=%d gestures=%d events=%d%n",Build.VERSION.SDK_INT,
             activity.home.getWidth(),activity.home.getHeight(),count,gestures,events);
+    }
+    @Test @Config(qualifiers="w800dp-h360dp-land-xxhdpi")
+    public void packageRefreshDuringDrag(){
+        owner=Robolectric.buildActivity(MainActivity.class).create(new Bundle()).start().resume().visible();
+        activity=owner.get();
+        tick(800);
+        activity.loaded=true;
+        activity.all.clear();
+        activity.games.clear();
+        activity.selected="";
+        activity.home.refresh();
+        tick(800);
+        View first=activity.home.covers.get(0);
+        rail=(RailView)first.getParent().getParent();
+        step=first.getWidth()+((LinearLayout.LayoutParams)first.getLayoutParams()).rightMargin;
+        slop=ViewConfiguration.get(activity).getScaledTouchSlop();
+        int ticket=++activity.revision;
+        begin();
+        touch(40,ACTION_MOVE,slop+step,0);
+        ArrayList<MainActivity.Entry> entries=new ArrayList<>();
+        String id="local.synthetic.newgame";
+        entries.add(new MainActivity.Entry(id,"New",new ComponentName(id,id+".Main")));
+        HashSet<String> games=new HashSet<>();
+        games.add(id);
+        activity.applyScan(ticket,entries,games,false,true,false);
+        tick(160);
+        assertTrue("old track detached during drag",rail.isAttachedToWindow());
+        assertTrue("model changed during drag",activity.games.isEmpty());
+        touch(220,ACTION_UP,slop+step,0);
+        tick(800);
+        assertEquals(1,activity.games.size());
+        assertEquals(Rail.Tool.LIBRARY,activity.home.selectedTool());
+        assertTrue(activity.home.railSettled());
+        View card=activity.home.covers.get(2);
+        MainActivity.Entry original=activity.games.get(0);
+        entries.set(0,new MainActivity.Entry(id,"New",new ComponentName(id,id+".Main")));
+        activity.applyScan(++activity.revision,entries,games,false,true,false);
+        assertSame(original,activity.current());
+        assertSame(card,activity.home.covers.get(2));
+        activity.applyScan(ticket,new ArrayList<>(),new HashSet<>(),false,true,false);
+        assertSame("obsolete ticket",original,activity.current());
     }
     @After public void closeActivity(){
         if(owner!=null)owner.pause().stop().destroy();

@@ -61,3 +61,9 @@ gradle -I checks/robolectric/touch.gradle :app:testDebugUnitTest --tests 'app.la
 ```
 
 A execução local via JUnitCore 4.13.2 e Robolectric 4.14.1 usa as APIs 29, 32, 33, 34 e 35. Os testes de JVM e os testes instrumentados nos emuladores são contagens distintas.
+
+### Atualizações da biblioteca durante um gesto
+
+Em a4b8107 o rastreamento das APIs 29, 30 e 31 registrou a remoção da fileira durante o teste e o retorno ao cartão de jogo. A aplicação de uma leitura da biblioteca agora aguarda a soltura e o encaixe. A lista de jogos e os cartões são atualizados juntos. Uma notificação de outro aplicativo que deixa os jogos visíveis inalterados não deve recriar a fileira.
+
+No teste instrumentado, a mudança de direção também solicita uma leitura de pacotes durante o gesto. Em TouchRailTest.packageRefreshDuringDrag, um jogo novo chega com o dedo apoiado. O teste confere se o cartão Biblioteca continua selecionado mesmo quando seu índice muda, se a próxima leitura idêntica preserva a instância da capa e se uma resposta antiga é descartada.

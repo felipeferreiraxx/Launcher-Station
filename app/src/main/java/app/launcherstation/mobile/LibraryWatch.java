@@ -9,10 +9,13 @@ final class LibraryWatch extends LauncherApps.Callback {
     private final MainActivity host;
     private final LauncherApps apps;
     private final Runnable refresh;
-    private boolean active;
+    private boolean active,visibleChange;
     LibraryWatch(MainActivity h){
         host=h;apps=h.getSystemService(LauncherApps.class);
-        refresh=()->{if(active&&!host.isDestroyed())host.scan();};
+        refresh=()->{
+            if(active&&!host.isDestroyed())host.scanPackages(visibleChange);
+            visibleChange=false;
+        };
     }
     void start(){
         if(apps==null||active)return;
@@ -21,6 +24,7 @@ final class LibraryWatch extends LauncherApps.Callback {
     }
     void stop(){
         host.window.removeCallbacks(refresh);
+        visibleChange=false;
         if(!active)return;
         active=false;
         try{apps.unregisterCallback(this);}catch(RuntimeException ignored){}
@@ -28,6 +32,7 @@ final class LibraryWatch extends LauncherApps.Callback {
     private void changed(UserHandle user,String... ids){
         if(!active||!Process.myUserHandle().equals(user))return;
         for(String id:ids){
+            for(MainActivity.Entry e:host.games)if(id.equals(e.id)){visibleChange=true;break;}
             host.art.covers.remove(id);host.scenery.remove(id);
             if(host.lastScene.equals(id))host.changeScene(null,false);
         }

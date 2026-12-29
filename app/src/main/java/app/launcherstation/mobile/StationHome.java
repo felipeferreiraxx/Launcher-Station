@@ -160,7 +160,11 @@ final class StationHome extends FrameLayout {
         icon(this,R.drawable.ic_gear,"Configurações",right-u(152),y,bar,u(20),false,h::settings);
         icon(this,R.drawable.ic_search,"Pesquisar jogos",right-u(194),y,bar,u(20),false,()->h.lookup(false));
     }
-    void refresh(){
+    boolean hasRail(){return track!=null&&!pending&&prev>=0&&prev<covers.size();}
+    boolean railBusy(){return track!=null&&(track.moving()||(shift!=null&&shift.isRunning()));}
+    Tool selectedTool(){return hasRail()?Rail.tool(prev,h.games.size()):null;}
+    void refresh(){refresh(null);}
+    void refresh(Tool shortcut){
         if(w<=0){pending=true;return;}
         if(shift!=null)shift.cancel();
         if(track!=null)track.dispose();
@@ -182,7 +186,8 @@ final class StationHome extends FrameLayout {
                 status.setGravity(Gravity.CENTER);put(this,status,0,ht/2-u(20),w,u(40));
             }else{
                 buildRail();put(this,feature,0,0,-1,-1);feature.setClickable(false);
-                updateSelection(false);
+                if(shortcut==null)updateSelection(false);
+                else showSelection(Rail.position(shortcut,h.games.size()),false);
             }
         }else{shelf();bottom();}
     }
@@ -390,7 +395,7 @@ final class StationHome extends FrameLayout {
         // A ring can be aligned before the profile transition or a relayout finishes.
         return !pending&&isAttachedToWindow()&&isShown()&&getAlpha()>=.999f&&Math.abs(getScaleX()-1)<.001f&&
             Math.abs(getTranslationY())<.5f&&!isLayoutRequested()&&track!=null&&track.isLaidOut()&&
-            !track.moving()&&(shift==null||!shift.isRunning())&&
+            !railBusy()&&
             track.getScrollX()==Rail.scroll(prev,small+gap)&&ringAligned();
     }
     boolean focusedOnGames(){return h.getCurrentFocus()==null||covers.contains(h.getCurrentFocus());}

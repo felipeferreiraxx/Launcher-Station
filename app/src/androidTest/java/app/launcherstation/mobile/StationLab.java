@@ -138,6 +138,14 @@ public final class StationLab extends Instrumentation {
             int[] point=new int[2],plan=new int[4];
             RailView[] source=new RailView[1];
             StringBuilder trace=new StringBuilder();
+            View.OnAttachStateChangeListener observer=new View.OnAttachStateChangeListener(){
+                public void onViewAttachedToWindow(View v){}
+                public void onViewDetachedFromWindow(View v){
+                    for(StackTraceElement frame:Thread.currentThread().getStackTrace())
+                        if(frame.getClassName().startsWith("app.launcherstation.mobile."))
+                            trace.append(" detachedBy=").append(frame.getMethodName()).append('#').append(frame.getLineNumber());
+                }
+            };
 
             ui(()->{
                 ArrayList<FrameLayout> cards=a.home.covers;
@@ -145,6 +153,7 @@ public final class StationLab extends Instrumentation {
                 View small=cards.get(at==0?1:0);
                 RailView rail=(RailView)small.getParent().getParent();
                 source[0]=rail;
+                rail.addOnAttachStateChangeListener(observer);
                 rail.getLocationOnScreen(point);
                 trace.append(" origin=").append(point[0]).append(",").append(point[1])
                     .append(" width=").append(rail.getWidth()).append(" scroll=").append(rail.getScrollX());
@@ -168,7 +177,10 @@ public final class StationLab extends Instrumentation {
             float dy=mode==3?slop*3:0;
             long down=SystemClock.uptimeMillis();
             finger(down,MotionEvent.ACTION_DOWN,x,y);
-            ui(()->trace.append(" down=").append(source[0].moving()));
+            ui(()->{
+                trace.append(" down=").append(source[0].moving());
+                if(mode==4)a.scanPackages(false);
+            });
             for(int j=1;j<=8;j++){
                 float fraction=mode==4?Math.min(j,8-j)/4f:j/8f;
                 SystemClock.sleep(18);
@@ -183,6 +195,7 @@ public final class StationLab extends Instrumentation {
             float dxForLog=dx;
             String label="gesture="+k+" start="+at+" expected="+next+" stride="+step;
             ui(()->{
+                source[0].removeOnAttachStateChangeListener(observer);
                 source[0].setOnTouchListener(null);
                 line(label+trace+" attached="+source[0].isAttachedToWindow()+" x="+x+" y="+y+
                     " dx="+dxForLog+" ended="+source[0].getScrollX()+" focus="+a.hasWindowFocus());

@@ -271,7 +271,9 @@ public final class MainActivity extends Activity {
         if(releaseBack!=null){releaseBack.run();releaseBack=null;}
         input.release();revision++;sceneTicket++; images.shutdownNow();worker.shutdownNow(); sounds.release(); super.onDestroy();
     }
-    void scan(){
+    void scan(){scan(false,false);}
+    void scanPackages(boolean visibleChange){scan(true,visibleChange);}
+    private void scan(boolean packages,boolean visibleChange){
         final int ticket=++revision;
         worker.execute(()->{
             List<Entry> results=new ArrayList<>();
@@ -297,13 +299,41 @@ public final class MainActivity extends Activity {
             } catch (RuntimeException ex){error=true;}
             try{imports.collect(results);}catch(RuntimeException ex){error=true;}
             boolean failed=error;
-            runOnUiThread(()->{
-                if(ticket!=revision || isDestroyed())return;
-                loaded=true; scanFailed=failed;
-                if(!failed){classified.clear(); classified.addAll(found);all.clear(); all.addAll(results);}
-                filter(); render();if(hub!=null)hub.loaded();
-            });
+            runOnUiThread(()->applyScan(ticket,results,found,failed,packages,visibleChange));
         });
+    }
+    void applyScan(int ticket,List<Entry> results,Set<String> found,boolean failed,
+                   boolean packages,boolean visibleChange){
+        if(ticket!=revision||isDestroyed())return;
+        // Replacing the attached scroll view sends ACTION_CANCEL to a live drag.
+        // Defer the model and the view together, and discard superseded scans.
+        if(atHome()&&home.railBusy()){
+            window.postDelayed(()->applyScan(ticket,results,found,failed,packages,visibleChange),64);
+            return;
+        }
+        boolean background=packages&&loaded&&atHome()&&home.hasRail();
+        Rail.Tool shortcut=background?home.selectedTool():null;
+        boolean keep=background&&!visibleChange&&!failed&&!scanFailed;
+        List<Entry> before=keep?new ArrayList<>(games):null;
+        loaded=true;scanFailed=failed;
+        if(!failed){
+            if(keep){
+                // The play button and artwork callbacks refer to the original Entry.
+                Map<String,Entry> visible=new HashMap<>();
+                for(Entry e:before)visible.put(e.id,e);
+                for(int i=0;i<results.size();i++){
+                    Entry item=results.get(i),old=visible.get(item.id);
+                    if(old!=null&&old.title.equals(item.title)&&Objects.equals(old.component,item.component))
+                        results.set(i,old);
+                }
+            }
+            classified.clear();classified.addAll(found);
+            all.clear();all.addAll(results);
+        }
+        filter();
+        if(keep&&games.equals(before))return;
+        render(shortcut);
+        if(hub!=null)hub.loaded();
     }
     final Set<String> classified=new HashSet<>();
     void filter(){
@@ -383,9 +413,10 @@ public final class MainActivity extends Activity {
         LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(-2,-2);
         p.setMargins(dp(4),dp(4),dp(4),dp(4));parent.addView(b,p); return b;
     }
-    void render(){
+    void render(){render(null);}
+    private void render(Rail.Tool shortcut){
         updateBack();ambience.refresh();dim.setBackgroundColor(new int[]{0,0x32000717,0x66000717}[option(DIM)]);
-        home.refresh();
+        home.refresh(shortcut);
     }
     void restyle(){
         sceneTicket++;lastScene="";fade.animate().cancel();fade.setImageDrawable(null);
