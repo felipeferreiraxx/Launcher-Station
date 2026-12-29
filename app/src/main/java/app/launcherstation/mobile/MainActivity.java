@@ -311,9 +311,10 @@ public final class MainActivity extends Activity {
             window.postDelayed(()->applyScan(ticket,results,found,failed,packages,visibleChange),64);
             return;
         }
-        boolean background=packages&&loaded&&atHome()&&home.hasRail();
-        Rail.Tool shortcut=background?home.selectedTool():null;
-        boolean keep=background&&!visibleChange&&!failed&&!scanFailed;
+        // Resume and manual refresh can finish after a swipe, just like a package callback.
+        boolean showing=loaded&&atHome()&&home.hasRail();
+        Rail.Tool shortcut=showing?home.shortcutForScan():null;
+        boolean keep=packages&&showing&&!visibleChange&&!failed&&!scanFailed;
         List<Entry> before=keep?new ArrayList<>(games):null;
         loaded=true;scanFailed=failed;
         if(!failed){

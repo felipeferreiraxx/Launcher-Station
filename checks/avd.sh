@@ -18,7 +18,7 @@ esac
 test -w /dev/kvm
 # Select the GLES backend independently of guest display dimensions.
 case "$api" in
-  34|35|36) default_gpu=swangle ;;
+  33|34|35|36) default_gpu=swangle ;;
   *) default_gpu=swiftshader ;;
 esac
 gpu=${STATION_GPU:-$default_gpu}

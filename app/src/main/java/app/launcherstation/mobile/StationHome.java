@@ -45,6 +45,7 @@ final class StationHome extends FrameLayout {
     private LinearLayout caption;
     private TextView currentLabel;
     private int drawToken,selectionRevision;
+    private String gameAtSelection;
     private TextView play;
     StationHome(MainActivity a){
         super(a);h=a;feature=new FrameLayout(a);
@@ -163,6 +164,8 @@ final class StationHome extends FrameLayout {
     boolean hasRail(){return track!=null&&!pending&&prev>=0&&prev<covers.size();}
     boolean railBusy(){return track!=null&&(track.moving()||(shift!=null&&shift.isRunning()));}
     Tool selectedTool(){return hasRail()?Rail.tool(prev,h.games.size()):null;}
+    // A file picker can request a specific game before the next scan completes.
+    Tool shortcutForScan(){return h.selected.equals(gameAtSelection)?selectedTool():null;}
     void refresh(){refresh(null);}
     void refresh(Tool shortcut){
         if(w<=0){pending=true;return;}
@@ -423,7 +426,7 @@ final class StationHome extends FrameLayout {
         Entry e=game<0?null:h.games.get(game);
         Tool tool=Rail.tool(at,h.games.size());
         if(shift!=null&&shift.isRunning())shift.end();
-        int old=prev;prev=at;
+        int old=prev;prev=at;gameAtSelection=h.selected;
         boolean motion=animate&&h.option(REDUCE)==0&&ValueAnimator.areAnimatorsEnabled();
         for(int i=old<0?0:Math.min(old,at);i<=(old<0?covers.size()-1:Math.max(old,at));i++){
             FrameLayout cell=covers.get(i);

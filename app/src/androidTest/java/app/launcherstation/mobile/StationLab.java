@@ -155,7 +155,7 @@ public final class StationLab extends Instrumentation {
                 source[0]=rail;
                 rail.addOnAttachStateChangeListener(observer);
                 rail.getLocationOnScreen(point);
-                trace.append(" origin=").append(point[0]).append(",").append(point[1])
+                trace.append(" games=").append(a.games.size()).append(" tool=").append(a.home.selectedTool()).append(" origin=").append(point[0]).append(",").append(point[1])
                     .append(" width=").append(rail.getWidth()).append(" scroll=").append(rail.getScrollX());
                 rail.setOnTouchListener((view,event)->{
                     trace.append(' ').append(event.getActionMasked()).append('@')
@@ -180,6 +180,7 @@ public final class StationLab extends Instrumentation {
             ui(()->{
                 trace.append(" down=").append(source[0].moving());
                 if(mode==4)a.scanPackages(false);
+                if(mode==1)a.scan();
             });
             for(int j=1;j<=8;j++){
                 float fraction=mode==4?Math.min(j,8-j)/4f:j/8f;
@@ -198,7 +199,8 @@ public final class StationLab extends Instrumentation {
                 source[0].removeOnAttachStateChangeListener(observer);
                 source[0].setOnTouchListener(null);
                 line(label+trace+" attached="+source[0].isAttachedToWindow()+" x="+x+" y="+y+
-                    " dx="+dxForLog+" ended="+source[0].getScrollX()+" focus="+a.hasWindowFocus());
+                    " dx="+dxForLog+" ended="+source[0].getScrollX()+" focus="+a.hasWindowFocus()+
+                    " gamesNow="+a.games.size()+" toolNow="+a.home.selectedTool());
                 check(a.atHome(),"left home "+label);
                 check(selected(a.home.covers)==next,label+" actual="+selected(a.home.covers));
             });

@@ -67,3 +67,7 @@ A execução local via JUnitCore 4.13.2 e Robolectric 4.14.1 usa as APIs 29, 32,
 Em a4b8107 o rastreamento das APIs 29, 30 e 31 registrou a remoção da fileira durante o teste e o retorno ao cartão de jogo. A aplicação de uma leitura da biblioteca agora aguarda a soltura e o encaixe. A lista de jogos e os cartões são atualizados juntos. Uma notificação de outro aplicativo que deixa os jogos visíveis inalterados não deve recriar a fileira.
 
 No teste instrumentado, a mudança de direção também solicita uma leitura de pacotes durante o gesto. Em TouchRailTest.packageRefreshDuringDrag, um jogo novo chega com o dedo apoiado. O teste confere se o cartão Biblioteca continua selecionado mesmo quando seu índice muda, se a próxima leitura idêntica preserva a instância da capa e se uma resposta antiga é descartada.
+
+Na revisão b3d6e04, a API 31 completou o deslocamento de 147 para 294 pixels. A leitura adiada da biblioteca reconstruiu a fileira após a soltura e a seleção voltou ao índice 2. Leituras completas agora também preservam o atalho selecionado. Uma importação com destino explícito continua selecionando o novo jogo. O teste instrumentado solicita uma leitura completa no arrasto de dois cartões. Os testes de JVM conferem os dois destinos após a leitura.
+
+Na mesma rodada, o processo do emulador da API 33 encerrou com falha de segmentação no host. O padrão dessa imagem agora usa ANGLE (swangle), como nas APIs 34 a 36, mantendo a resolução e as mesmas verificações.

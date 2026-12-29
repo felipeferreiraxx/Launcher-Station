@@ -231,6 +231,21 @@ public class TouchRailTest {
         assertSame(card,activity.home.covers.get(2));
         activity.applyScan(ticket,new ArrayList<>(),new HashSet<>(),false,true,false);
         assertSame("obsolete ticket",original,activity.current());
+        // A full rescan must preserve the shortcut even when the game still exists.
+        activity.applyScan(++activity.revision,entries,games,false,false,false);
+        tick(800);
+        assertEquals(Rail.Tool.LIBRARY,activity.home.selectedTool());
+        assertTrue(activity.home.railSettled());
+        // An explicit import, by contrast, selects the newly requested game.
+        String added="local.synthetic.imported";
+        entries.add(new MainActivity.Entry(added,"Added",new ComponentName(added,added+".Main")));
+        games.add(added);
+        activity.selected=added;
+        activity.applyScan(++activity.revision,entries,games,false,false,false);
+        tick(800);
+        assertEquals(added,activity.current().id);
+        assertEquals(Rail.position(activity.games.indexOf(activity.current())),selected());
+        assertTrue(activity.home.railSettled());
     }
     @After public void closeActivity(){
         if(owner!=null)owner.pause().stop().destroy();
