@@ -9,6 +9,6 @@ out="app/build/reports/station/$ANDROID_SERIAL"
 mkdir -p "$out"
 adb install -r app/build/outputs/apk/debug/app-debug.apk
 adb install -r app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk
-adb shell am instrument -w -r -e matrix "${MATRIX:-no}" -e typing "${TYPING:-0}" -e screens "${SCREENS:-no}" -e soak "${SOAK:-0}" -e presses "${PRESSES:-40}" app.launcherstation.mobile.test/app.launcherstation.mobile.StationLab | tee "$out/device.txt"
+adb shell am instrument -w -r -e stress "${STRESS:-no}" -e matrix "${MATRIX:-no}" -e typing "${TYPING:-0}" -e screens "${SCREENS:-no}" -e soak "${SOAK:-0}" -e presses "${PRESSES:-40}" app.launcherstation.mobile.test/app.launcherstation.mobile.StationLab | tee "$out/device.txt"
 grep -q STATION_PASS "$out/device.txt"
 ! grep -qE 'STATION_FAIL|Process crashed|INSTRUMENTATION_FAILED' "$out/device.txt"

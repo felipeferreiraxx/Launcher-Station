@@ -14,7 +14,7 @@ public final class RailDragTest {
         int cases=0;
         for(int stride:new int[]{61,73,98,117,146,175,195,234,293,350}){
             int slop=Math.max(4,stride/8);
-            for(int i=0;i<2500;i++){
+            for(int i=0;i<10000;i++){
                 int n=8+seed.nextInt(120),start=seed.nextInt(n);
                 int at=Rail.scroll(start,stride),max=Rail.scroll(n-1,stride);
                 int sign=(i%2==0)?1:-1;

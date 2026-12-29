@@ -26,6 +26,7 @@ jobs:
       - name: Android real no emulador
         env:
           PRESSES: 7400
+          STRESS: "yes"
           MATRIX: "yes"
           TYPING: 1500
           SOAK: "0"

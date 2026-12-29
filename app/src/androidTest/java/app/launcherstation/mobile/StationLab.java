@@ -47,7 +47,7 @@ public final class StationLab extends Instrumentation {
         int[] deltas={-10001,-5000,-509,-100,-13,-8,-3,-2,-1,0,1,2,3,9,36,5000,10001};
         for(int count:sizes)for(int delta:deltas){
             int n=Rail.size(count);
-            for(int step=0;step<160;step++){
+            for(int step=0;step<300;step++){
                 int i=(step*113)%n,actual=Rail.advance(i,delta,count);
                 check(actual==((i+delta)%n+n)%n,"rail "+count+"/"+delta+"/"+i);
                 int game=Rail.game(actual,count);
@@ -266,7 +266,7 @@ public final class StationLab extends Instrumentation {
                 cells.get(index).requestFocusFromTouch();
                 for(int i=0;i<amount;i++){
                     int d=(keys/37%2)==0?1:-1;
-                    press(d>0?KEYCODE_DPAD_RIGHT:KEYCODE_DPAD_LEFT,keys%4==0?InputDevice.SOURCE_KEYBOARD:InputDevice.SOURCE_GAMEPAD);
+                    press(d>0?KEYCODE_DPAD_RIGHT:KEYCODE_DPAD_LEFT,keys%5<2?InputDevice.SOURCE_KEYBOARD:InputDevice.SOURCE_GAMEPAD);
                     index=Math.floorMod(index+d,cells.size());
                     check(selected(cells)==index,"focus "+keys);
                 }
@@ -274,6 +274,7 @@ public final class StationLab extends Instrumentation {
             if((offset+amount)%400==0)until(()->a.home.ringAligned(),"mid-run selector");
             if((offset+amount)%200==0)line("UI • rail presses="+(offset+amount));
         }
+        line("UI • control="+(target/5*3)+" keyboard="+(target/5*2)+" rail input pairs for complete groups of 5");
         if("yes".equals(args.getString("matrix"))){
             for(int i=0;i<10;i++){
                 int direction=(i%2==0?1:-1);
@@ -343,7 +344,7 @@ public final class StationLab extends Instrumentation {
         if(!("https://"+MediaFixture.HOST).equals(a.getString(R.string.station_catalog_origin)))return;
         MediaFixture fixture=new MediaFixture();
         fixture.install();
-        java.io.File folder=new java.io.File(a.getNoBackupFilesDir(),"psp-"+a.players.active);
+        java.io.File folder=new java.io.File(a.getNoBackupFilesDir(),"psp-"+a.players.storage());
         check(folder.isDirectory()||folder.mkdirs(),"test directory");
         java.io.File part=new java.io.File(folder,MediaFixture.ID+"-"+fixture.sha+".part");
         try(java.io.FileOutputStream out=new java.io.FileOutputStream(part)){
@@ -388,7 +389,7 @@ public final class StationLab extends Instrumentation {
             check(key.equals(new PspDisc(in.getChannel(),"pad.iso").id),"diagnostic id");
         }
         check(!a.prefs.contains("doc."+key),"diagnostic already exists");
-        java.io.File folder=new java.io.File(a.getNoBackupFilesDir(),"psp-"+a.players.active);
+        java.io.File folder=new java.io.File(a.getNoBackupFilesDir(),"psp-"+a.players.storage());
         check(folder.isDirectory()||folder.mkdirs(),"diagnostic directory");
         String filename=UUID.randomUUID()+".iso";
         java.io.File dest=new java.io.File(folder,filename);
@@ -462,6 +463,91 @@ public final class StationLab extends Instrumentation {
         if(v instanceof ViewGroup g)for(int i=0;i<g.getChildCount();i++){View child=find(g.getChildAt(i),type);if(child!=null)return child;}
         return null;
     }
+    private void profiles(){
+        SharedPreferences preferences=getTargetContext().getSharedPreferences("station-lab-only",0);
+        preferences.edit().clear().apply();
+        HashSet<Integer> seen=new HashSet<>();
+        for(int k=0;k<150;k++){
+            Players u=new Players(preferences);
+            check(u.count()==1&&u.active==0,"profile leftover "+k);
+            check(u.save(1,"Extra "+k,k%5).isEmpty(),"new profile");
+            check(u.save(2,"Colega "+k,(k+1)%5).isEmpty(),"second profile");
+            int before=u.storage(1),id=u.storage(2);
+            check(before!=id&&seen.add(before)&&seen.add(id),"permanent IDs");
+            check(u.activate(2),"activation");
+            u=new Players(preferences);
+            check(u.active==2&&u.save(2,"Teste "+k,1).isEmpty(),"edit");
+            check(!u.save(1,"TESTE "+k,4).isEmpty(),"duplicate");
+            check(u.remove(1),"remove first");
+            u=new Players(preferences);
+            check(u.active==1&&u.storage()==id&&u.name(1).equals("Teste "+k),"preserve slot");
+            check(u.addGuest(),"new guest");
+            u=new Players(preferences);
+            check(u.isGuest()&&seen.add(u.storage())&&u.remove(u.active),"end guest");
+            u=new Players(preferences);
+            check(!u.isGuest()&&u.storage()==id&&u.remove(1),"recover original");
+        }
+        preferences.edit().clear().apply();
+        line("ANDROID preferences • 150 profile scenarios and temporary sessions verified");
+    }
+    private void stress(){
+        profiles();
+        ui(()->{
+            a.controls.put("",InputRules.Option.REDUCE,1);
+            a.controls.put("",InputRules.Option.WHEEL_SPEED,2);
+            a.home.refresh(Rail.Tool.LIBRARY);
+        });
+        until(()->a.atHome()&&a.hasWindowFocus()&&a.home.railSettled(),"stress alignment");
+        for(int b=0;b<150;b++){
+            ui(()->{
+                ArrayList<FrameLayout> cells=a.home.covers;
+                View small=cells.get(0);
+                RailView rv=(RailView)small.getParent().getParent();
+                int step=small.getWidth()+((LinearLayout.LayoutParams)small.getLayoutParams()).rightMargin;
+                float x=rv.getWidth()/2f,y=rv.getHeight()/2f;
+                int slop=ViewConfiguration.get(a).getScaledTouchSlop();
+                for(int j=0;j<10;j++){
+                    int before=selected(cells),direction=j%2==0?1:-1;
+                    float target=x-direction*(step+slop);
+                    long t=SystemClock.uptimeMillis()-130;
+                    for(int i=0;i<4;i++){
+                        MotionEvent m=MotionEvent.obtain(t,t+(i==3?130:i*16),i==0?MotionEvent.ACTION_DOWN:
+                            i==3?MotionEvent.ACTION_UP:MotionEvent.ACTION_MOVE,i==0?x:i==1?(x+target)/2:target,y,0);
+                        m.setSource(InputDevice.SOURCE_TOUCHSCREEN);
+                        try{rv.dispatchTouchEvent(m);}finally{m.recycle();}
+                    }
+                    check(selected(cells)==before+direction,"finger step "+before+" -> "+selected(cells));
+                }
+            });
+            SystemClock.sleep(14);
+            if((b+1)%30==0)line("UI • touch drag sequences="+(b+1)*10);
+        }
+        until(()->a.home.railSettled(),"drag settled");
+        for(int j=0;j<1500;j++){
+            int direction=j%2==0?1:-1;
+            SystemClock.sleep(107);
+            ui(()->{
+                int before=selected(a.home.covers);
+                MotionEvent.PointerProperties p=new MotionEvent.PointerProperties();
+                p.id=0;p.toolType=MotionEvent.TOOL_TYPE_MOUSE;
+                MotionEvent.PointerCoords xy=new MotionEvent.PointerCoords();
+                xy.setAxisValue(MotionEvent.AXIS_VSCROLL,-direction);
+                long t=SystemClock.uptimeMillis();
+                MotionEvent m=MotionEvent.obtain(t,t,MotionEvent.ACTION_SCROLL,1,
+                    new MotionEvent.PointerProperties[]{p},new MotionEvent.PointerCoords[]{xy},0,0,1f,1f,-1,0,InputDevice.SOURCE_MOUSE,0);
+                try{check(a.dispatchGenericMotionEvent(m),"wheel dispatch");}finally{m.recycle();}
+                check(selected(a.home.covers)==before+direction,"wheel step");
+            });
+            if((j+1)%250==0)line("UI • additional wheel steps="+(j+1));
+        }
+        ui(()->a.controls.put("",InputRules.Option.WHEEL_SPEED,1));
+        for(int i=1;i<=142;i++){
+            gameCycle();
+            if(i%20==0)line("UI • additional fixture cycles="+i);
+        }
+        ui(()->a.controls.put("",InputRules.Option.REDUCE,0));
+        line("UI • verified device totals: 143 launches with return, 1500 drag sequences, 1510 wheel steps");
+    }
     private void photo(String label,long delay){
         SystemClock.sleep(delay);
         android.graphics.Bitmap picture=getUiAutomation().takeScreenshot();
@@ -523,7 +609,7 @@ public final class StationLab extends Instrumentation {
                 tour();b.putString("stream","STATION_TOUR_PASS\n");finish(Activity.RESULT_OK,b);return;
             }
             if("yes".equals(args.getString("longrun")))startHome();
-            else{rules();screen();if("yes".equals(args.getString("pad")))pad();else{gameCycle();mediaTest();}}
+            else{rules();screen();if("yes".equals(args.getString("pad")))pad();else{gameCycle();mediaTest();if("yes".equals(args.getString("stress")))stress();}}
             long end=SystemClock.elapsedRealtime()+1000L*Integer.parseInt(args.getString("soak","0"));
             int loops=0;
             while(SystemClock.elapsedRealtime()<end){

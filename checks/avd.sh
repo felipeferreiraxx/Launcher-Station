@@ -95,9 +95,14 @@ assert [h,w]==list(map(int,sys.argv[2].split('x')))
 PYTHON
 done
 adb logcat -b events -d -s am_anr am_crash > "$out/events.log"
-grep -F "installed game detected" "$out/device.txt"
+grep -Fm1 "installed game detected" "$out/device.txt"
 grep -F "synthetic catalog" "$out/device.txt"
-if [[ "${SOAK:-0}" == 0 ]]; then
+adb shell dumpsys gfxinfo app.launcherstation.mobile framestats > "$out/graphics.log"
+adb shell dumpsys meminfo app.launcherstation.mobile > "$out/memory.log"
+if [[ "${STRESS:-no}" == yes ]]; then
+  grep -F "143 launches with return" "$out/device.txt"
+  test "$(grep -c 'installed game detected' "$out/device.txt")" = 143
+elif [[ "${SOAK:-0}" == 0 ]]; then
   adb logcat -d -s StationFixture | tee "$out/game-cycle.txt"
   test "$(grep -c 'fixture created' "$out/game-cycle.txt")" = 1
 fi
