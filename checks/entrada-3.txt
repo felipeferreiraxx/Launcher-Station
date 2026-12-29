@@ -1,1 +1,1 @@
-Verificar toque e teclado no piloto de c53ce030
+3.0.1 • Rodada em três versões com imagem do perfil antes do primeiro comando e validação separada da abertura.

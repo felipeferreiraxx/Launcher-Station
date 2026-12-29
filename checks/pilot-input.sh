@@ -27,10 +27,16 @@ save_view(){
     adb exec-out cat /sdcard/tree.xml > "$out/$name.xml"
   fi
 }
-for mode in center enter button; do
+# Record what was actually visible before sending each key, including first run.
+# A press during the intro intentionally dismisses it without entering a profile.
+for mode in center enter button dpad; do
   open_app
+  save_view "before-$mode"
+  grep -q 'Quem está jogando' "$out/before-$mode.xml"
+  adb shell dumpsys window | grep -E 'mCurrentFocus|mInTouchMode' > "$out/pre-$mode.log" || true
   case $mode in
     center) adb shell input keyevent 23 ;;
+    dpad) adb shell input dpad keyevent 23 ;;
     enter) adb shell input keyboard keyevent 66 ;;
     button) adb shell input gamepad keyevent 96 ;;
   esac
@@ -42,6 +48,13 @@ for mode in center enter button; do
     save_view "$mode-repeat"
   fi
 done
+# Exercise a skip separately, without sending any confirmation to the new page.
+adb shell am force-stop "$pkg"
+adb shell am start -W -n "$activity"
+adb shell input gamepad keyevent 96
+sleep 5
+save_view skipped
+grep -Fq 'Quem está jogando' "$out/skipped.xml"
 adb shell am force-stop "$pkg"
 capture=0
 if [[ "$api" == 29 ]]; then
@@ -103,7 +116,7 @@ for file in "$out"/*.xml;do
   echo "$(basename "$file")"
   grep -Eo 'text="[^"]+"' "$file" | head -6 || true
 done
-for probe in center enter button;do
+for probe in center enter button dpad;do
   grep -Fq 'Jogos' "$out/$probe.xml"
 done
 grep -Fq 'Projeto Grau 2' "$out/store.xml"
