@@ -64,7 +64,7 @@ final class ConsoleMenu {
         if(bottom)w.addFlags(WindowManager.LayoutParams.FLAG_FULLSCREEN);
         w.setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE);
         dialog.setOnCancelListener(d->a.tone(a.backSound));
-        dialog.setOnDismissListener(d->{a.input.release();if(a.dialog==dialog)a.dialog=null;});
+        dialog.setOnDismissListener(d->{a.input.release();if(a.dialog==dialog)a.dialog=null;if(catalogObserver!=null)a.room.catalog.unlisten(catalogObserver);});
         dialog.setOnKeyListener((d,code,k)->{
             if(ProfileKeys.route(a,frame,k))return true;
             code=AccessoryInput.normalize(code);
@@ -207,6 +207,7 @@ final class ConsoleMenu {
         }
         show(true);
     }
+    private Runnable catalogObserver;
     void lookup(boolean add){
         heading(add?"Adicionar jogo":"Pesquisar jogos");
         EditText search=new EditText(a);
@@ -219,8 +220,9 @@ final class ConsoleMenu {
         ListView list=new ListView(a);list.setDivider(null);
         int height=Math.max(96,Math.min(306,a.getResources().getConfiguration().screenHeightDp-162));
         body.addView(list,new LinearLayout.LayoutParams(-1,dp(height)));
-        ArrayList<Entry> data=new ArrayList<>(add?a.all:a.games);
-        if(add)data.removeIf(e->e.component==null);
+        StationCatalog catalog=a.room.catalog;
+        ArrayList<StationCatalog.Item> online=new ArrayList<>();
+        HashMap<String,String> index=new HashMap<>();
         ArrayList<Entry> visible=new ArrayList<>();
         ArrayAdapter<String> adapter=new ArrayAdapter<String>(a,android.R.layout.simple_list_item_1,new ArrayList<>()){
             @Override public View getView(int i,View recycled,ViewGroup parent){
@@ -232,12 +234,24 @@ final class ConsoleMenu {
         list.setAdapter(adapter);
         Runnable filter=()->{
             visible.clear();adapter.setNotifyOnChange(false);adapter.clear();
+            online.clear();
             String key=search.getText().toString().trim().toLowerCase(Locale.ROOT);
-            for(Entry e:data)if(e.title.toLowerCase(Locale.ROOT).contains(key)||(add&&e.id.contains(key))){
-                visible.add(e);
-                adapter.add(e.title+(add?"   ·   "+(e.component==null?"Arquivo local":e.id):""));
+            String[] words=CatalogIndex.clean(key).split(" ");
+            for(Entry e:add?a.all:a.games){
+                if(add&&e.component==null)continue;
+                if(CatalogIndex.matches(index.computeIfAbsent(e.id,id->CatalogIndex.index(e.title,"")),words)||(add&&e.id.contains(key))){
+                    visible.add(e);
+                    adapter.add(e.title+(add?"   ·   "+e.id:""));
+                }
             }
-            if(visible.isEmpty())adapter.add("Nenhum resultado");
+            if(!add&&catalog.allowed()){
+                for(StationCatalog.Item t:catalog.items()){
+                    if(catalog.installed(t)||!CatalogIndex.matches(t.index,words))continue;
+                    online.add(t);
+                    adapter.add(t.title+"   ·   "+t.platform+"   ·   "+((t.size+1048575)/1048576)+" MiB   ·   "+catalog.action(t));
+                }
+                if(online.isEmpty()&&visible.isEmpty())adapter.add(catalog.unavailable()?catalog.status():"Nenhum resultado");
+            }else if(visible.isEmpty())adapter.add("Nenhum resultado");
             adapter.notifyDataSetChanged();
         };
         search.addTextChangedListener(new TextWatcher(){
@@ -247,7 +261,14 @@ final class ConsoleMenu {
         });
         filter.run();
         list.setOnItemClickListener((parent,v,i,id)->{
-            if(i>=visible.size())return;
+            if(i>=visible.size()){
+                int pos=i-visible.size();
+                if(pos<online.size()&&pos>=0){
+                    StationCatalog.Item item=online.get(pos);
+                    dialog.dismiss();a.tone(a.click);catalog.select(item);
+                }
+                return;
+            }
             Entry e=visible.get(i);
             if(a.byId(e.id)==null){dialog.dismiss();a.tip("Este item saiu da biblioteca.");a.scan();return;}
             a.prefs.edit().putString("last",e.id).apply();
@@ -256,6 +277,7 @@ final class ConsoleMenu {
             a.selected=e.id;a.libraryFilter=0;a.tab(0);
         });
         show(false);
+        if(!add&&catalog.allowed()){catalogObserver=filter;catalog.listen(filter);}
         dialog.getWindow().setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_STATE_ALWAYS_HIDDEN|WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE);
         search.post(()->{if(dialog.isShowing()&&a.editor==null)search.requestFocusFromTouch();});
     }

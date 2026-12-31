@@ -17,7 +17,7 @@ final class StationCatalog {
     private volatile boolean paused;
     private boolean busy,loading;
     private Item active;
-    private String message="Atualize a lista para consultar os títulos disponíveis.";
+    private String message="Buscando jogos…";
     private TextView progress;
     private int page;
     private boolean pendingRestore;
@@ -49,15 +49,18 @@ final class StationCatalog {
         saveQueue();
     }
     private static final java.util.concurrent.ExecutorService IO=java.util.concurrent.Executors.newSingleThreadExecutor();
-    private static final class Item {
+    static final class Item {
         final String id,title,platform,kind,sha,key;
         final long size;
+        final String index;
+        boolean same(Item other){return other!=null&&key.equals(other.key)&&sha.equals(other.sha)&&size==other.size&&kind.equals(other.kind);}
         Item(JSONObject j)throws JSONException{
             id=j.getString("id");platform=j.getString("platform");kind=j.getString("kind");
             sha=j.getString("digest");size=j.getLong("bytes");title=j.getString("title").trim();
             if(!id.matches("[0-9a-f]{32}")||!sha.matches("[0-9a-f]{64}")||title.isEmpty()||
                title.length()>160||title.matches(".*[\\p{Cc}\\p{Cf}].*")||!TransferRules.accepts(platform,kind,size))
                 throw new JSONException("Item inválido");
+            index=CatalogIndex.index(title,platform);
             key=(platform.equals("PSP")?"@file.psp.":"@file.ps2.iso.")+"store."+id;
         }
     }
@@ -72,37 +75,152 @@ final class StationCatalog {
         c.setInstanceFollowRedirects(false);c.setUseCaches(false);c.setConnectTimeout(9000);c.setReadTimeout(15000);
         c.setRequestProperty("Accept-Encoding","identity");return c;
     }
+    private static final java.util.concurrent.ExecutorService INDEX=java.util.concurrent.Executors.newSingleThreadExecutor();
+    private final android.os.Handler timer=new android.os.Handler(android.os.Looper.getMainLooper());
+    private final Runnable poll=()->fetch(false);
+    private boolean foreground,stopped,offline,ready;
+    private int failures;
+    private long requested=-1;
+    private String etag,previous;
+    private Runnable searchUpdate;
+    private final Map<String,Item> byKey=new HashMap<>();
+    boolean configured(){return TransferRules.origin(origin)&&TransferRules.origin(media);}
+    boolean allowed(){return configured()&&!a.access.limited();}
+    List<Item> items(){return Collections.unmodifiableList(titles);}
+    boolean installed(Item item){return a.prefs.contains("doc."+item.key);}
+    boolean unavailable(){return !ready||offline;}
+    String status(){
+        if(offline)return ready?"Sem conexão  ·  Última lista recebida":"Sem conexão  ·  Tentando novamente";
+        if(!ready)return "Buscando jogos…";
+        return titles.isEmpty()?"Nenhum jogo publicado":titles.size()==1?"1 jogo disponível":titles.size()+" jogos disponíveis";
+    }
+    private boolean watching(){
+        return searchUpdate!=null||(a.hub!=null?a.hub.section==9:a.page==1||a.page==2);
+    }
+    void resume(){
+        foreground=true;
+        fetch(true);
+    }
+    void pause(){
+        foreground=false;timer.removeCallbacks(poll);
+    }
+    void entered(){if(foreground)fetch(false);}
+    void listen(Runnable update){searchUpdate=update;entered();}
+    void unlisten(Runnable update){if(searchUpdate==update)searchUpdate=null;}
+    private void schedule(){
+        timer.removeCallbacks(poll);
+        if(foreground&&!stopped&&allowed())
+            timer.postDelayed(poll,CatalogIndex.nextDelay(watching(),failures));
+    }
     private void refresh(){
-        if(a.hub!=null&&a.hub.section==9&&!a.isDestroyed())a.hub.show(9);
+        if(a.hub!=null&&a.hub.section==9&&a.hub.parent==null&&!a.isDestroyed())a.hub.show(9);
+        if(a.home!=null)a.home.updateCatalog();
+        if(searchUpdate!=null)searchUpdate.run();
     }
     private boolean current(){
-        return !a.isDestroyed()&&!a.isFinishing()&&!a.switching&&a.players.storage()==new Players(a.getSharedPreferences("players",0)).storage();
+        return !stopped&&!a.isDestroyed()&&!a.isFinishing()&&!a.switching&&a.room.catalog==this
+            &&a.players.storage()==new Players(a.getSharedPreferences("players",0)).storage();
     }
-    private void fetch(){
-        if(loading||busy||active!=null)return;
-        loading=true;message="Consultando catálogo…";refresh();
-        IO.execute(()->{
-            List<Item> parsed=new ArrayList<>();String msg;boolean valid=false;
+    private void fetch(boolean manual){
+        if(!foreground||stopped||loading||!allowed())return;
+        if(!current()||a.userScreen!=null||a.arrival!=null){
+            timer.removeCallbacks(poll);timer.postDelayed(poll,1000);return;
+        }
+        if(!manual&&requested>=0&&SystemClock.elapsedRealtime()-requested<1200){
+            timer.removeCallbacks(poll);timer.postDelayed(poll,1300);return;
+        }
+        loading=true;requested=SystemClock.elapsedRealtime();
+        String validator=etag,last=previous;
+        INDEX.execute(()->{
+            List<Item> parsed=new ArrayList<>();
+            boolean valid=false;
+            String body=null,tag=null;
             try{
                 HttpsURLConnection c=open(origin+"/api/catalog");
                 try{
-                    if(c.getResponseCode()!=200)throw new IOException();
-                    try(InputStream in=c.getInputStream();ByteArrayOutputStream buf=new ByteArrayOutputStream()){
-                        byte[] b=new byte[16384];
-                        for(int n;(n=in.read(b))!=-1;){if(paused&&a.isDestroyed())throw new InterruptedIOException();if(buf.size()+n>2097152)throw new IOException();buf.write(b,0,n);}
-                        JSONObject catalog=new JSONObject(buf.toString("UTF-8"));if(catalog.getInt("schema")!=1)throw new IOException();
-                        JSONArray list=catalog.getJSONArray("games");
+                    c.setReadTimeout(6000);
+                    if(validator!=null)c.setRequestProperty("If-None-Match",validator);
+                    int code=c.getResponseCode();
+                    if(code==304&&validator!=null){body=last;tag=validator;}
+                    else if(code==200){
+                        try(InputStream in=c.getInputStream();ByteArrayOutputStream buf=new ByteArrayOutputStream()){
+                            byte[] b=new byte[16384];
+                            for(int n;(n=in.read(b))!=-1;){
+                                if(buf.size()+n>2097152)throw new IOException();
+                                buf.write(b,0,n);
+                            }
+                            body=buf.toString("UTF-8");
+                        }
+                        tag=c.getHeaderField("ETag");
+                        if(tag!=null&&(tag.length()>150||tag.contains("\r")||tag.contains("\n")))tag=null;
+                    }else throw new IOException();
+                    if(!Objects.equals(last,body)){
+                        JSONObject catalog=new JSONObject(body);
+                        if(catalog.getInt("schema")!=1)throw new IOException();
+                        JSONArray games=catalog.getJSONArray("games");
                         HashSet<String> seen=new HashSet<>();
-                        for(int i=0;i<list.length()&&i<5000;i++){
-                            Item item=new Item(list.getJSONObject(i));if(seen.add(item.id))parsed.add(item);
+                        for(int i=0;i<games.length()&&i<5000;i++){
+                            Item t=new Item(games.getJSONObject(i));if(seen.add(t.id))parsed.add(t);
                         }
                     }
+                    valid=true;
                 }finally{c.disconnect();}
-                valid=true;msg=parsed.size()+" títulos disponíveis • PSP e PS2";
-            }catch(Exception ex){parsed.clear();msg="Catálogo indisponível. Os jogos instalados continuam acessíveis.";}
-            final String result=msg;final boolean ok=valid;
-            a.runOnUiThread(()->{if(!current())return;loading=false;titles.clear();titles.addAll(parsed);page=0;message=result;if(ok)restore();refresh();});
+            }catch(Exception ignored){valid=false;}
+            final String received=body,header=tag;final boolean ok=valid;
+            timer.post(()->{
+                loading=false;
+                if(stopped||a.isDestroyed()||a.isFinishing())return;
+                if(!current()||!allowed()){schedule();return;}
+                boolean changed=ok&&!Objects.equals(received,previous);
+                boolean state=offline==ok;
+                offline=!ok;
+                if(ok){
+                    ready=true;failures=0;previous=received;etag=header;
+                    if(changed){
+                        titles.clear();
+                        for(Item t:parsed){
+                            Item old=byKey.get(t.key);
+                            titles.add(old!=null&&old.same(t)&&old.title.equals(t.title)?old:t);
+                        }
+                        byKey.clear();for(Item t:titles)byKey.put(t.key,t);
+                        queue.removeIf(t->!t.same(byKey.get(t.key)));
+                        if(!pendingRestore&&active!=null)saveQueue();
+                        page=Math.min(page,Math.max(0,(titles.size()-1)/15));
+                    }
+                    if(pendingRestore)restore();
+                }else failures=Math.min(6,failures+1);
+                schedule();
+                if(changed||state){
+                    if(active==null)message=status();
+                    refresh();
+                }else if(manual&&active==null&&a.hub!=null&&a.hub.section==9){
+                    message=status();if(progress!=null)progress.setText(message);
+                }
+            });
         });
+    }
+    String action(Item t){
+        return installed(t)?"Jogar":t.same(active)?busy?"Baixando":"Retomar":queued(t)?"Na fila":active==null?"Baixar":"Adicionar à fila";
+    }
+    private boolean queued(Item t){for(Item q:queue)if(t.same(q))return true;return false;}
+    void select(Item item){
+        if(!allowed()||!current())return;
+        Item t=byKey.get(item.key);
+        if(!item.same(t)){a.tip("A lista mudou. Escolha o jogo novamente.");return;}
+        if(installed(t)){
+            MainActivity.Entry e=a.byId(t.key);
+            if(e!=null){if(a.hub!=null)a.closeCentral();a.launch(e);}else a.scan();
+            return;
+        }
+        if(offline){fetch(true);a.tip("Reconectando ao catálogo…");return;}
+        if(active==null)start(t);
+        else if(t.same(active)){if(!busy)start(t);}
+        else if(queued(t)){if(a.hub!=null){manage(a.hub);return;}}
+        else{
+            if(queue.size()>=LIMIT-1){a.tip("A fila já tem "+LIMIT+" itens.");return;}
+            queue.add(t);saveQueue();refresh();
+        }
+        if(a.hub==null)a.central(9);
     }
     private File partial(Item t){return new File(folder,t.id+"-"+t.sha+".part");}
     void show(Hub h){
@@ -112,7 +230,8 @@ final class StationCatalog {
             h.row("Abrir biblioteca","Jogos locais e opções dos autores",R.drawable.ic_library,()->{a.closeCentral();a.tab(1);});
             return;
         }
-        if(!loading&&!busy&&active==null)h.row(pendingRestore?"Recuperar fila":"Atualizar catálogo","ISO de PSP e PS2 • CSO de PSP",R.drawable.ic_refresh,this::fetch);
+        entered();
+        if(active==null)h.row("Atualizar catálogo","Sincronização automática   ·   PSP e PS2",R.drawable.ic_refresh,()->fetch(true));
         if(active!=null){
             Item selected=active;
             h.row(busy?"Pausar":"Retomar",selected.title+"   ·   "+queue.size()+" na fila",R.drawable.ic_play,()->{
@@ -127,20 +246,11 @@ final class StationCatalog {
         }
         if(page>0)h.row("Página anterior","",R.drawable.ic_arrow,()->{page--;refresh();});
         for(int i=page*15;i<Math.min(titles.size(),page*15+15);i++){
-            Item t=titles.get(i);boolean installed=a.prefs.contains("doc."+t.key);
-            String label=installed?"Jogar":active==t?"Selecionado":queue.contains(t)?"Na fila":active==null?"Baixar":"Adicionar à fila";
-            h.row(t.title,t.platform+"   ·   "+t.kind.toUpperCase(Locale.ROOT)+"   ·   "+(t.size+1048575)/1048576+" MiB   ·   "+label,R.drawable.ic_library,()->{
-                if(installed){MainActivity.Entry e=a.byId(t.key);if(e!=null){a.closeCentral();a.launch(e);}else a.scan();return;}
-                if(active==null)start(t);
-                else if(queue.contains(t))manage(h);
-                else if(active!=t){
-                    if(queue.size()>=LIMIT-1){a.tip("A fila já tem "+LIMIT+" itens.");return;}
-                    queue.add(t);saveQueue();refresh();
-                }
-            });
+            Item t=titles.get(i);
+            h.row(t.title,t.platform+"   ·   "+t.kind.toUpperCase(Locale.ROOT)+"   ·   "+(t.size+1048575)/1048576+" MiB   ·   "+action(t),R.drawable.ic_library,()->select(t));
         }
         if((page+1)*15<titles.size())h.row("Próxima página","",R.drawable.ic_chevron,()->{page++;refresh();});
-        h.note("A fila fica neste perfil. Ao reabrir a Station, recupere a fila e escolha Retomar. Mantenha a Station aberta durante o download.");
+        h.note("A fila fica neste perfil. Ao reabrir a Station, escolha Retomar. Mantenha a Station aberta durante o download.");
     }
     private void manage(Hub h){
         h.start("Organizar fila",()->h.show(9));
@@ -155,16 +265,17 @@ final class StationCatalog {
         }
         h.row("Voltar aos downloads","",R.drawable.ic_arrow,()->h.show(9));
     }
-    void stop(){paused=true;queue.clear();}
+    void stop(){stopped=true;pause();searchUpdate=null;paused=true;queue.clear();}
     private void next(){
         while(!queue.isEmpty()){
             Item next=queue.remove();
-            if(!a.prefs.contains("doc."+next.key)){start(next);return;}
+            if(next.same(byKey.get(next.key))&&!installed(next)){start(next);return;}
         }
         saveQueue();refresh();
     }
     private void start(Item t){
-        if(busy||!current()||a.prefs.contains("doc."+t.key))return;
+        if(busy||!current()||!allowed()||installed(t))return;
+        if(!t.same(byKey.get(t.key))){a.tip("Este jogo saiu do catálogo. Descarte o download incompleto.");return;}
         active=t;busy=true;paused=false;saveQueue();message="Preparando "+t.title;refresh();
         IO.execute(()->{
             try{
@@ -172,9 +283,9 @@ final class StationCatalog {
                 File tmp=partial(t);long offset=tmp.length();
                 if(offset>t.size){if(!tmp.delete())throw new IOException();offset=0;}
                 if(folder.getUsableSpace()<t.size-offset+67108864)throw new IOException("Espaço livre insuficiente.");
-                if(offset<t.size)transfer(t,tmp,offset);
+                String sha=transfer(t,tmp,offset);
                 if(paused)throw new InterruptedIOException();
-                if(tmp.length()!=t.size||!TransferRules.digest(tmp).equals(t.sha)){
+                if(tmp.length()!=t.size||!sha.equals(t.sha)){
                     tmp.delete();throw new IOException("Falha de integridade.");
                 }
                 try(FileInputStream input=new FileInputStream(tmp)){
@@ -185,7 +296,7 @@ final class StationCatalog {
                 a.runOnUiThread(()->{
                     busy=false;
                     if(!current())return;
-                    if(paused||a.prefs.contains("doc."+t.key)||!tmp.renameTo(new File(folder,filename))){
+                    if(paused||!t.same(byKey.get(t.key))||a.prefs.contains("doc."+t.key)||!tmp.renameTo(new File(folder,filename))){
                         message="Transferência pausada.";refresh();return;
                     }
                     a.prefs.edit().putString("doc."+t.key,PspRules.LOCAL+filename).putString("label."+t.key,t.title)
@@ -200,25 +311,48 @@ final class StationCatalog {
             }
         });
     }
-    private void transfer(Item t,File tmp,long offset)throws IOException{
-        HttpsURLConnection c=open(media+"/download/"+t.id);
-        try{
-            if(offset>0)c.setRequestProperty("Range","bytes="+offset+"-");
-            if(!TransferRules.response(c.getResponseCode(),offset,c.getContentLengthLong(),t.size,c.getHeaderField("Content-Range")))throw new IOException();
-            try(InputStream in=c.getInputStream();FileOutputStream out=new FileOutputStream(tmp,offset>0)){
-                long pos=offset,begin=SystemClock.elapsedRealtime(),last=begin;byte[] b=new byte[65536];
-                for(int n;(n=in.read(b))!=-1;){
-                    if(paused||pos+n>t.size)throw new InterruptedIOException();
-                    out.write(b,0,n);pos+=n;
+    private String transfer(Item t,File tmp,long initial)throws IOException{
+        for(int attempt=0;;attempt++){
+            long offset=attempt==0?initial:tmp.length();
+            if(paused||offset>t.size)throw new InterruptedIOException();
+            CopyStream.Observer observer=new CopyStream.Observer(){
+                long begin,last,mark=offset;
+                double rate;
+                public boolean paused(){return paused;}
+                public void progress(long pos){
                     long now=SystemClock.elapsedRealtime();
-                    if(now-last>600){
-                        last=now;double rate=(pos-offset)*1000d/(now-begin);
-                        String note=String.format(Locale.getDefault(),"%s   ·   %d%%   ·   %.1f MiB/s   ·   %d s",t.title,pos*100/t.size,rate/1048576,(long)((t.size-pos)/Math.max(1,rate)));
-                        a.runOnUiThread(()->{if(active==t&&busy){message=note;if(progress!=null&&progress.isAttachedToWindow())progress.setText(note);}});
-                    }
+                    if(begin==0){begin=last=now;return;}
+                    if(now-last<400&&pos!=t.size)return;
+                    double instant=(pos-mark)*1000d/Math.max(1,now-last);
+                    rate=rate==0?instant:rate*.65+instant*.35;
+                    mark=pos;last=now;
+                    String note=String.format(Locale.getDefault(),"%s   ·   %d%%   ·   %.1f MiB/s   ·   %d s",t.title,pos*100/t.size,rate/1048576,(long)Math.ceil((t.size-pos)/Math.max(1,rate)));
+                    report(t,note);
                 }
-                out.getFD().sync();
-            }
-        }finally{c.disconnect();}
+            };
+            java.security.MessageDigest digest=CopyStream.prefix(tmp,offset,observer);
+            if(offset==t.size)return CopyStream.hex(digest);
+            HttpsURLConnection c=open(media+"/download/"+t.id);
+            try{
+                if(offset>0)c.setRequestProperty("Range","bytes="+offset+"-");
+                int code=c.getResponseCode();
+                if(!TransferRules.response(code,offset,c.getContentLengthLong(),t.size,c.getHeaderField("Content-Range")))
+                    throw new java.net.ProtocolException("Intervalo inesperado");
+                try(InputStream in=c.getInputStream()){
+                    CopyStream.copy(in,tmp,offset,t.size,digest,observer);
+                }
+                return CopyStream.hex(digest);
+            }catch(java.net.ProtocolException|javax.net.ssl.SSLException ex){throw ex;}
+            catch(IOException ex){
+                if(paused||attempt>=2||tmp.length()>=t.size)throw ex;
+            }finally{c.disconnect();}
+            report(t,"Reconectando sem perder o progresso…");
+            try{Thread.sleep(500L<<attempt);}catch(InterruptedException ex){Thread.currentThread().interrupt();throw new InterruptedIOException();}
+        }
+    }
+    private void report(Item t,String note){
+        timer.post(()->{if(active==t&&busy&&!paused&&!stopped){
+            message=note;if(progress!=null&&progress.isAttachedToWindow())progress.setText(note);
+        }});
     }
 }

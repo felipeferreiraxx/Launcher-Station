@@ -32,13 +32,13 @@ final class LivingRoom implements DisplayManager.DisplayListener {
     boolean economy(){return hot||saving||a.controls.get("",RENDER)==0;}
     void resume(){
         if(awake)return;
-        awake=true;
+        awake=true;catalog.resume();
         if(displays!=null)displays.registerDisplayListener(this,new Handler(Looper.getMainLooper()));
         display();interact();checkIdle();
     }
     void pause(){
         if(!awake)return;
-        awake=false;swallow=-1;swallowTouch=false;
+        catalog.pause();awake=false;swallow=-1;swallowTouch=false;
         if(displays!=null)displays.unregisterDisplayListener(this);
         a.window.removeCallbacks(tick);a.window.removeCallbacks(redraw);hide();
     }

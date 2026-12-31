@@ -33,28 +33,40 @@
         stationSkin=false;
         File system=new File(save,"PSP/SYSTEM");
         if(!system.isDirectory()&&!system.mkdirs())return;
-        File ini=new File(system,"ppsspp.ini");
-        if(ini.length()>1048576)return;
+        File[] perGame=system.listFiles((dir,name)->name.toLowerCase(java.util.Locale.ROOT).endsWith("_ppsspp.ini"));
+        if(perGame==null)return;
+        for(File ini:perGame)if(!stationHideNative(ini))return;
+        stationSkin=stationHideNative(new File(system,"ppsspp.ini"));
+    }
+    private boolean stationHideNative(File ini){
+        if(ini.length()>1048576)return false;
         android.util.AtomicFile file=new android.util.AtomicFile(ini);
         java.io.FileOutputStream out=null;
         try{
-            String text=ini.exists()?new String(file.readFully(),java.nio.charset.StandardCharsets.UTF_8):"";
-            // Write both flags before native initialization, without replacing other settings.
-            String section="(?im)^[ \\t]*\\[Control\\][ \\t]*\\r?$";
-            text=text.replaceAll("(?im)^[ \\t]*ShowTouch(?:Controls|Pause)[ \\t]*=[^\\r\\n]*\\r?\\n?","");
-            String controls="[Control]\nShowTouchPause = False\nShowTouchControls = False\n";
-            if(java.util.regex.Pattern.compile(section).matcher(text).find())
-                text=text.replaceFirst(section,controls);
-            else text+="\n"+controls;
-            out=file.startWrite();out.write(text.getBytes(java.nio.charset.StandardCharsets.UTF_8));
-            file.finishWrite(out);
-            stationSkin=true;
-        }catch(java.io.IOException e){if(out!=null)file.failWrite(out);}
+            String text;
+            try{text=new String(file.readFully(),java.nio.charset.StandardCharsets.UTF_8);}
+            catch(java.io.FileNotFoundException missing){if(ini.exists())return false;text="";}
+            String clean=app.launcherstation.mobile.StationTouchConfig.apply(text);
+            if(clean.equals(text))return true;
+            out=file.startWrite();
+            out.write(clean.getBytes(java.nio.charset.StandardCharsets.UTF_8));
+            file.finishWrite(out);out=null;
+            return clean.equals(new String(file.readFully(),java.nio.charset.StandardCharsets.UTF_8));
+        }catch(java.io.IOException e){if(out!=null)file.failWrite(out);return false;}
     }
     // NativeActivity reuses its static initialized engine after Activity recreation.
     private static boolean stationSkin;
     private app.launcherstation.mobile.StationPad stationPad;
+    private void stationDetachPad(){
+        if(stationPad==null)return;
+        stationPad.clear();
+        android.view.ViewParent parent=stationPad.getParent();
+        if(parent instanceof android.view.ViewGroup)((android.view.ViewGroup)parent).removeView(stationPad);
+        stationPad=null;
+    }
     private void stationExitButton(){
+        if(stationPad!=null&&stationPad.getParent()!=null)return;
+        stationDetachPad();
         if(stationSkin){
             stationPad=new app.launcherstation.mobile.StationPad(this,
                 app.launcherstation.mobile.StationPad.Mode.PSP,

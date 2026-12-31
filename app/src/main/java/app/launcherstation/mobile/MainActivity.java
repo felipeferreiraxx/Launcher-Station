@@ -164,7 +164,7 @@ public final class MainActivity extends Activity {
         selected=prefs.getString("last","");
         if(state!=null){selected=state.getString("selected",""); page=Math.max(0,Math.min(2,state.getInt("page")));
             folder=Math.max(0,Math.min(SHELVES.length-1,state.getInt("folder")));
-            libraryFilter=Math.max(0,Math.min(3,state.getInt("libraryFilter")));
+            libraryFilter=Math.max(0,Math.min(4,state.getInt("libraryFilter")));
             catalogFilter=Math.max(0,Math.min(6,state.getInt("catalogFilter")));}
         sounds=new SoundPool.Builder().setMaxStreams(3).setAudioAttributes(new AudioAttributes.Builder()
             .setUsage(AudioAttributes.USAGE_ASSISTANCE_SONIFICATION).build()).build();
@@ -649,7 +649,7 @@ public final class MainActivity extends Activity {
         int nextPage=Math.floorMod(target,3);
         if(nextPage==2&&access.limited()){tip("Loja bloqueada neste perfil.");return;}
         if(page!=nextPage){tone(tabSound);folder=0;}
-        page=nextPage;filter();render();
+        page=nextPage;if(page!=0)room.catalog.entered();filter();render();
     }
     void choose(){if(access.limited()){tip("Importação bloqueada neste perfil.");return;}imports.addMenu();}
     void lookup(boolean add){if(add&&access.limited()){tip("Importação bloqueada.");return;}new ConsoleMenu(this).lookup(add);}

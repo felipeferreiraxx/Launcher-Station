@@ -216,7 +216,7 @@ final class StationHome extends FrameLayout {
         small=u(tv?61:52);big=u(tv?96:85);gap=u(tv?12:9);
         feature.animate().cancel();
         feature.removeAllViews();caption=null;currentLabel=null;focusRing=null;
-        pending=false;drawToken++;removeAllViews();covers.clear();rail=null;track=null;prev=-1;play=null;
+        onlineShelf=null;pending=false;drawToken++;removeAllViews();covers.clear();rail=null;track=null;prev=-1;play=null;
         if(h.page!=2)sheet=null;
         if(h.page!=0){
             View tint=new View(h);
@@ -242,7 +242,7 @@ final class StationHome extends FrameLayout {
         interactive(quick,"Menu rápido",0,0,u(13),h::quick);
         put(this,quick,edge-u(6),y,u(119),hh);
         if(h.option(TIPS)==1){
-            String label=h.page==2?"Versões Android   ·   Preços e requisitos na loja":"Selecione uma capa para abrir";
+            String label=h.page==1&&h.libraryFilter==4?"Escolha um jogo para baixar ou jogar":h.page==2?"Versões Android   ·   Preços e requisitos na loja":"Selecione uma capa para abrir";
             if(h.padMode)label=h.option(SWAP)==0?"Direcional   Navegar      A   Selecionar      B   Voltar":"Direcional   Navegar      B   Selecionar      A   Voltar";
             else if(h.keyMode)label="← →   Navegar      Enter   Selecionar      Esc   Voltar";
             put(this,text(label,11.6f,PALE,false),edge+u(140),y,w-2*edge-u(343),hh);
@@ -724,6 +724,7 @@ final class StationHome extends FrameLayout {
         downloads.setGravity(Gravity.CENTER_VERTICAL);downloads.setPadding(u(16),0,0,0);
         interactive(downloads,"Downloads",0xff193653,0x4444bdff,u(10),()->h.central(9));
         LinearLayout.LayoutParams first=new LinearLayout.LayoutParams(-1,u(46));first.bottomMargin=u(10);items.addView(downloads,first);
+        if(h.room.catalog.allowed())online(items,ps2?"PS2":"PSP");
         discs(items,ps2);
         int width=w-edge*2,half=(width-u(10))/2;
         boolean demo=h.psp.demoReady();
@@ -822,6 +823,90 @@ final class StationHome extends FrameLayout {
             if(h.option(REDUCE)==0){box.setAlpha(.2f);box.setTranslationY(u(7));box.animate().alpha(1).translationY(0).setDuration(220).setStartDelay((i-start)*23L).start();}
         }
     }
+    private LinearLayout onlineShelf;
+    private int onlinePage;
+    private String platform="";
+    private void online(LinearLayout items,String system){
+        onlineShelf=new LinearLayout(h);
+        onlineShelf.setOrientation(LinearLayout.VERTICAL);
+        items.addView(onlineShelf,new LinearLayout.LayoutParams(-1,-2));
+        platform=system;onlinePage=0;
+        updateCatalog();
+    }
+    void updateCatalog(){
+        if(onlineShelf==null)return;
+        StationCatalog catalog=h.room.catalog;
+        View focus=onlineShelf.findFocus();
+        Object selected=focus==null?null:focus.getTag();
+        onlineShelf.removeAllViews();
+        if(!catalog.allowed())return;
+        boolean full=h.page==1&&h.libraryFilter==4;
+        int width=w-2*edge;
+        ArrayList<StationCatalog.Item> list=new ArrayList<>();
+        for(StationCatalog.Item t:catalog.items()){
+            if(!platform.isEmpty()&&!platform.equals(t.platform))continue;
+            if(full||!catalog.installed(t))list.add(t);
+        }
+        FrameLayout head=new FrameLayout(h);
+        onlineShelf.addView(head,new LinearLayout.LayoutParams(-1,u(44)));
+        String label=full?"Catálogo online":platform.isEmpty()?"Disponíveis para baixar":"Disponíveis para "+platform;
+        put(head,text(label,16,WHITE,true),u(3),0,u(212),u(38));
+        String status=catalog.unavailable()?catalog.status():list.isEmpty()?"Nenhum novo jogo":list.size()==1?"1 jogo":list.size()+" jogos";
+        put(head,text(status,12,SKY,false),u(218),0,width-u(462),u(38));
+        TextView search=button(head,"Pesquisar",width-u(222),0,u(104),u(34),12,false,()->h.lookup(false));
+        search.setTag("search");
+        TextView more=button(head,full?"Downloads":"Ver todos",width-u(111),0,u(108),u(34),12,true,()->{
+            if(full){h.central(9);return;}
+            h.folder=0;h.libraryFilter=4;h.tab(1);
+        });
+        more.setTag("all");
+        int cols=width>=u(930)?3:2,per=full?cols*6:cols;
+        onlinePage=Math.min(onlinePage,Math.max(0,(list.size()-1)/per));
+        int first=onlinePage*per,end=Math.min(first+per,list.size());
+        int gap=u(10),cell=(width-gap*(cols-1))/cols;
+        LinearLayout line=null;
+        for(int i=first;i<end;i++){
+            if(i%cols==0){
+                line=new LinearLayout(h);onlineShelf.addView(line,new LinearLayout.LayoutParams(-1,u(90)));
+            }
+            StationCatalog.Item t=list.get(i);
+            boolean psp=t.platform.equals("PSP");
+            FrameLayout card=new FrameLayout(h);
+            int tint=psp?0xff8be0ff:0xffc5b4ff;
+            interactive(card,t.title,psp?0xe416304a:0xe4252549,0x384ca7d6,u(12),()->catalog.select(t));
+            card.setTag(t.key);
+            LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(cell,u(80));
+            if(i%cols!=0)lp.leftMargin=gap;
+            line.addView(card,lp);
+            TextView system=text(t.platform,13,tint,true);
+            system.setGravity(Gravity.CENTER);
+            system.setBackground(shape(psp?0xff204c70:0xff433a74,0x44ffffff,u(9)));
+            put(card,system,u(10),u(11),u(53),u(57));
+            TextView name=text(t.title,14.1f,WHITE,true);
+            name.setMaxLines(2);put(card,name,u(74),u(4),cell-u(85),u(43));
+            String details=((t.size+1048575)/1048576)+" MiB   ·   "+t.kind.toUpperCase(Locale.ROOT);
+            put(card,text(details,11.4f,PALE,false),u(74),u(46),cell-u(197),u(26));
+            TextView act=text(catalog.action(t),12,tint,true);
+            act.setGravity(Gravity.END|Gravity.CENTER_VERTICAL);
+            put(card,act,cell-u(122),u(46),u(109),u(26));
+        }
+        if(full&&list.size()>per){
+            FrameLayout nav=new FrameLayout(h);onlineShelf.addView(nav,new LinearLayout.LayoutParams(-1,u(45)));
+            if(first>0)button(nav,"Anterior",0,0,u(120),u(37),13,false,()->{onlinePage--;newPage();});
+            if(end<list.size())button(nav,"Próxima",width-u(120),0,u(120),u(37),13,false,()->{onlinePage++;newPage();});
+        }
+        if(selected!=null&&!isInTouchMode()){
+            View target=onlineShelf.findViewWithTag(selected);
+            (target!=null?target:more).requestFocus();
+        }
+    }
+    private void newPage(){
+        updateCatalog();
+        if(onlineShelf.getParent() instanceof View&&((View)onlineShelf.getParent()).getParent() instanceof ScrollView){
+            ScrollView scroll=(ScrollView)((View)onlineShelf.getParent()).getParent();
+            scroll.scrollTo(0,0);
+        }
+    }
     private void shelf(){
         boolean lib=h.page==1;
         int y=u(64);
@@ -829,12 +914,18 @@ final class StationHome extends FrameLayout {
         put(this,text(title,22,WHITE,false),edge,y,u(124),u(40));
         if(lib)filter(h.folder==0?"Pastas":MainActivity.SHELVES[h.folder],edge+u(124),y,u(114),h.folder!=0,()->h.folderMenu(null));
         if(lib){
-            String[] tabs={"Todos","Favoritos","Instalados "+h.installedCount(),"Arquivos"};
-            int x=w-edge-u(384);
-            for(int i=0;i<4;i++){
+            boolean enabled=h.room.catalog.allowed();
+            if(!enabled&&h.libraryFilter==4)h.libraryFilter=0;
+            String[] tabs={"Todos","Favoritos","Instalados "+h.installedCount(),"Arquivos","Online"};
+            int count=enabled?5:4;
+            int stride=Math.min(u(102),(w-2*edge-u(244))/count),x=w-edge-count*stride;
+            for(int i=0;i<count;i++){
                 int index=i;
-                filter(tabs[i],x,y,u(91),h.libraryFilter==i,()->{h.libraryFilter=index;h.render();});
-                x+=u(97);
+                filter(tabs[i],x,y,stride-u(3),h.libraryFilter==i,()->{
+                    h.libraryFilter=index;if(index==4)h.folder=0;
+                    h.room.catalog.entered();h.render();
+                });
+                x+=stride;
             }
         }else{
             String[] filters=GROUPS;
@@ -888,6 +979,11 @@ final class StationHome extends FrameLayout {
             }
             return;
         }
+        if(h.room.catalog.allowed()&&h.folder==0&&(h.libraryFilter==0||h.libraryFilter==4)){
+            online(items,"");
+            if(h.libraryFilter==4)return;
+            items.addView(text("Minha coleção",16,WHITE,true),new LinearLayout.LayoutParams(-1,u(38)));
+        }
         int count=0;
         int cols=Math.max(4,Math.min(9,(w-2*edge)/u(130))),step=(w-2*edge)/cols;
         int size=step-u(15);
@@ -903,7 +999,7 @@ final class StationHome extends FrameLayout {
         if(count==0){
             LinearLayout center=new LinearLayout(h);
             center.setOrientation(LinearLayout.VERTICAL);center.setGravity(Gravity.CENTER);
-            items.addView(center,new LinearLayout.LayoutParams(-1,visible));
+            items.addView(center,new LinearLayout.LayoutParams(-1,onlineShelf==null?visible:Math.max(u(165),visible-u(172))));
             center.addView(pic(h.libraryFilter==1?R.drawable.ic_heart:R.drawable.ic_library,0xafffffff),new LinearLayout.LayoutParams(u(46),u(46)));
             TextView msg=text(h.libraryFilter==3?"Escolha um jogo local. Para APK, instale o aplicativo primeiro.":h.libraryFilter==1?"Nenhum favorito ainda. Use o coração na tela Jogos.":h.libraryFilter==2?"Faltou um jogo? Use Adicionar jogo e escolha o app instalado.":h.folder!=0?"Use Opções do jogo para mover jogos para esta pasta.":"Adicione o primeiro jogo ou explore os destaques.",15,PALE,false);
             msg.setGravity(Gravity.CENTER);

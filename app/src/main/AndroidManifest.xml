@@ -6,7 +6,7 @@
             <category android:name="android.intent.category.LAUNCHER" />
         </intent>
     </queries>
-    <application android:label="Station 3.0.4" android:icon="@drawable/station"
+    <application android:label="Station 3.0.6" android:icon="@drawable/station"
         android:theme="@style/Station" android:allowBackup="false" android:enableOnBackInvokedCallback="true"
         android:usesCleartextTraffic="false" android:supportsRtl="true">
         <service android:name="app.launcherstation.mobile.ArchiveReader" android:exported="false" android:isolatedProcess="true" android:process=":unpack" />
