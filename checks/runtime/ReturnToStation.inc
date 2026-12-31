@@ -38,18 +38,46 @@
         java.io.FileOutputStream out=null;
         try{
             String text=ini.exists()?new String(file.readFully(),java.nio.charset.StandardCharsets.UTF_8):"";
-            String section="(?im)^\\s*\\[Control\\]\\s*$";
-            String key="(?im)^[ \\t]*ShowTouchPause[ \\t]*=.*$";
-            if(java.util.regex.Pattern.compile(key).matcher(text).find())
-                text=text.replaceAll(key,"ShowTouchPause = False");
-            else if(java.util.regex.Pattern.compile(section).matcher(text).find())
-                text=text.replaceFirst(section,"[Control]\nShowTouchPause = False\n");
-            else text+="\n[Control]\nShowTouchPause = False\n";
+            // Write both flags before native initialization, without replacing other settings.
+            String section="(?im)^[ \\t]*\\[Control\\][ \\t]*\\r?$";
+            text=text.replaceAll("(?im)^[ \\t]*ShowTouch(?:Controls|Pause)[ \\t]*=[^\\r\\n]*\\r?\\n?","");
+            String controls="[Control]\nShowTouchPause = False\nShowTouchControls = False\n";
+            if(java.util.regex.Pattern.compile(section).matcher(text).find())
+                text=text.replaceFirst(section,controls);
+            else text+="\n"+controls;
             out=file.startWrite();out.write(text.getBytes(java.nio.charset.StandardCharsets.UTF_8));
             file.finishWrite(out);
+            stationSkin=true;
         }catch(java.io.IOException e){if(out!=null)file.failWrite(out);}
     }
+    private boolean stationSkin;
+    private app.launcherstation.mobile.StationPad stationPad;
     private void stationExitButton(){
+        if(stationSkin){
+            stationPad=new app.launcherstation.mobile.StationPad(this,
+                app.launcherstation.mobile.StationPad.Mode.PSP,
+                new app.launcherstation.mobile.StationPad.Sink(){
+                    final int[] axes={android.view.MotionEvent.AXIS_X,android.view.MotionEvent.AXIS_Y};
+                    final float[] values=new float[2];
+                    public void buttons(int before,int after){
+                        int changed=before^after;
+                        for(int i=0;i<16;i++){
+                            if((changed&(1<<i))==0)continue;
+                            int key=app.launcherstation.mobile.StationPad.pspKey(i);
+                            if(key==0)continue;
+                            if((after&(1<<i))!=0)NativeApp.keyDown(NativeApp.DEVICE_ID_PAD_0,key,false);
+                            else NativeApp.keyUp(NativeApp.DEVICE_ID_PAD_0,key);
+                        }
+                    }
+                    public void stick(float x,float y){
+                        values[0]=x;values[1]=y;
+                        NativeApp.joystickAxis(NativeApp.DEVICE_ID_PAD_0,axes,values,2);
+                    }
+                },this::stationLeave);
+            addContentView(stationPad,new android.widget.FrameLayout.LayoutParams(-1,-1));
+            return;
+        }
+        // Keep the native pad and a way out if storage is unavailable.
         android.widget.TextView exit=new android.widget.TextView(this);
         float d=getResources().getDisplayMetrics().density;
         exit.setText("‹  Station");exit.setTextSize(12);exit.setTextColor(0xefffffff);

@@ -16,11 +16,11 @@ def inspect(apk,pilot=False):
     signer=re.search(r'Signer #1 certificate SHA-256 digest: ([0-9a-f]{64})',report).group(1)
     run('zipalign','-c','4',apk)
     badging=run('aapt2','dump','badging',apk)
-    app_id="app.launcherstation.mobile.pilot3.r3" if pilot else "app.launcherstation.mobile"
+    app_id="app.launcherstation.mobile.pilot3.r4" if pilot else "app.launcherstation.mobile"
     expect(f"package: name='{app_id}'" in badging,"identificador mudou")
     if pilot:
         expect("application-debuggable" not in badging,"piloto depurável")
-        expect("application-label:'Station 3.0.3'" in badging,"nome do piloto incorreto")
+        expect("application-label:'Station 3.0.4'" in badging,"nome do piloto incorreto")
     expect("launchable-activity: name='app.launcherstation.mobile.MainActivity'" in badging,"sem atividade principal")
     expect("minSdkVersion:'26'" in badging or "sdkVersion:'26'" in badging,"Android mínimo incorreto")
     expect("targetSdkVersion:'36'" in badging,"SDK alvo incorreto")
@@ -40,7 +40,7 @@ def main():
         old,previous=inspect(args.previous,args.pilot)
         expect(signer==old and code>previous,"certificado diferente ou versão não crescente")
         print('Mesmo certificado, código de versão',previous,'→',code)
-    if args.pilot: expect(code==33,'versão do piloto incorreta')
+    if args.pilot: expect(code==34,'versão do piloto incorreta')
     print('Certificado SHA-256',signer)
     with zipfile.ZipFile(args.apk) as pkg:
         expect(pkg.testzip() is None,"CRC inválido")
@@ -83,6 +83,9 @@ def main():
         for name in banned:
             expect('drawable/'+name not in table and not any(f.endswith('/'+name+'.webp') for f in files),'arte descontinuada '+name)
         dex=b''.join(pkg.read(f) for f in files if re.fullmatch(r'classes[0-9]*\.dex',f))
+        if code>=34:
+            expect(b'Lapp/launcherstation/mobile/StationPad;' in dex,'controle Station ausente')
+            expect(b'ShowTouchControls = False' in dex,'configuração do controle PSP ausente')
         if code>=14:
             expect(b'Lorg/ppsspp/ppsspp/PpssppActivity;' in dex,'atividade de PSP ausente')
             for abi in ('arm64-v8a','x86_64'):

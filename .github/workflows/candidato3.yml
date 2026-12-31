@@ -20,7 +20,9 @@ jobs:
       - id: scope
         name: Selecionar a bateria de emuladores
         run: |
-          if grep -q '^motion ' checks/candidato-3.txt; then
+          if grep -q '^controls ' checks/candidato-3.txt; then
+            echo 'matrix={"api":[29,31,34,36],"session":["controls"]}' >> "$GITHUB_OUTPUT"
+          elif grep -q '^motion ' checks/candidato-3.txt; then
             echo 'matrix={"api":[29,30,31,33,34,35,36],"session":["login"],"include":[{"api":29,"session":"bench720"},{"api":30,"session":"bench540"},{"api":29,"session":"benchMesaSD"},{"api":29,"session":"benchMesa"},{"api":29,"session":"benchMesaHD"}]}' >> "$GITHUB_OUTPUT"
           elif grep -q '^login ' checks/candidato-3.txt; then
             echo 'matrix={"api":[29,30,31,33,34,35,36],"session":["login"]}' >> "$GITHUB_OUTPUT"
@@ -42,8 +44,8 @@ jobs:
           if-no-files-found: error
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         with:
-          name: Station-3.0.3
-          path: packages/Station-3.0.3.apk
+          name: Station-3.0.4
+          path: packages/Station-3.0.4.apk
           retention-days: 7
           if-no-files-found: error
   verify:

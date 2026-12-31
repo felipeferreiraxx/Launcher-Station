@@ -828,6 +828,10 @@ public final class StationLab extends Instrumentation {
         Bundle b=new Bundle();
         try{
             line("API "+Build.VERSION.SDK_INT+" "+Build.MODEL);
+            if("yes".equals(args.getString("controls"))){
+                ui(()->new StationPadLab().run(getTargetContext()));
+                b.putString("stream","STATION_CONTROLS_PASS\n");finish(Activity.RESULT_OK,b);return;
+            }
             if("yes".equals(args.getString("sample"))){
                 sampleArrival();b.putString("stream","STATION_SAMPLE_PASS\n");finish(Activity.RESULT_OK,b);return;
             }

@@ -4,7 +4,7 @@ set -euo pipefail
 api=$1 out=$2
 test "$(adb shell getprop ro.kernel.qemu | tr -d '\r')" = 1
 source checks/pilot-version.sh
-test "$pkg" = app.launcherstation.mobile.pilot3.r3
+[[ "$pkg" == app.launcherstation.mobile.pilot3.r3 || "$pkg" == app.launcherstation.mobile.pilot3.r4 ]]
 base=app.launcherstation.mobile
 activity="$pkg/$base.MainActivity"
 sha256sum "$apk" | tee "$out/binary.txt"

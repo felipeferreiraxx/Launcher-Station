@@ -5,7 +5,6 @@ import android.graphics.*;
 import android.os.Bundle;
 import android.view.*;
 import android.widget.*;
-import android.annotation.SuppressLint;
 import java.io.*;
 import com.virtualapplications.play.NativeInterop;
 import com.virtualapplications.play.InputManager;
@@ -14,7 +13,7 @@ import static android.view.KeyEvent.*;
 /** A separate private process keeps PS2 state away from the launcher and the PSP renderer. */
 public final class Ps2Player extends Activity implements SurfaceHolder.Callback {
     private FrameLayout frame;
-    private Pad pad;
+    private StationPad pad;
     private AthenaSurface compatibility;
     private void failure(){
         if(isFinishing()||isDestroyed())return;
@@ -34,7 +33,7 @@ public final class Ps2Player extends Activity implements SurfaceHolder.Callback 
             compatibility=new AthenaSurface(this,disc,this::failure,()->frame.removeView(loading));
             frame.removeAllViews();
             frame.addView(compatibility,new FrameLayout.LayoutParams(-1,-1));
-            pad=new Pad();frame.addView(pad,-1,-1);frame.addView(loading,-1,-1);
+            pad=createPad();frame.addView(pad,-1,-1);frame.addView(loading,-1,-1);
             if(!active)compatibility.onPause();
         });
     }
@@ -94,7 +93,7 @@ public final class Ps2Player extends Activity implements SurfaceHolder.Callback 
                         if(w>0&&screen.getLayoutParams().width!=w)
                             screen.setLayoutParams(new FrameLayout.LayoutParams(w,w*3/4,Gravity.CENTER));
                     });
-                    pad=new Pad();frame.addView(pad,-1,-1);ready=true;frame.requestLayout();
+                    pad=createPad();frame.addView(pad,-1,-1);ready=true;frame.requestLayout();
                 });
             }catch(Exception|LinkageError e){runOnUiThread(this::failure);}
         });
@@ -119,6 +118,7 @@ public final class Ps2Player extends Activity implements SurfaceHolder.Callback 
         started=play;
     }
     private void reset(){
+        hat=0;
         if(compatibility!=null){compatibility.resetInput();pad.clear();return;}
         if(!ready)return;
         pad.clear();
@@ -173,41 +173,14 @@ public final class Ps2Player extends Activity implements SurfaceHolder.Callback 
         for(int i=4;i<20;i++)if(((next^hat)&(1<<i))!=0)InputManager.setButtonState(i,(next&(1<<i))!=0);
         hat=next;return true;
     }
-    @SuppressLint({"ViewConstructor","ClickableViewAccessibility"})
-    private final class Pad extends View {
-        final Paint p=new Paint(Paint.ANTI_ALIAS_FLAG);
-        final String[] labels={"↑","↓","←","→","SEL","START","□","△","○","×","L1","L2","L3","R1","R2","R3"};
-        final float[] xs={83,83,31,135,37,-37,-135,-83,-31,-83,32,89,144,-32,-89,-144};
-        final float[] ys={208,312,260,260,362,362,260,208,260,312,44,44,44,44,44,44};
-        float scale;
-        int down;
-        Pad(){super(Ps2Player.this);setContentDescription("Controle virtual de PS2");}
-        void clear(){down=0;hat=0;invalidate();}
-        float x(int i){return xs[i]*scale+(xs[i]<0?getWidth():0);}
-        protected void onDraw(Canvas c){
-            scale=getHeight()/400f;p.setTextAlign(Paint.Align.CENTER);
-            for(int i=0;i<16;i++){
-                if(compatibility!=null&&i!=2&&i!=3&&i!=9)continue;
-                float x=x(i),y=ys[i]*scale,r=23*scale;
-                p.setStyle(Paint.Style.FILL);p.setColor((down&(1<<i))==0?0x8a071328:0xda258fc8);c.drawCircle(x,y,r,p);
-                p.setStyle(Paint.Style.STROKE);p.setStrokeWidth(scale*1.35f);p.setColor(0xb6e4f6ff);c.drawCircle(x,y,r,p);
-                p.setStyle(Paint.Style.FILL);p.setTextSize(scale*(labels[i].length()==1?26:11));
-                c.drawText(labels[i],x,y-(p.ascent()+p.descent())/2,p);
-            }
-        }
-        public boolean onTouchEvent(MotionEvent ev){
-            if(!started&&compatibility==null)return true;
-            int next=0,action=ev.getActionMasked();
-            if(action!=MotionEvent.ACTION_CANCEL&&action!=MotionEvent.ACTION_UP)
-                for(int j=0;j<ev.getPointerCount();j++){
-                    if(action==MotionEvent.ACTION_POINTER_UP&&j==ev.getActionIndex())continue;
-                    for(int i=0;i<16;i++)if(Math.hypot(ev.getX(j)-x(i),ev.getY(j)-ys[i]*scale)<26*scale){
-                        next|=1<<i;break;
-                    }
-                }
-            if(compatibility!=null)compatibility.virtual(next);
-            else for(int i=0;i<16;i++)if(((next^down)&(1<<i))!=0)InputManager.setButtonState(i+4,(next&(1<<i))!=0);
-            down=next;invalidate();return true;
-        }
+    private StationPad createPad(){
+        StationPad.Mode mode=compatibility!=null?StationPad.Mode.RACE:StationPad.Mode.PS2;
+        return new StationPad(this,mode,(before,after)->{
+            if(compatibility!=null){compatibility.virtual(after);return;}
+            if(!started)return;
+            int changed=before^after;
+            for(int i=0;i<16;i++)if((changed&(1<<i))!=0)
+                InputManager.setButtonState(i+4,(after&(1<<i))!=0);
+        },this::finish);
     }
 }

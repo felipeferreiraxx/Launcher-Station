@@ -126,6 +126,18 @@ if [[ "${PREBUILT:-no}" == yes ]]; then
     python3 -u checks/measure-login.py "$out" | tee "$out/measurement.log"
     exit 0
   fi
+  if [[ "${SESSION:-}" == controls ]]; then
+    bash checks/pilot.sh "$out"
+    adb install -r app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk
+    base=app.launcherstation.mobile
+    adb shell am instrument -w -r -e controls yes "$base.test/$base.StationLab" | tee "$out/controls.txt"
+    grep -F STATION_CONTROLS_PASS "$out/controls.txt"
+    for screen in PSP PS2 RACE;do
+      adb exec-out run-as "$base" cat "files/pad-$screen.png" > "$out/pad-$screen.png"
+      test -s "$out/pad-$screen.png"
+    done
+    exit 0
+  fi
   if [[ "${SESSION:-}" == login ]]; then
     bash checks/login3.sh "$api" "$out"
     exit 0

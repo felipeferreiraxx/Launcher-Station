@@ -1,1 +1,1 @@
-motion 3.0.3 • Antecipar o primeiro desenho sob o seletor opaco e comparar o mesmo toque
+controls 3.0.4 • Controle virtual da Station em PSP, PS2 e corrida
