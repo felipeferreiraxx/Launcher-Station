@@ -11,6 +11,13 @@
             stationTimer.postDelayed(this,125);
         }
     };
+    @android.annotation.TargetApi(33)
+    private static final class StationBack33 {
+        static void install(NativeActivity activity) {
+            activity.getOnBackInvokedDispatcher().registerOnBackInvokedCallback(
+                android.window.OnBackInvokedDispatcher.PRIORITY_OVERLAY,activity::stationLeave);
+        }
+    }
     private void stationWatch(){
         stationTimer.removeCallbacks(stationPoll);
         stationMenuFrames=0;
@@ -65,7 +72,11 @@
         if(parent instanceof android.view.ViewGroup)((android.view.ViewGroup)parent).removeView(stationPad);
         stationPad=null;
     }
+    private boolean stationBackInstalled;
     private void stationExitButton(){
+        if(android.os.Build.VERSION.SDK_INT>=33&&!stationBackInstalled){
+            StationBack33.install(this);stationBackInstalled=true;
+        }
         if(stationPad!=null&&stationPad.getParent()!=null)return;
         stationDetachPad();
         if(stationSkin){

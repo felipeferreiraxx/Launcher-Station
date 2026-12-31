@@ -34,7 +34,7 @@ timeout 210 adb shell am instrument -w -r -e reopen yes "$base.test/$base.Statio
 grep -F STATION_REOPEN_PASS "$RUNNER_TEMP/reopen.log" || failed=1
 collect_images pad1 pad2 pad3
 if [[ $failed != 0 ]]; then
-    timeout 10 adb logcat -d -s NativeActivity PpssppActivity ActivityTaskManager ActivityManager | grep -E 'app.launcherstation|shuttingDown|onDestroy|onResume|onPause|onCreate' | tail -55 || true
+    timeout 10 adb logcat -d -s PPSSPPNativeActivity PpssppActivity ActivityTaskManager ActivityManager | grep -E 'app.launcherstation|shuttingDown|Calling|onDestroy|onResume|onPause|onCreate' | tail -55 || true
     timeout 10 adb logcat -b crash -d | tail -40 || true
     exit 1
 fi
