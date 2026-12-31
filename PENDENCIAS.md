@@ -1,11 +1,11 @@
 # Critérios para liberação
 
-A versão 3.0.2 está disponível para teste local em paralelo às anteriores. Consulte [a validação do login](ENTRADA-3.0.2.md). Antes de distribuir uma versão de produção, confira os itens abaixo.
+A versão 3.0.3 está disponível para teste local em paralelo às anteriores. Consulte [a validação do login](ENTRADA-3.0.3.md). Antes de distribuir uma versão de produção, confira os itens abaixo.
 
 1. Repetir a matriz e o ensaio prolongado se o binário mudar. Os resultados e os limites da 3.0.1 estão em [VALIDACAO-3.md](VALIDACAO-3.md).
 2. Definir o identificador e guardar a chave definitiva fora do repositório. Testar atualização e migração com dados sintéticos. O piloto tem armazenamento independente.
 3. Homologar os motores por jogo e arquitetura. Registrar falhas em vez de marcar títulos como compatíveis sem evidência.
-4. Testar aparelhos físicos, especialmente S20 FE com e sem DeX, acessórios conectados por USB, por hub e por Bluetooth. Medir temperatura, fluidez, áudio e consumo.
+4. Testar aparelhos físicos, especialmente S20 FE com e sem DeX, acessórios conectados por USB, por hub e por Bluetooth. Medir temperatura, fluidez, áudio e consumo. As medições desta rodada usaram renderização por software.
 5. Homologar a operação da biblioteca com HTTPS, objetos autorizados, espaço insuficiente, pausa, reconexão, integridade, restauração e retirada de conteúdo.
 6. Revisar os avisos do lint e a compatibilidade com as políticas de publicação antes de promover a versão.
 
