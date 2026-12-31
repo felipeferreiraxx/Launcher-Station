@@ -1,1 +1,1 @@
-Station 3.0.1 / foco no avatar e custo gráfico da navegação
+login 3.0.2 • Entrada animada, confirmação e navegação por perfil

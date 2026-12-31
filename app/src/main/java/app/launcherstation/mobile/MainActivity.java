@@ -34,6 +34,9 @@ public final class MainActivity extends Activity {
     final ExecutorService images=Executors.newSingleThreadExecutor();
     StationIntro intro;
     private boolean chimeLoaded;
+    boolean loginLoaded;
+    ProfileArrival arrival;
+    private float[] nextOrigin;
     private int skipped=-1;
     void startChime(){if(chimeLoaded&&intro!=null)intro.soundReady();}
     void previewIntro(){
@@ -46,6 +49,7 @@ public final class MainActivity extends Activity {
         if(intro!=source)return;
         intro=null;
         if(userScreen!=null)userScreen.reveal();
+        if(arrival!=null)arrival.begin();
         ambience.invalidate();
     }
     final GameLauncher launcher=new GameLauncher(this);
@@ -127,7 +131,7 @@ public final class MainActivity extends Activity {
     }
     void updateBack(){
         if(Build.VERSION.SDK_INT<33)return;
-        if(hub!=null||launcher.busy()||userScreen!=null||panel!=null||page!=0){
+        if(hub!=null||launcher.busy()||userScreen!=null||arrival!=null||panel!=null||page!=0){
             if(releaseBack==null)releaseBack=NewBack.listen(this);
         }else if(releaseBack!=null){releaseBack.run();releaseBack=null;}
     }
@@ -149,6 +153,7 @@ public final class MainActivity extends Activity {
         prefs=getSharedPreferences(Players.library(players.storage()),MODE_PRIVATE);
         access=new ProfileAccess(this);friends=new Friends(this);house=new LocalFriends(this);
         boolean changed=state!=null&&state.getInt("player",0)!=players.storage();
+        float[] origin=changed?state.getFloatArray("entryOrigin"):null;
         if(changed)state=new Bundle();
         controls=new ControlPrefs(prefs);
         controls.retireBuiltins();journal=new Journal(this);album=new Album(this);room=new LivingRoom(this);
@@ -166,7 +171,9 @@ public final class MainActivity extends Activity {
         tabSound=sounds.load(this,R.raw.tab,1);
         boolean splash=state==null&&option(INTRO)!=0&&option(REDUCE)==0&&android.animation.ValueAnimator.areAnimatorsEnabled();
         sounds.setOnLoadCompleteListener((pool,id,status)->{
-            if(id==bootSound&&status==0&&!isDestroyed()){chimeLoaded=true;startChime();}
+            if(status!=0||isDestroyed())return;
+            if(id==bootSound){chimeLoaded=true;startChime();}
+            if(id==loginSound){loginLoaded=true;if(arrival!=null)arrival.soundReady();}
         });
         gameSound=sounds.load(this,R.raw.game_start,1);
         bootSound=sounds.load(this,R.raw.startup,1);
@@ -206,14 +213,16 @@ public final class MainActivity extends Activity {
             if(panel!=null&&panel.section==0&&state.getBoolean("padTest"))panel.beginTest();
         }
         render();
-        if(!access.justUnlocked()&&access.locked(players.active)){
+        boolean authorized=access.justUnlocked();
+        if(!authorized&&access.locked(players.active)){
             if(panel!=null)closeSettings();
             showUsers(false,false,null);
         }else if(state==null&&!players.auto())showUsers(false,false,null);
         else if(state!=null&&state.getBoolean("picker")&&panel==null)showUsers(state.getBoolean("canReturn"),false,state);
         if(state!=null&&state.containsKey("central")&&panel==null&&userScreen==null)central(state.getInt("central"));
+        // Only a verified hand-off or a cold automatic login is a new session.
+        if(userScreen==null&&(authorized||(state==null&&players.auto())))arrive(null,origin,splash);
         if(splash)previewIntro();
-        else if(changed&&userScreen==null)window.postDelayed(()->{if(!isDestroyed())tone(loginSound);},330);
     }
     @Override protected void onActivityResult(int request,int result,Intent data){
         super.onActivityResult(request,result,data);
@@ -243,6 +252,7 @@ public final class MainActivity extends Activity {
     }
     @Override protected void onStart(){super.onStart();watch.start();input.start();}
     @Override protected void onPause(){
+        if(arrival!=null)arrival.finish();
         if(intro!=null)intro.finish();
         if(editor!=null)editor.cancel();
         score.pause();room.pause();skipped=-1;ambience.awake(false);launcher.pause();input.release();super.onPause();
@@ -296,6 +306,7 @@ public final class MainActivity extends Activity {
         if(hub!=null)out.putInt("central",hub.section);
         out.putString("albumTarget",album.target);
         out.putInt("player",players.storage());
+        if(nextOrigin!=null)out.putFloatArray("entryOrigin",nextOrigin);
         if(userScreen!=null&&!switching)userScreen.save(out);
         out.putString("target",imports.target);out.putInt("mode",imports.mode);
         out.putString("selected",selected); out.putInt("page",page);
@@ -517,7 +528,7 @@ public final class MainActivity extends Activity {
         return false;
     }
     void showUsers(boolean back,boolean edit,Bundle state){
-        if(userScreen!=null||panel!=null)return;
+        if(switching||userScreen!=null||panel!=null)return;
         if(back&&players.isGuest()){access.endGuest();return;}
         input.release();
         revealHome(false);
@@ -529,21 +540,46 @@ public final class MainActivity extends Activity {
         if(userScreen==null||switching)return;
         access.require(id,()->enterVerified(id));
     }
+    void returnFromUsers(){
+        if(switching||userScreen==null)return;
+        access.require(players.active,()->{
+            if(switching||userScreen==null)return;
+            input.release();window.removeView(userScreen);userScreen=null;
+            revealHome(true);render();home.finishArrival();
+        });
+    }
     private void enterVerified(int id){
         if(switching||userScreen==null||!players.activate(id))return;
         input.release();
+        float[] origin=userScreen.portraitOrigin(id);
         if(id!=players.active){
-            access.handoff(id);
-            switching=true;
+            nextOrigin=origin;access.handoff(id);switching=true;
             recreate();return;
         }
-        tone(loginSound);window.removeView(userScreen);userScreen=null;
-        revealHome(true);render();
-        if(option(REDUCE)==0){
-            home.setAlpha(.07f);home.setTranslationY(dp(12));home.setScaleX(1.036f);home.setScaleY(1.036f);
-            home.animate().alpha(1).translationY(0).scaleX(1).scaleY(1).setDuration(380)
-                .setInterpolator(new android.view.animation.DecelerateInterpolator(2)).start();
+        UserScreen picker=userScreen;userScreen=null;
+        revealHome(true);
+        arrive(picker,origin,false);
+        render();
+    }
+    private void arrive(UserScreen picker,float[] origin,boolean waitForIntro){
+        if(option(REDUCE)!=0||!android.animation.ValueAnimator.areAnimatorsEnabled()){
+            if(picker!=null)window.removeView(picker);
+            if(loginLoaded)tone(loginSound);
+            return;
         }
+        switching=true;
+        if(picker!=null)picker.retire(players.active);
+        home.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS);
+        arrival=new ProfileArrival(this,picker,origin);
+        window.addView(arrival,new FrameLayout.LayoutParams(-1,-1));
+        updateBack();
+        if(!waitForIntro)arrival.begin();
+    }
+    void endArrival(ProfileArrival source){
+        if(arrival!=source)return;
+        window.removeView(source);arrival=null;switching=false;
+        home.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_AUTO);
+        home.finishArrival();updateBack();ambience.invalidate();
     }
     void profileMenu(){
         if(players.isGuest()){access.endGuest();return;}
@@ -598,6 +634,8 @@ public final class MainActivity extends Activity {
     void navigateBack(){
         if(editor!=null)editor.cancel();
         else if(intro!=null)intro.finish();
+        else if(arrival!=null)arrival.finish();
+        else if(switching)return;
         else if(hub!=null)hub.back();
         else if(launcher.busy())launcher.cancel();
         else if(userScreen!=null)userScreen.back();
@@ -682,8 +720,17 @@ public final class MainActivity extends Activity {
             if(k.getAction()==KeyEvent.ACTION_DOWN){skipped=code;intro.finish();}
             return true;
         }
+        if(switching){
+            int code=k.getKeyCode();
+            if(code==KeyEvent.KEYCODE_VOLUME_UP||code==KeyEvent.KEYCODE_VOLUME_DOWN||code==KeyEvent.KEYCODE_VOLUME_MUTE)
+                return super.dispatchKeyEvent(k);
+            if(arrival!=null&&k.getAction()==KeyEvent.ACTION_DOWN&&k.getRepeatCount()==0&&
+               (code==KeyEvent.KEYCODE_BACK||code==KeyEvent.KEYCODE_ESCAPE)){
+                skipped=code;arrival.finish();
+            }
+            return true;
+        }
         if(launcher.busy())return launcher.key(k)||super.dispatchKeyEvent(k);
-        if(switching)return true;
         if(editor!=null)return editor.key(k)||super.dispatchKeyEvent(k);
         if(hub!=null)return ProfileKeys.route(this,window,k)||hub.key(k)||super.dispatchKeyEvent(k);
         if(userScreen!=null)return userScreen.key(k)||super.dispatchKeyEvent(k);
@@ -691,6 +738,7 @@ public final class MainActivity extends Activity {
     }
     @Override public boolean dispatchTouchEvent(MotionEvent e){
         if(room!=null&&room.touch(e))return true;
+        if(switching&&intro==null)return true;
         if(panel!=null&&e.isFromSource(InputDevice.SOURCE_MOUSE))panel.motion(e);
         return super.dispatchTouchEvent(e);
     }

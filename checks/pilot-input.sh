@@ -3,10 +3,10 @@
 set -euo pipefail
 test "$(adb shell getprop ro.kernel.qemu | tr -d '\r')" = 1
 api=$1 out=$2
-pkg=app.launcherstation.mobile.pilot3.r1
+source checks/pilot-version.sh
 activity="$pkg/app.launcherstation.mobile.MainActivity"
-adb install -r packages/Station-3.0.1.apk
-sha256sum packages/Station-3.0.1.apk | tee "$out/binary.txt"
+adb install -r "$apk"
+sha256sum "$apk" | tee "$out/binary.txt"
 adb shell settings put system accelerometer_rotation 0
 adb shell settings put system user_rotation 1
 adb shell settings put system show_touches 1

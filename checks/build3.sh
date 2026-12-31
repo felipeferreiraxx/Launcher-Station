@@ -13,6 +13,6 @@ run_gradle() {
 run_gradle -PstationOrigin=https://catalog.invalid :app:assembleDebug :app:assembleDebugAndroidTest
 tar -cf packages/lab.tar app/build/outputs/apk/debug/app-debug.apk app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk
 run_gradle -Ppilot3 :app:assembleRelease
-cp app/build/outputs/apk/release/app-release.apk packages/Station-3.0.1.apk
-python3 checks/verify_apk.py packages/Station-3.0.1.apk --pilot
-(cd packages; sha256sum Station-3.0.1.apk lab.tar > SHA256SUMS)
+cp app/build/outputs/apk/release/app-release.apk packages/Station-3.0.2.apk
+python3 checks/verify_apk.py packages/Station-3.0.2.apk --pilot
+(cd packages; sha256sum Station-3.0.2.apk lab.tar > SHA256SUMS)

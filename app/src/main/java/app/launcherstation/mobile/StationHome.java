@@ -79,6 +79,11 @@ final class StationHome extends FrameLayout {
     private int drawToken,selectionRevision;
     private String gameAtSelection;
     private TextView play;
+    ImageView profileButton;
+    void finishArrival(){
+        if(profileButton!=null)profileButton.setAlpha(1f);
+        if(h.atHome()&&!isInTouchMode()&&hasRail())covers.get(prev).requestFocus();
+    }
     StationHome(MainActivity a){
         super(a);h=a;feature=new FrameLayout(a);
         setClipToPadding(false);setClipChildren(true);
@@ -186,6 +191,8 @@ final class StationHome extends FrameLayout {
         updateTime();
         put(this,clock,right-u(56),y,u(56),bar);
         ImageView portrait=icon(this,R.drawable.card8,"Perfil local",right-u(99),y+u(8),u(25),u(25),true,h::profileMenu);
+        profileButton=portrait;
+        if(h.arrival!=null)portrait.setAlpha(0f);
         Portrait.show(portrait,h.players.icon(h.players.active));
         portrait.setContentDescription("Perfil local · "+h.players.name(h.players.active));
         portrait.setScaleType(ImageView.ScaleType.CENTER_CROP);

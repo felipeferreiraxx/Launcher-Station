@@ -95,7 +95,7 @@ final class UserScreen extends FrameLayout {
         width=w;height=h;unit=Math.max(.08f,Math.min(h/450f,w/756f));
         if(keys!=null)return;
         if(name!=null)draft=name.getText().toString();
-        post(()->{if(isAttachedToWindow())drawPage();});
+        post(()->{if(isAttachedToWindow()&&a.userScreen==this)drawPage();});
     }
     private int u(float value){return Math.round(value*unit);}
     private <T extends View> T place(T v,int cx,int cy,int w,int h){
@@ -158,7 +158,7 @@ final class UserScreen extends FrameLayout {
             holders[ix]=group;
             group.setContentDescription(title);group.setFocusable(true);group.setFocusedByDefault(id==users.active);group.setSoundEffectsEnabled(false);
             group.setOnClickListener(v->{
-                if(a.switching)return;
+                if(a.userScreen!=this||a.switching)return;
                 a.tone(a.click);
                 if(which<0){
                     edit=users.count();draft="";icon=nextIcon();drawPage();
@@ -200,6 +200,24 @@ final class UserScreen extends FrameLayout {
         }
         highlight(focused,false);
         holders[focused+1].requestFocusFromTouch();
+    }
+    // Normalized coordinates also survive the Activity recreation on a profile change.
+    float[] portraitOrigin(int id){
+        if(getHeight()==0||getWidth()==0)return null;
+        View face=edit>=0&&avatars[icon]!=null ? ((FrameLayout)avatars[icon]).getChildAt(0) : portraits[id+1];
+        if(face==null||!face.isAttachedToWindow()||face.getWidth()==0)return null;
+        int[] offset=new int[2],point=new int[2];
+        getLocationInWindow(offset);face.getLocationInWindow(point);
+        float radius=face.getWidth()*.5f*face.getScaleX()*content.getScaleX();
+        return new float[]{(point[0]-offset[0]+radius)/getWidth(),
+                           (point[1]-offset[1]+radius)/getHeight(),radius/getHeight()};
+    }
+    void retire(int id){
+        content.animate().cancel();
+        setImportantForAccessibility(IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS);
+        setDescendantFocusability(FOCUS_BLOCK_DESCENDANTS);
+        View picked=edit>=0?avatars[icon]:holders[id+1];
+        if(picked!=null)picked.setVisibility(INVISIBLE);
     }
     private int nextIcon(){
         for(int candidate=1;candidate<Players.ICONS;candidate++){
@@ -287,7 +305,7 @@ final class UserScreen extends FrameLayout {
     void back(){
         if(keys!=null){closeKeys(null);return;}
         if(edit>=0){hideKeyboard();edit=-1;focused=users.active;drawPage();}
-        else if(canReturn)a.enter(users.active);else a.finish();
+        else if(canReturn)a.returnFromUsers();else a.finish();
     }
     boolean key(KeyEvent event){
         if(keys!=null)return keys.key(event);

@@ -26,7 +26,8 @@ final class ProfileAccess {
     void handoff(int slot){pending=a.players.storage(slot);}
     boolean justUnlocked(){boolean pass=pending==a.players.storage();pending=-1;return pass;}
     void guest(){
-        if(a.players.addGuest()){a.switching=true;a.recreate();}
+        if(a.switching)return;
+        if(a.players.addGuest()){handoff(a.players.guest());a.switching=true;a.input.release();a.recreate();}
         else a.tip("Os cinco espaços de perfil estão ocupados.");
     }
     void endGuest(){

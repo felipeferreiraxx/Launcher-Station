@@ -20,10 +20,12 @@ def dimensions(p):
 
 def check_package(folder,sha):
     parallel=(folder/'parallel.txt').read_text()
-    require(sha+'  packages/Station-3.0.1.apk' in parallel,'hash do APK')
+    version='3.0.2' if 'packages/Station-3.0.2.apk' in parallel else '3.0.1'
+    pilot='app.launcherstation.mobile.pilot3.'+('r2' if version=='3.0.2' else 'r1')
+    require(sha+'  packages/Station-'+version+'.apk' in parallel,'hash do APK')
     require(parallel.count('package:')>=2 and 'Status: ok' in parallel,'início')
     require('app.launcherstation.mobile' not in (folder/'events.log').read_text(),'crash ou ANR')
-    require('app.launcherstation.mobile.pilot3.r1' in (folder/'parallel-graphics.log').read_text(),'sem amostra gráfica do piloto')
+    require(pilot in (folder/'parallel-graphics.log').read_text(),'sem amostra gráfica do piloto')
 
 def check_suite(p,sha):
     folder=p.parent

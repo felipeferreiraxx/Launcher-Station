@@ -225,6 +225,7 @@ public final class StationLab extends Instrumentation {
                 check(a.userScreen==null,"center enters selected avatar");
             }
         });
+        until(()->a.atHome()&&a.arrival==null,"entry completed");
         line("UI • DPAD_CENTER enters the highlighted avatar");
         until(()->!a.home.covers.isEmpty()&&a.home.covers.get(1).getWidth()>0,"rail ready");
         ui(()->{check(a.atHome(),"start");a.showUsers(true,true,null);});
@@ -504,7 +505,7 @@ public final class StationLab extends Instrumentation {
             a.showUsers(false,false,null);a.enter(slot);typeCode("8111");
         });
         until(()->db.getInt("fails."+id,0)==1,"refusal");
-        check(a.userScreen!=null&&a.dialog!=null,"still locked");
+        check(a.userScreen!=null&&a.dialog!=null&&a.arrival==null,"still locked");
         SystemClock.sleep(1050);
         ui(()->typeCode("7148"));
         until(()->a.atHome()&&a.hasWindowFocus(),"correct PIN");
@@ -659,6 +660,75 @@ public final class StationLab extends Instrumentation {
         ui(()->{if(a.userScreen!=null)a.enter(a.players.active);});
         until(()->a.hasWindowFocus()&&a.atHome()&&a.home.railSettled(),"ready after login");
     }
+    private void waitForShelf(String label){
+        until(()->a.hasWindowFocus()&&a.loaded&&a.atHome()&&a.home.railSettled()&&
+               a.home.profileButton!=null&&a.home.profileButton.getAlpha()==1f,label);
+        check(a.arrival==null&&!a.switching&&a.userScreen==null,label+" cleanup");
+    }
+    private void picker(){
+        ui(()->a.showUsers(true,false,null));
+        until(()->a.userScreen!=null&&a.userScreen.findFocus()!=null&&a.userScreen.getWidth()>0,"chooser focus");
+    }
+    private void login(){
+        Players profiles=new Players(getTargetContext().getSharedPreferences("players",0));
+        check(profiles.save(0,"Piloto",2).isEmpty()&&profiles.save(1,"Luna",1).isEmpty(),"lab profiles");
+        a=(MainActivity)startActivitySync(new Intent(getTargetContext(),MainActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
+        until(()->a.hasWindowFocus()&&a.loaded&&a.intro==null&&a.userScreen!=null&&a.userScreen.findFocus()!=null,"first focus");
+        SystemClock.sleep(550);
+        ui(()->{
+            press(KEYCODE_BUTTON_A);
+            ProfileArrival one=a.arrival;
+            check(one!=null&&a.switching&&!a.atHome()&&a.userScreen==null,"animated confirmation");
+            check(one.getContentDescription().toString().equals("Entrando como Piloto"),"correct name");
+            for(int i=0;i<8;i++){
+                press(KEYCODE_ENTER,InputDevice.SOURCE_KEYBOARD);press(KEYCODE_BUTTON_A);
+                press(KEYCODE_DPAD_RIGHT,InputDevice.SOURCE_DPAD);
+                long now=SystemClock.uptimeMillis();
+                for(int action:new int[]{MotionEvent.ACTION_DOWN,MotionEvent.ACTION_UP}){
+                    MotionEvent e=MotionEvent.obtain(now,now,action,80,50,0);
+                    try{check(a.dispatchTouchEvent(e),"blocked tap");}finally{e.recycle();}
+                }
+            }
+            check(one==a.arrival&&!a.launcher.busy()&&a.page==0&&a.dialog==null,"no repeat");
+        });
+        photo("entry",760);
+        waitForShelf("first arrival");
+        line("UI • single arrival, repeated keys and taps consumed, profile button restored");
+        picker();
+        ui(()->{
+            press(KEYCODE_ENTER,InputDevice.SOURCE_KEYBOARD);
+            check(a.arrival!=null,"keyboard entrance");
+            press(KEYCODE_ESCAPE,InputDevice.SOURCE_KEYBOARD);
+            check(a.arrival==null&&a.atHome()&&!a.isFinishing(),"skip once");
+        });
+        waitForShelf("skip");
+        ui(()->a.controls.put("",InputRules.Option.REDUCE,1));
+        picker();
+        ui(()->{
+            press(KEYCODE_DPAD_CENTER,InputDevice.SOURCE_DPAD);
+            check(a.atHome()&&a.arrival==null,"reduced motion instant");
+            a.controls.put("",InputRules.Option.REDUCE,0);
+        });
+        waitForShelf("reduced");
+        picker();
+        ui(()->{a.userScreen.back();check(a.atHome()&&a.arrival==null,"cancel without entrance");});
+        waitForShelf("cancel");
+        line("UI • keyboard, skip, reduced motion, cancel verified");
+        picker();
+        ActivityMonitor monitor=addMonitor(MainActivity.class.getName(),null,false);
+        ui(()->{press(KEYCODE_DPAD_RIGHT);press(KEYCODE_BUTTON_A);});
+        Activity another=waitForMonitorWithTimeout(monitor,25000);removeMonitor(monitor);
+        check(another!=null&&another!=a,"switch recreation");a=(MainActivity)another;
+        check(a.players.active==1&&a.players.name(1).equals("Luna"),"new identity");
+        ui(()->check(a.arrival!=null&&a.arrival.getContentDescription().toString().equals("Entrando como Luna"),"new portrait"));
+        waitForShelf("new profile");
+        line("UI • profile change, new name and navigation after recreation verified");
+        pin();
+        guest();
+        waitForShelf("after guest");
+        ui(()->{a.players.auto(true);a.controls.put("",InputRules.Option.INTRO,0);});
+        line("UI • automatic login enabled for cold start");
+    }
     private void tour(){
         Players u=new Players(getTargetContext().getSharedPreferences("players",0));
         check(u.save(0,"Piloto",2).isEmpty()&&u.save(1,"Luna",1).isEmpty()&&u.save(2,"Leo",3).isEmpty(),"lab users");
@@ -706,6 +776,9 @@ public final class StationLab extends Instrumentation {
         Bundle b=new Bundle();
         try{
             line("API "+Build.VERSION.SDK_INT+" "+Build.MODEL);
+            if("yes".equals(args.getString("login"))){
+                login();b.putString("stream","STATION_LOGIN_PASS\n");finish(Activity.RESULT_OK,b);return;
+            }
             if("yes".equals(args.getString("tour"))){
                 tour();b.putString("stream","STATION_TOUR_PASS\n");finish(Activity.RESULT_OK,b);return;
             }

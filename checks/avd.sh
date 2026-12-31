@@ -61,7 +61,7 @@ hw.gpu.enabled=yes
 hw.gpu.mode=$gpu
 EOF
 audio=(-no-audio)
-if [[ "${SESSION:-}" == sound ]]; then
+if [[ "${SESSION:-}" == sound || ( "${SESSION:-}" == login && "$api" == 29 ) ]]; then
   audio=()
   export QEMU_AUDIO_DRV=wav QEMU_WAV_PATH="$PWD/$out/qemu.wav"
 elif [[ "${STATION_AUDIO:-}" == yes ]]; then
@@ -109,6 +109,10 @@ adb shell settings put system screen_off_timeout 10800000
 sleep 4
 adb logcat -c
 if [[ "${PREBUILT:-no}" == yes ]]; then
+  if [[ "${SESSION:-}" == login ]]; then
+    bash checks/login3.sh "$api" "$out"
+    exit 0
+  fi
   if [[ "${SESSION:-}" == devices ]]; then
     python3 -u checks/acessorios3.py "$out" | tee "$out/devices.log"
     exit 0

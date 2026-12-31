@@ -4,14 +4,14 @@ set -euo pipefail
 out=$1
 test "$(adb shell getprop ro.kernel.qemu | tr -d '\r')" = 1
 base=app.launcherstation.mobile
-pkg=$base.pilot3.r1
+source checks/pilot-version.sh
 {
   adb install -r app/build/outputs/apk/debug/app-debug.apk
-  adb install -r packages/Station-3.0.1.apk
+  adb install -r "$apk"
   adb shell pm path "$base" | grep 'package:'
   adb shell pm path "$pkg" | grep 'package:'
   adb shell am start -W -n "$pkg/$base.MainActivity"
-  sha256sum packages/Station-3.0.1.apk
+  sha256sum "$apk"
 } | tee "$out/parallel.txt"
 sleep 7
 adb shell dumpsys activity activities > "$out/tasks.txt"

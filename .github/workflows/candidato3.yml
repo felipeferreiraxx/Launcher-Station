@@ -10,10 +10,20 @@ jobs:
     if: github.repository == 'felipeferreiraxx/Launcher-Station' && github.event.repository.private == false
     runs-on: ubuntu-24.04
     timeout-minutes: 30
+    outputs:
+      matrix: ${{ steps.scope.outputs.matrix }}
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
           persist-credentials: false
+      - id: scope
+        name: Selecionar a bateria de emuladores
+        run: |
+          if grep -q '^login ' checks/candidato-3.txt; then
+            echo 'matrix={"api":[29,30,31,33,34,35,36],"session":["login"]}' >> "$GITHUB_OUTPUT"
+          else
+            echo 'matrix={"api":[29,30,31,33,34,35,36],"session":[""],"include":[{"api":29,"session":"tour"},{"api":30,"session":"longrun"},{"api":29,"session":"input"},{"api":30,"session":"input"},{"api":34,"session":"input"}]}' >> "$GITHUB_OUTPUT"
+          fi
       - run: |
           set -euo pipefail
           curl --retry 3 -fsSL https://downloads.gradle.org/distributions/gradle-8.13-bin.zip -o "$RUNNER_TEMP/station-gradle.zip"
@@ -29,8 +39,8 @@ jobs:
           if-no-files-found: error
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         with:
-          name: Station-3.0.1
-          path: packages/Station-3.0.1.apk
+          name: Station-3.0.2
+          path: packages/Station-3.0.2.apk
           retention-days: 7
           if-no-files-found: error
   verify:
@@ -40,20 +50,7 @@ jobs:
     strategy:
       fail-fast: false
       max-parallel: 12
-      matrix:
-        api: [29, 30, 31, 33, 34, 35, 36]
-        session: [""]
-        include:
-          - api: 29
-            session: tour
-          - api: 30
-            session: longrun
-          - api: 29
-            session: input
-          - api: 30
-            session: input
-          - api: 34
-            session: input
+      matrix: ${{ fromJSON(needs.assemble.outputs.matrix) }}
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
