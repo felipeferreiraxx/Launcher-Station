@@ -72,10 +72,14 @@ def launch(name,tag):
     focus=shell("dumpsys window | grep -m 1 mCurrentFocus || true")
     print("FOCUS",focus)
     shot(tag+"-menu")
-    key("BUTTON_A")
-    time.sleep(.9);shell("input","tap",1130,545);time.sleep(.6)
+    def hold(x,y,ms):
+        shell("input","touchscreen","swipe",x,y,x,y,ms)
+    hold(1129,563,1000)
+    time.sleep(1)
+    hold(725,655,1000)
+    time.sleep(1)
     for i,k in enumerate(["DPAD_LEFT","DPAD_RIGHT","DPAD_RIGHT","DPAD_LEFT"]):
-        key(k);time.sleep(.6)
+        hold(51 if k=="DPAD_LEFT" else 157,304,700);time.sleep(.4)
         if i==2:shot(tag+"-play")
     time.sleep(1.5)
     return "PpssppActivity" in focus or "PspPlayer" in focus or "Ppsspp" in focus

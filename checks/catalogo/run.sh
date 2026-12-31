@@ -69,7 +69,7 @@ fi
 previews || true
 if [ "$api" = 29 ]; then
   for prefix in Station Orbital; do
-    ffmpeg -nostdin -loglevel error -sseof -11 -i out/"$prefix-$api.mp4" -vf 'fps=20,scale=854:480,setsar=1' -an -c:v libx264 -crf 26 -preset fast "$prefix.mp4"
+    ffmpeg -nostdin -loglevel error -sseof -15 -i out/"$prefix-$api.mp4" -vf 'fps=20,scale=854:480,setsar=1' -an -c:v libx264 -crf 25 -preset fast "$prefix.mp4"
   done
   printf '%s\n' 'file Station.mp4' 'file Orbital.mp4' >files.lst
   ffmpeg -nostdin -loglevel error -f concat -safe 1 -i files.lst -an -c:v copy -movflags +faststart "Download-$api.mp4"
