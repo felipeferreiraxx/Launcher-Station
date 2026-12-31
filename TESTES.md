@@ -2,6 +2,8 @@
 
 ## Laboratório 3.0
 
+A rodada de login da [3.0.2](ENTRADA-3.0.2.md) usa `SESSION=login` e `PREBUILT=yes` com os arquivos novos de `checks/build3.sh`. O marcador de rodada começa com `login ` apenas para a bateria focada. Para solicitar a matriz completa, remova esse prefixo. O piloto tem outro pacote para preservar os dados da instalação 3.0.1. Use os fluxos de repetição com os respectivos binários históricos.
+
 O fluxo completo de candidato está em `.github/workflows/candidato3.yml`. Veja [STATION-3.md](STATION-3.md) para as diferenças entre o APK piloto, o cliente instrumentado e o aplicativo sintético. O registro de evidências usa `checks/evidence3.py`. Os testes suplementares e a conferência do pacote completo estão descritos em [VALIDACAO-3.md](VALIDACAO-3.md).
 
 ## Preparar

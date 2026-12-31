@@ -6,7 +6,7 @@ Trabalhe na branch `feature/station-launcher-3.0`. O projeto mantém o cliente e
 
 | Função | Implementação | Como conferir |
 | --- | --- | --- |
-| Abertura e escolha de usuário | StationIntro, UserScreen, ProfileKeys | Pular abertura, editar avatar, digitar com controle, confirmar e cancelar |
+| Abertura e escolha de usuário | StationIntro, UserScreen, ProfileKeys, ProfileArrival, ArrivalMotion | Pular abertura, editar avatar, digitar com controle, confirmar e cancelar |
 | Dados do perfil | Players, ProfileAccess, LocalFriends, Friends | Trocar usuário, confirmar PIN, entrar como convidado e sair. O ID permanente mantém os arquivos separados mesmo se a posição mudar |
 | Carrossel | StationHome, RailView, RailDrag | Arrastar, inverter, soltar, cancelar e tocar durante uma transição. O deslocamento fracionário atualiza a escala sem reconstruir o menu a cada movimento |
 | Catálogo e organização | LibraryRules, StationHome, ConsoleMenu | Conferir as sete categorias, fixar um jogo e mover para uma pasta |
@@ -50,17 +50,19 @@ Use JDK 17, Gradle 8.13, SDK Android 36 e Build Tools 35.0.0. Siga os requisitos
 bash checks/check.sh
 bash checks/build3.sh
 gradle :app:lintDebug
-python3 checks/verify_apk.py packages/Station-3.0.1.apk --pilot
+python3 checks/verify_apk.py packages/Station-3.0.2.apk --pilot
 ```
 
-A construção prepara o cliente de laboratório e sua instrumentação em `packages/lab.tar`. Também gera `packages/Station-3.0.1.apk` sem depuração e o arquivo de hashes. O campo `stationOrigin` do laboratório aponta para o host reservado de dados sintéticos. O piloto mantém a configuração comum sem servidor de produção. O processo usa a chave de desenvolvimento do ambiente para o teste. Guarde chaves e dados pessoais fora do Git.
+A construção prepara o cliente de laboratório e sua instrumentação em `packages/lab.tar`. Também gera `packages/Station-3.0.2.apk` sem depuração e o arquivo de hashes. O campo `stationOrigin` do laboratório aponta para o host reservado de dados sintéticos. O piloto mantém a configuração comum sem servidor de produção. O processo usa a chave de desenvolvimento do ambiente para o teste. Guarde chaves e dados pessoais fora do Git.
 
-Para uma rodada completa, altere o identificador de `checks/candidato-3.txt` e envie o commit na branch 3.0 do cliente. O fluxo monta os dois pacotes uma vez e distribui os mesmos arquivos aos emuladores. Cada instância instala o piloto, confere o pacote, abre a interface e registra a tela. A instrumentação executa a bateria longa no cliente de laboratório com o mesmo código da interface. Os ensaios de estabilidade e de vídeo têm instâncias próprias.
+Para uma rodada focada na animação, comece a linha de `checks/candidato-3.txt` com `login ` e acrescente um identificador novo. Veja [o procedimento de entrada](ENTRADA-3.0.2.md).
+
+Para uma rodada completa, escreva um identificador novo sem o prefixo de login em `checks/candidato-3.txt` e envie o commit na branch 3.0 do cliente. O fluxo monta os dois pacotes uma vez e distribui os mesmos arquivos aos emuladores. Cada instância instala o piloto, confere o pacote, abre a interface e registra a tela. A instrumentação executa a bateria longa no cliente de laboratório com o mesmo código da interface. Os ensaios de estabilidade e de vídeo têm instâncias próprias.
 
 Para conferir as evidências baixadas, extraia cada arquivo de resultados em uma subpasta diferente e execute o comando abaixo com o APK da mesma rodada.
 
 ```sh
-python3 checks/evidence3.py resultados packages/Station-3.0.1.apk
+python3 checks/evidence3.py resultados packages/Station-3.0.2.apk
 ```
 
 O verificador exige as sete APIs, a mesma assinatura de arquivo SHA-256 do piloto, dimensões das imagens, passagem pelas funções, ausência de falhas registradas do app e duração do ensaio. As contagens de dispositivos são independentes dos cenários de regras do computador. Os passos de teclado e controle são eventos injetados na atividade. Cada sequência de toque direta passa pela própria vista do carrossel. Há também uma bateria menor de gestos injetados pelo sistema Android.
