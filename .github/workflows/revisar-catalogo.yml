@@ -1,0 +1,50 @@
+name: Station - Revisar capturas do catalogo
+on:
+  push:
+    branches: [codex/station-305-emuladores]
+    paths: ['.github/workflows/revisar-catalogo.yml']
+permissions:
+  contents: read
+  actions: read
+jobs:
+  review:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 6
+    strategy:
+      matrix:
+        api: [29, 33]
+    steps:
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+        with:
+          run-id: 52995455958
+          github-token: ${{ github.token }}
+          name: Station-catalogo-${{ matrix.api }}
+          path: capture
+      - name: Quadros de controle e cópia compacta em tempo real
+        shell: bash
+        run: |
+          set -eu
+          sudo apt-get update -qq
+          sudo apt-get install -y --no-install-recommends ffmpeg >/dev/null
+          cd capture
+          for pic in *.png; do
+            echo "PREVIEW out/$pic"
+            ffmpeg -nostdin -loglevel error -i "$pic" -vf scale=588:-2 -q:v 4 -frames:v 1 -f image2pipe -vcodec mjpeg - | base64 -w 3800
+            echo PREVIEW_END
+          done
+          for file in *.mp4; do
+            echo "$file"
+            ffprobe -v error -show_entries format=duration:stream=codec_name,width,height "$file"
+            ffmpeg -nostdin -loglevel error -i "$file" -vf 'fps=1/3,scale=240:-2,tile=4x5' -q:v 5 -frames:v 1 -f image2pipe -vcodec mjpeg - | (echo "PREVIEW out/$file"; base64 -w 3800; echo PREVIEW_END)
+          done
+          ffmpeg -nostdin -loglevel error -i Station-*.mp4 -vf 'fps=20,scale=960:-2' -an -vcodec libx264 -crf 25 -preset fast -t 31 -movflags +faststart ../Download-${{ matrix.api }}.mp4
+          cd ..
+          sha256sum Download-*.mp4
+          echo PREVIA_VIDEO
+          base64 -w 3800 Download-*.mp4
+          echo FIM_VIDEO
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: Downloads-Android-${{ matrix.api }}
+          path: Download-*.mp4
+          retention-days: 7
