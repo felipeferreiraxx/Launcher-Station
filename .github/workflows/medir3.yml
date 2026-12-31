@@ -1,0 +1,61 @@
+name: Station 3 • Medir o login por toque com o mesmo APK
+on:
+  push:
+    branches: [feature/station-launcher-3.0]
+    paths: ['checks/medir-3.txt']
+permissions:
+  contents: read
+  actions: read
+jobs:
+  verify:
+    if: github.repository == 'felipeferreiraxx/Launcher-Station' && github.event.repository.private == false
+    runs-on: ubuntu-24.04
+    timeout-minutes: 310
+    strategy:
+      fail-fast: false
+      max-parallel: 9
+      matrix:
+        include:
+          - {api: 30, session: bench540}
+          - {api: 30, session: bench432}
+          - {api: 29, session: bench360}
+          - {api: 29, session: bench720}
+          - {api: 34, session: bench540}
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+        with:
+          run-id: 52888287453
+          github-token: ${{ github.token }}
+          name: pacotes
+          path: packages
+      - name: Obter o APK de referência da mesma branch para comparação
+        if: startsWith(matrix.session, 'bench')
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+        with:
+          run-id: 52880469854
+          github-token: ${{ github.token }}
+          name: Station-3.0.2
+          path: previous
+      - name: Verificação da versão candidata
+        env:
+          SESSION: ${{ matrix.session }}
+          CALM_BOOT: ${{ matrix.api >= 33 && 'yes' || 'no' }}
+          STRESS: "yes"
+          PRESSES: 7400
+          MATRIX: "yes"
+          TYPING: 1500
+          PREBUILT: "yes"
+        run: |
+          set -euo pipefail
+          sudo setfacl -m "u:$(id -un):rw" /dev/kvm
+          bash checks/avd.sh "${{ matrix.api }}"
+      - if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: prova-${{ matrix.api }}-${{ matrix.session }}
+          path: app/build/reports/station/
+          retention-days: 7
+          if-no-files-found: warn

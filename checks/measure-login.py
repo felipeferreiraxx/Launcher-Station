@@ -86,8 +86,8 @@ def run(rev,mode):
     # Reset only after the picker has stopped moving.
     shell('dumpsys','gfxinfo',pkg,'reset')
     mark(tag+'-input')
-    if mode.startswith("plain"):shell('input','keyboard','keyevent','66')
-    else:shell('input','tap',*tap)
+    # A single tap at the centre of the same avatar in every pass, including the recorded ones.
+    shell('input','tap',*tap)
     time.sleep(2.85)
     mark(tag+'-done')
     if mode=='host' and capture:
@@ -99,7 +99,7 @@ def run(rev,mode):
                 if f.resolve()!=(out/f.name).resolve() and f.stat().st_size>1000:
                     (out/f.name).write_bytes(f.read_bytes())
     if mode=='device':
-        shell('pkill','-INT','screenrecord')
+        if capture.poll() is None:shell('pkill','-INT','screenrecord')
         capture.wait(timeout=20)
         adb('pull','/sdcard/'+tag+'.mp4',out/(tag+'.mp4'))
     raw=shell('dumpsys','gfxinfo',pkg,'framestats')
@@ -119,11 +119,12 @@ def main():
     shell('settings','put','system','accelerometer_rotation',0)
     shell('settings','put','system','user_rotation',1)
     shell('settings','put','system','sound_effects_enabled',0)
+    subprocess.run(['adb','shell','media','volume','--stream','3','--set','11','--get'],timeout=15)
     shell('svc','wifi','disable')
     shell('svc','data','disable')
     record('display-gpu.txt',shell('wm','size')+'\n'+shell('getprop','ro.hardware.egl')+'\n'+
         'duration_scale='+shell('settings','get','global','animator_duration_scale'))
-    try:record('host-options.txt',adb('emu','help','screenrecord'))
+    try:record('host-options.txt',adb('emu','help','screenrecord','start'))
     except subprocess.SubprocessError:pass
     old=Path('previous/Station-3.0.2.apk')
     assert hashlib.sha256(old.read_bytes()).hexdigest()=='8e7bad219a76fbfb681a8743e97e395274dc1b8869b0f1190a2c57db99a059bf'
@@ -141,5 +142,6 @@ def main():
     for rev in (2,3):
         group=[r for r in result if r['test'].startswith(f'r{rev}-plain') and 'frames' in r]
         print(rev,'plain samples',len(group),'median frames',statistics.median(r['frames'] for r in group) if group else 'unavailable')
+        assert len(group)==3 and all(g['frames']>2 for g in group), 'insufficient frames'
     print('MOTION_RUN_COMPLETE')
 if __name__=='__main__':main()
