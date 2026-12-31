@@ -1,1 +1,1 @@
-motion 3.0.3 • Composição do login e medição no mesmo aparelho virtual
+motion 3.0.3 • Antecipar o primeiro desenho sob o seletor opaco e comparar o mesmo toque

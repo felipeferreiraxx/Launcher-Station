@@ -55,9 +55,9 @@ def mark(tag):
         print(tag,time.monotonic_ns(),wav.stat().st_size if wav.exists() else 0,file=f)
 def host_record(name):
     # Supported console forms differ by emulator version. A relative path is required on new builds.
-    for words in [['--time-limit','12',name+'.webm'],[name+'.webm'],['--time-limit','12',str(out/(name+'.webm'))]]:
+    for words in [['--time-limit','12','--fps','60',name+'.webm'],['--time-limit','12',name+'.webm'],[name+'.webm'],['--time-limit','12',str(out/(name+'.webm'))]]:
         try:
-            reply=adb('emu','screenrecord','start',*words)
+            reply=adb('emu','screenrecord','start',*words,timeout=8)
             print('host capture',words,reply[:140])
             if 'KO:' not in reply and 'error' not in reply.lower():return True
         except subprocess.SubprocessError as e: print(str(e)[:140])
@@ -71,6 +71,7 @@ def run(rev,mode):
     assert 'Status: ok' in start,start
     time.sleep(9)
     tree=screen(tag+'-before','Quem está jogando')
+    assert 'Perfil local ·' not in (out/(tag+'-before.xml')).read_text(), 'shelf under the chooser'
     node=next(n for n in tree.iter('node') if n.get('content-desc')=='Jogador 1' and n.get('clickable')=='true')
     x,y,X,Y=map(int,re.findall(r'\d+',node.get('bounds')))
     tap=((x+X)//2,(y+Y)//2)

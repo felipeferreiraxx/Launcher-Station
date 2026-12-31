@@ -21,7 +21,10 @@ case "${SESSION:-}" in
   bench720) res=720x1280; density=240; ram=3072 ;;
   bench540) res=540x960; density=180; ram=3072; STATION_GPU=swangle ;;
   bench480) res=480x854; density=160; ram=3072; STATION_GPU=swiftshader ;;
-  benchMesa) res=540x960; density=180; ram=3072; STATION_GPU=host
+  benchMesa|benchMesaHD|benchMesaSD)
+    res=540x960; density=180; ram=3072; STATION_GPU=host
+    if [[ "$SESSION" == benchMesaHD ]];then res=720x1280; density=240;fi
+    if [[ "$SESSION" == benchMesaSD ]];then res=432x768; density=144;fi
     export LIBGL_ALWAYS_SOFTWARE=1 DISPLAY=:91
     Xvfb :91 -screen 0 1280x1024x24 -nolisten tcp >/tmp/xvfb-station.log 2>&1 & ;;
 esac

@@ -21,7 +21,7 @@ jobs:
         name: Selecionar a bateria de emuladores
         run: |
           if grep -q '^motion ' checks/candidato-3.txt; then
-            echo 'matrix={"api":[29,30,31,33,34,35,36],"session":["login"],"include":[{"api":29,"session":"bench720"},{"api":30,"session":"bench540"},{"api":29,"session":"bench480"},{"api":29,"session":"benchMesa"}]}' >> "$GITHUB_OUTPUT"
+            echo 'matrix={"api":[29,30,31,33,34,35,36],"session":["login"],"include":[{"api":29,"session":"bench720"},{"api":30,"session":"bench540"},{"api":29,"session":"benchMesaSD"},{"api":29,"session":"benchMesa"},{"api":29,"session":"benchMesaHD"}]}' >> "$GITHUB_OUTPUT"
           elif grep -q '^login ' checks/candidato-3.txt; then
             echo 'matrix={"api":[29,30,31,33,34,35,36],"session":["login"]}' >> "$GITHUB_OUTPUT"
           else

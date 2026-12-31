@@ -48,7 +48,11 @@ public final class MainActivity extends Activity {
     void opened(StationIntro source){
         if(intro!=source)return;
         intro=null;
-        if(userScreen!=null)userScreen.reveal();
+        if(userScreen!=null){
+            userScreen.reveal();
+            UserScreen owner=userScreen;
+            owner.postDelayed(()->prepareMenu(owner),520);
+        }
         if(arrival!=null)arrival.begin();
         ambience.invalidate();
     }
@@ -535,6 +539,34 @@ public final class MainActivity extends Activity {
         }
         return false;
     }
+    private boolean preparedMenu;
+    private void prepareMenu(UserScreen owner){
+        if(userScreen!=owner||!owner.isAttachedToWindow()||!owner.isOpaque()||
+                intro!=null||!loaded||!home.hasRail()||owner.editing()||preparedMenu||
+                access.locked(players.active)||!ProfileArrival.canCache(menuLayer)||
+                option(REDUCE)!=0||!android.animation.ValueAnimator.areAnimatorsEnabled())return;
+        // One natural render behind the opaque chooser. No synchronous buildLayer, no
+        // bitmap of the user's library and no input/accessibility path into the shelf.
+        preparedMenu=true;
+        menuLayer.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS);
+        menuLayer.setDescendantFocusability(ViewGroup.FOCUS_BLOCK_DESCENDANTS);
+        if(home.profileButton!=null)home.profileButton.setAlpha(0f);
+        menuLayer.setLayerType(View.LAYER_TYPE_HARDWARE,null);
+        revealHome(true);
+        Runnable hide=()->{
+            if(userScreen==owner&&preparedMenu)menuLayer.setAlpha(0f);
+        };
+        if(Build.VERSION.SDK_INT>=29)menuLayer.getViewTreeObserver().registerFrameCommitCallback(hide);
+        else menuLayer.postOnAnimation(()->menuLayer.postOnAnimation(hide));
+    }
+    void releaseMenu(){
+        menuLayer.setAlpha(1f);
+        if(menuLayer.getLayerType()==View.LAYER_TYPE_HARDWARE)menuLayer.setLayerType(View.LAYER_TYPE_NONE,null);
+        if(!preparedMenu)return;
+        preparedMenu=false;
+        menuLayer.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_AUTO);
+        menuLayer.setDescendantFocusability(ViewGroup.FOCUS_BEFORE_DESCENDANTS);
+    }
     void showUsers(boolean back,boolean edit,Bundle state){
         if(switching||userScreen!=null||panel!=null)return;
         if(back&&players.isGuest()){access.endGuest();return;}
@@ -544,6 +576,8 @@ public final class MainActivity extends Activity {
         home.setVisibility(View.INVISIBLE);
         userScreen=new UserScreen(this,back,edit,state);
         window.addView(userScreen,new FrameLayout.LayoutParams(-1,-1));
+        UserScreen owner=userScreen;
+        owner.postDelayed(()->prepareMenu(owner),600);
         updateBack();
     }
     void enter(int id){
@@ -554,7 +588,7 @@ public final class MainActivity extends Activity {
         if(switching||userScreen==null)return;
         access.require(players.active,()->{
             if(switching||userScreen==null)return;
-            input.release();window.removeView(userScreen);userScreen=null;
+            input.release();window.removeView(userScreen);userScreen=null;releaseMenu();
             revealHome(true);render();home.finishArrival();
         });
     }
@@ -578,6 +612,7 @@ public final class MainActivity extends Activity {
     }
     private void arrive(UserScreen picker,float[] origin,boolean waitForIntro){
         if(option(REDUCE)!=0||!android.animation.ValueAnimator.areAnimatorsEnabled()){
+            releaseMenu();
             if(picker!=null)window.removeView(picker);
             if(loginLoaded)tone(loginSound);
             return;

@@ -25,7 +25,7 @@ final class ProfileArrival extends View {
     private final Paint face=new Paint(Paint.ANTI_ALIAS_FLAG|Paint.FILTER_BITMAP_FLAG);
     private final Paint title=new Paint(Paint.ANTI_ALIAS_FLAG);
     private final Paint light=new Paint(Paint.FILTER_BITMAP_FLAG);
-    private boolean cached,started;
+    private boolean started;
     private long firstFrame,lastFrame,largestGap;
     private int frames;
     private final Runnable start=this::startClock;
@@ -75,15 +75,21 @@ final class ProfileArrival extends View {
             sounded=true;host.tone(host.loginSound);
         }
     }
+    static boolean canCache(View stage){
+        // Keep the temporary layer below 10 MiB, including on external displays.
+        return stage.isHardwareAccelerated()&&stage.getWidth()>0&&stage.getHeight()>0&&
+                (long)stage.getWidth()*stage.getHeight()<=2_600_000L;
+    }
     void begin(){
         if(done||running)return;
         running=true;
         requestFocusFromTouch();
         View stage=host.menuLayer;
-        // A temporary render layer is bounded to ~10 MiB. Avoid full 4K allocations.
-        cached=stage.isHardwareAccelerated()&&stage.getWidth()>0&&stage.getHeight()>0&&
-                (long)stage.getWidth()*stage.getHeight()<=2_600_000L;
-        if(cached)stage.setLayerType(LAYER_TYPE_HARDWARE,null);
+        if(canCache(stage)&&stage.getLayerType()!=LAYER_TYPE_HARDWARE)
+            stage.setLayerType(LAYER_TYPE_HARDWARE,null);
+        // Android collects these callbacks before drawing the hierarchy.
+        if(android.os.Build.VERSION.SDK_INT>=29&&isHardwareAccelerated())
+            getViewTreeObserver().registerFrameCommitCallback(start);
         postDelayed(timeout,2600);
         invalidate();
     }
@@ -99,8 +105,7 @@ final class ProfileArrival extends View {
     void finish(){
         if(done)return;
         done=true;removeCallbacks(timeout);removeCallbacks(start);clock.cancel();
-        host.menuLayer.setAlpha(1f);
-        if(cached)host.menuLayer.setLayerType(LAYER_TYPE_NONE,null);
+        host.releaseMenu();
         if(started&&phase>=1f)android.util.Log.i("StationArrival","frames="+frames+
                 " durationUs="+(System.nanoTime()-firstFrame)/1000+" maxDrawGapUs="+largestGap/1000);
         if(picker!=null)host.window.removeView(picker);
@@ -131,7 +136,6 @@ final class ProfileArrival extends View {
             // The first composite may have textures to upload. Start on its commit, not
             // before RenderThread has consumed it. Older Android uses the next vsync.
             if(android.os.Build.VERSION.SDK_INT>=29&&isHardwareAccelerated()){
-                getViewTreeObserver().registerFrameCommitCallback(start);
                 postDelayed(start,180);
             }else postOnAnimation(start);
         }

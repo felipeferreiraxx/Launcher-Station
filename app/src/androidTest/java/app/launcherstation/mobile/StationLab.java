@@ -664,6 +664,10 @@ public final class StationLab extends Instrumentation {
         until(()->a.hasWindowFocus()&&a.loaded&&a.atHome()&&a.home.railSettled()&&
                a.home.profileButton!=null&&a.home.profileButton.getAlpha()==1f,label);
         check(a.arrival==null&&!a.switching&&a.userScreen==null,label+" cleanup");
+        check(a.menuLayer.getAlpha()==1f&&a.menuLayer.getLayerType()==View.LAYER_TYPE_NONE&&
+                a.menuLayer.getDescendantFocusability()!=ViewGroup.FOCUS_BLOCK_DESCENDANTS&&
+                a.menuLayer.getImportantForAccessibility()!=View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS,
+                label+" shelf restored");
     }
     private void picker(){
         ui(()->a.showUsers(true,false,null));
