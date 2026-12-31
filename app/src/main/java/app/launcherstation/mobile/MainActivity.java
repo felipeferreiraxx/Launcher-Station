@@ -532,6 +532,8 @@ public final class MainActivity extends Activity {
         if(back&&players.isGuest()){access.endGuest();return;}
         input.release();
         revealHome(false);
+        // Lay out the shelf while the opaque picker is visible. Keep it inaccessible.
+        home.setVisibility(View.INVISIBLE);
         userScreen=new UserScreen(this,back,edit,state);
         window.addView(userScreen,new FrameLayout.LayoutParams(-1,-1));
         updateBack();
@@ -559,7 +561,12 @@ public final class MainActivity extends Activity {
         UserScreen picker=userScreen;userScreen=null;
         revealHome(true);
         arrive(picker,origin,false);
-        render();
+        if(!home.hasRail()||picker.editing())render();
+        else{
+            home.profileButton.setAlpha(arrival==null?1f:0f);
+            updateBack();
+            if(arrival==null){home.finishArrival();ambience.invalidate();}
+        }
     }
     private void arrive(UserScreen picker,float[] origin,boolean waitForIntro){
         if(option(REDUCE)!=0||!android.animation.ValueAnimator.areAnimatorsEnabled()){

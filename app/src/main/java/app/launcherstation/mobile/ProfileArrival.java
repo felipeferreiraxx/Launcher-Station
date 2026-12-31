@@ -15,7 +15,7 @@ final class ProfileArrival extends View {
     private final float[] source;
     private final String name;
     private final int accent,stars;
-    private final ValueAnimator clock=ValueAnimator.ofFloat(0,1);
+    final ValueAnimator clock=ValueAnimator.ofFloat(0,1);
     private final ArrivalMotion pose=new ArrivalMotion();
     private final Paint line=new Paint(Paint.ANTI_ALIAS_FLAG);
     private final Paint face=new Paint(Paint.ANTI_ALIAS_FLAG|Paint.FILTER_BITMAP_FLAG);
@@ -24,7 +24,7 @@ final class ProfileArrival extends View {
     private final RectF circle=new RectF();
     private final Path tick=new Path();
     private float phase,unit;
-    private boolean running,done,sounded;
+    private boolean running,scheduled,done,sounded;
     private final Runnable timeout=this::finish;
 
     ProfileArrival(MainActivity a,UserScreen picker,float[] source){
@@ -67,12 +67,14 @@ final class ProfileArrival extends View {
         if(done||running)return;
         running=true;
         requestFocusFromTouch();
-        postOnAnimation(()->{
-            if(done||!isAttachedToWindow())return;
-            if(host.option(REDUCE)!=0||!ValueAnimator.areAnimatorsEnabled()){finish();return;}
-            clock.start();
-        });
         postDelayed(timeout,2600);
+        invalidate();
+    }
+    private void startClock(){
+        if(done||!isAttachedToWindow())return;
+        removeCallbacks(timeout);
+        if(host.option(REDUCE)!=0||!ValueAnimator.areAnimatorsEnabled()){finish();return;}
+        clock.start();
     }
     void finish(){
         if(done)return;
@@ -98,6 +100,8 @@ final class ProfileArrival extends View {
         c.drawArc(circle,-92+phase*165,sweep,false,line);
     }
     @Override protected void onDraw(Canvas c){
+        // Queue after a real draw so first layout and texture upload cannot consume the entrance.
+        if(running&&!scheduled){scheduled=true;post(this::startClock);}
         float w=getWidth(),h=getHeight(),u=unit,t=phase;
         View target=host.home.profileButton;
         boolean ready=target!=null&&target.getWidth()>0;

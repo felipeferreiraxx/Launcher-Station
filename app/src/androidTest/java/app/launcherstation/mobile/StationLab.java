@@ -727,7 +727,55 @@ public final class StationLab extends Instrumentation {
         guest();
         waitForShelf("after guest");
         ui(()->{a.players.auto(true);a.controls.put("",InputRules.Option.INTRO,0);});
+        // Instrumentation.finish() kills the target immediately. Drain pending apply() writes
+        // on this worker, leaving the user's UI thread free and the real checkbox unchanged.
+        check(a.getSharedPreferences("players",0).edit().commit()&&a.prefs.edit().commit(),"settings persisted");
+        check(a.players.auto(),"automatic enabled");
         line("UI • automatic login enabled for cold start");
+    }
+    // A separate, deterministic preview. Sample the real Android surface at 60 instants/s.
+    // The signed pilot's screenrecord remains independent and runs on the system clock.
+    private void sampleArrival() throws Exception{
+        startHome();picker();
+        photo("before-entry",660);
+        ProfileArrival[] overlay={null};
+        ui(()->{
+            press(KEYCODE_BUTTON_A);
+            ProfileArrival view=a.arrival;
+            check(view!=null,"preview overlay");
+            overlay[0]=view;
+            view.clock.addListener(new android.animation.AnimatorListenerAdapter(){
+                @Override public void onAnimationStart(android.animation.Animator anim){anim.pause();}
+            });
+        });
+        ProfileArrival view=overlay[0];
+        until(()->view.clock.isPaused()&&a.home.profileButton.getWidth()>0,"preview ready");
+        int count=Math.round(ArrivalMotion.DURATION_MS*60f/1000);
+        try(java.util.zip.ZipOutputStream output=new java.util.zip.ZipOutputStream(
+                getTargetContext().openFileOutput("frames.zip",0))){
+            output.setLevel(0);
+            for(int i=0;i<count;i++){
+                float phase=i/(float)count;
+                java.util.concurrent.CountDownLatch done=new java.util.concurrent.CountDownLatch(1);
+                ui(()->{
+                    check(a.arrival==view&&view.clock.isPaused(),"preview active");
+                    view.clock.setCurrentFraction(phase);
+                    view.postOnAnimation(()->view.postOnAnimation(()->view.postOnAnimation(done::countDown)));
+                });
+                check(done.await(5,java.util.concurrent.TimeUnit.SECONDS),"presented preview");
+                SystemClock.sleep(38);
+                android.graphics.Bitmap screen=getUiAutomation().takeScreenshot();
+                check(screen!=null&&screen.getWidth()>screen.getHeight(),"preview dimensions");
+                output.putNextEntry(new java.util.zip.ZipEntry(String.format(Locale.ROOT,"%03d.jpg",i)));
+                try{check(screen.compress(android.graphics.Bitmap.CompressFormat.JPEG,96,output),"preview encoding");}
+                finally{screen.recycle();}
+                output.closeEntry();
+            }
+        }
+        ui(view::finish);
+        waitForShelf("end of preview");
+        photo("after-entry",650);
+        line("Preview • "+count+" sampled frames. Not a device FPS measurement.");
     }
     private void tour(){
         Players u=new Players(getTargetContext().getSharedPreferences("players",0));
@@ -776,6 +824,9 @@ public final class StationLab extends Instrumentation {
         Bundle b=new Bundle();
         try{
             line("API "+Build.VERSION.SDK_INT+" "+Build.MODEL);
+            if("yes".equals(args.getString("sample"))){
+                sampleArrival();b.putString("stream","STATION_SAMPLE_PASS\n");finish(Activity.RESULT_OK,b);return;
+            }
             if("yes".equals(args.getString("login"))){
                 login();b.putString("stream","STATION_LOGIN_PASS\n");finish(Activity.RESULT_OK,b);return;
             }

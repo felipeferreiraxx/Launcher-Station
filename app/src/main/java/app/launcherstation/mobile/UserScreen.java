@@ -212,6 +212,7 @@ final class UserScreen extends FrameLayout {
         return new float[]{(point[0]-offset[0]+radius)/getWidth(),
                            (point[1]-offset[1]+radius)/getHeight(),radius/getHeight()};
     }
+    boolean editing(){return edit>=0;}
     void retire(int id){
         content.animate().cancel();
         setImportantForAccessibility(IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS);

@@ -1,1 +1,1 @@
-login 3.0.2 • Entrada animada, confirmação e navegação por perfil
+login 3.0.2 • Pré-layout, primeiro quadro e persistência antes da reabertura

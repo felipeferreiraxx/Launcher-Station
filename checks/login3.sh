@@ -19,8 +19,14 @@ adb shell media volume --stream 3 --set 11 --get >"$out/volume.txt" || true
 sleep 3
 dump_ui(){
   local name=$1
-  timeout 18 adb shell uiautomator dump --compressed /sdcard/station.xml >/dev/null
-  adb exec-out cat /sdcard/station.xml > "$out/$name.xml"
+  for attempt in 1 2 3;do
+    adb shell rm -f /sdcard/station.xml
+    if timeout 18 adb shell uiautomator dump --compressed /sdcard/station.xml >/dev/null &&
+        adb exec-out cat /sdcard/station.xml > "$out/$name.xml" &&
+        grep -Fq '<hierarchy' "$out/$name.xml";then return 0;fi
+    sleep 2
+  done
+  return 1
 }
 mark(){
   local size=0
@@ -91,12 +97,27 @@ adb install -r app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk
 adb shell am instrument -w -r -e login yes "$base.test/$base.StationLab" | tee "$out/device.txt"
 grep -F STATION_LOGIN_PASS "$out/device.txt"
 adb exec-out run-as "$base" cat files/entry.png > "$out/lab.png"
+# Verify the choice is on disk, independently of the Activity's current state.
+adb exec-out run-as "$base" cat shared_prefs/players.xml | grep -F 'name="automatic" value="true"' | tee "$out/preference.txt"
 adb shell am force-stop "$base"
 adb shell am start -W -n "$base/.MainActivity"
 sleep 4
-dump_ui automatic
+for attempt in 1 2 3;do
+  dump_ui automatic
+  if grep -Fq 'Perfil local · Luna' "$out/automatic.xml";then break;fi
+  sleep 2
+done
 grep -Fq 'Perfil local · Luna' "$out/automatic.xml"
 grep -Fq 'Jogos' "$out/automatic.xml"
+if [[ "$api" == 29 ]];then
+  adb shell am force-stop "$base"
+  adb shell am instrument -w -r -e sample yes "$base.test/$base.StationLab" | tee "$out/preview.txt"
+  grep -F STATION_SAMPLE_PASS "$out/preview.txt"
+  for item in frames.zip before-entry.png after-entry.png;do
+    adb exec-out run-as "$base" cat "files/$item" > "$out/$item"
+  done
+  unzip -tq "$out/frames.zip"
+fi
 adb logcat -b events -d -s am_anr am_crash > "$out/events.log"
 if grep -F "$base" "$out/events.log";then exit 1;fi
 echo "Automatic login passed on API $api"
