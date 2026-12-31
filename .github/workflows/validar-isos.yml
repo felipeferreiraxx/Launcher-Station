@@ -1,0 +1,39 @@
+name: Station - Conferir ISOs originais corrigidas
+on:
+  push:
+    branches: [codex/station-305-emuladores]
+    paths: ['.github/workflows/validar-isos.yml']
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 4
+    steps:
+      - name: Validar as duas imagens públicas de teste para importação manual
+        shell: python
+        run: |
+          import urllib.request,hashlib,base64,io,zipfile,textwrap
+          output=io.BytesIO()
+          cases=[
+            ("Neon-Sprint","4c9d9438dc94a165dee5c632c9e836c9","52c8aad4755800034f9da5555560e1dcdbfa84482a458d120bb9f4fb964d5ba7","c5447d69d62cd82d8ececa2e1148f9bd44be40e146686519fd1e5e9ef7e2a273"),
+            ("Pulso-Orbital","46582c90599f6beec620c806ae61f0bc","a1854168dcf24f5e53cf46a2f7dff0275e25019860edefa2cc7b729e2d974eea","1db58bf6615056bac75ec03243095e8340f1ffea4acd1fb3f6212ad81bfa7f80")]
+          with zipfile.ZipFile(output,"w",zipfile.ZIP_DEFLATED) as z:
+              for title,game,source,dest in cases:
+                  url="https://16.59.246.64/download/"+game
+                  with urllib.request.urlopen(url,timeout=20) as f:
+                      assert f.geturl()==url
+                      b=f.read(1048576)
+                  assert hashlib.sha256(b).hexdigest()==source
+                  for f in [b"PARAM.SFO;1",b"EBOOT.BIN;1",b"UMD_DATA.BIN;1"]:
+                      pat=bytes([len(f)])+f
+                      assert b.count(pat)==1
+                      b=b.replace(pat,bytes([len(f)-2])+f[:-2]+bytes(2))
+                  assert hashlib.sha256(b).hexdigest()==dest
+                  print(title,dest)
+                  z.writestr(title+".iso",b)
+          data=output.getvalue()
+          print(hashlib.sha256(data).hexdigest()," Station-PSP.zip")
+          print("BEGIN_TEST_ISOS")
+          print("\n".join(textwrap.wrap(base64.b64encode(data).decode(),3800)))
+          print("END_TEST_ISOS")
