@@ -49,8 +49,17 @@ wait "$build"
 unzip -Z1 client/app/build/outputs/apk/release/app-release.apk | grep '^lib/' | head -30
 adb shell getprop ro.product.cpu.abilist
 adb install client/app/build/outputs/apk/release/app-release.apk
+sudo apt-get update -qq && sudo apt-get install --no-install-recommends -y ffmpeg >/dev/null
 adb logcat -c
-function previews { for pic in out/*.png; do if [ -f "$pic" ] && command -v convert >/dev/null; then echo "PREVIEW $pic"; convert "$pic" -resize 600x -quality 77 jpg:- | base64 -w 5000; echo PREVIEW_END; fi; done; }
+function previews {
+  for pic in out/*-menu.png out/*-play.png; do
+    if [ -f "$pic" ]; then
+      echo "PREVIEW $pic"
+      ffmpeg -nostdin -loglevel error -i "$pic" -vf scale=588:-2 -q:v 4 -frames:v 1 -f image2pipe -vcodec mjpeg - | base64 -w 3800
+      echo PREVIEW_END
+    fi
+  done
+}
 if ! python3 -u steps.py "$api" | tee out/test.txt; then
  adb exec-out screencap -p >out/failure.png || true
  adb logcat -d -b crash | tail -100 >out/errors.txt
@@ -58,3 +67,14 @@ if ! python3 -u steps.py "$api" | tee out/test.txt; then
  exit 1
 fi
 previews || true
+if [ "$api" = 29 ]; then
+  for prefix in Station Orbital; do
+    ffmpeg -nostdin -loglevel error -sseof -11 -i out/"$prefix-$api.mp4" -vf 'fps=20,scale=854:480,setsar=1' -an -c:v libx264 -crf 26 -preset fast "$prefix.mp4"
+  done
+  printf '%s\n' 'file Station.mp4' 'file Orbital.mp4' >files.lst
+  ffmpeg -nostdin -loglevel error -f concat -safe 1 -i files.lst -an -c:v copy -movflags +faststart "Download-$api.mp4"
+  sha256sum Download-*.mp4
+  echo PREVIA_VIDEO
+  base64 -w 3800 Download-*.mp4
+  echo FIM_VIDEO
+fi

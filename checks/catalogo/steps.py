@@ -39,8 +39,13 @@ def find(label,tries=3,press=True):
 def enter():
     shell("am","start","-W","-n",act)
     time.sleep(8)
-    if "Explorar" not in labels(tree()):
-        key("DPAD_CENTER");time.sleep(3)
+    for attempt in range(6):
+        ui=labels(tree())
+        if "Explorar" in ui:return
+        if "Quem está jogando?" in ui:
+            key("DPAD_CENTER")
+        time.sleep(3)
+    raise RuntimeError("Perfil não abriu")
 def openlist():
     find("Explorar")
     find("PSP")
@@ -62,14 +67,13 @@ def launch(name,tag):
         time.sleep(.74)
         print("ACTIVITY",shell("dumpsys window | grep -m 1 mCurrentFocus || true"))
         if i in (1,3):shot(tag+"-boot"+str(i))
-    print(shell("logcat -d -v brief | grep -iE 'ppsspp|NativeApp|PSP:|EBOOT|AndroidRuntime|Fatal signal|dlopen|UnsatisfiedLink|PSP_GAME|\.iso|FATAL EXCEPTION|org.ppsspp|PspPlayer|PSPActivity|EmuThread|NativeActivity|libretro' | tail -100"))
+    print(shell("logcat -d -v brief | grep -iE 'ppsspp|NativeApp|PSP:|EBOOT|AndroidRuntime|Fatal signal|dlopen|UnsatisfiedLink|PSP_GAME|[.]iso|FATAL EXCEPTION|org.ppsspp|PspPlayer|PSPActivity|EmuThread|NativeActivity|libretro' | tail -100"))
     print(shell("logcat -b crash -d -v brief | tail -35"))
     focus=shell("dumpsys window | grep -m 1 mCurrentFocus || true")
     print("FOCUS",focus)
     shot(tag+"-menu")
-    key("DPAD_CENTER")
     key("BUTTON_A")
-    time.sleep(.9);key("BUTTON_START");time.sleep(.6)
+    time.sleep(.9);shell("input","tap",1130,545);time.sleep(.6)
     for i,k in enumerate(["DPAD_LEFT","DPAD_RIGHT","DPAD_RIGHT","DPAD_LEFT"]):
         key(k);time.sleep(.6)
         if i==2:shot(tag+"-play")
@@ -91,6 +95,7 @@ try:
         shot("03-installed-"+str(i))
         assert any(n+" disponível offline" in lab for lab in labels(a)) or sum("Jogar" in lab for lab in labels(a))>=i+1
     print("DUAS INSTALACOES OK")
+    print(shell("logcat -d -s StationQA:I"))
     neon=launch("Neon Sprint","04")
 finally:
     finish(rec,"Station-"+api)
