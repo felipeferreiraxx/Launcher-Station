@@ -1,0 +1,30 @@
+name: Station - Download real pelo launcher
+on:
+  push:
+    branches: [codex/station-305-emuladores]
+    paths: ['checks/catalogo/**']
+permissions:
+  contents: read
+jobs:
+  android:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 17
+    strategy:
+      fail-fast: false
+      matrix:
+        api: [29, 33]
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - run: |
+          sudo setfacl -m "u:$(id -un):rw" /dev/kvm
+          cd checks/catalogo
+          bash run.sh "${{ matrix.api }}"
+      - if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: Station-catalogo-${{ matrix.api }}
+          path: checks/catalogo/out
+          retention-days: 7
+          if-no-files-found: warn
