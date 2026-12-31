@@ -16,9 +16,8 @@ jobs:
       max-parallel: 9
       matrix:
         include:
-          - {api: 30, session: bench540}
+          - {api: 30, session: benchMesa}
           - {api: 30, session: bench432}
-          - {api: 29, session: bench360}
           - {api: 29, session: bench720}
           - {api: 34, session: bench540}
     steps:
@@ -27,7 +26,7 @@ jobs:
           persist-credentials: false
       - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
         with:
-          run-id: 52888287453
+          run-id: 52889303962
           github-token: ${{ github.token }}
           name: pacotes
           path: packages

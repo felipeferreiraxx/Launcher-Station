@@ -1,1 +1,1 @@
-3.0.3 • Toque no centro do mesmo avatar e escala do Android em 1x
+3.0.3 • Repetir o Android 10 em 720p após reinício de system_server e ampliar os ensaios aos Androids 11 e 14
