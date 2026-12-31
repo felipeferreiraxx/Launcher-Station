@@ -2,6 +2,8 @@
 
 ## Laboratório 3.0
 
+Na [3.0.4](CONTROLES-3.0.4.md), inicie o marcador com `controls ` e um identificador novo. O job instala o piloto, confirma que chegou ao menu e exercita a View da mesma revisão na variante de laboratório. Confira `STATION_CONTROLS_PASS`, a soma do APK e as três imagens em cada conjunto de evidências. O teste de toque usa eventos sintéticos e não depende de imagens de disco.
+
 A rodada [3.0.3](ENTRADA-3.0.3.md) usa o marcador `motion ` para incluir a matriz de login e a medição de quadros. O prefixo `login ` seleciona apenas os sete ensaios funcionais. O fluxo completo usa um identificador novo sem esses prefixos. Todos os emuladores de uma rodada usam os mesmos pacotes de `checks/build3.sh`. Preserve as [evidências da 3.0.2](ENTRADA-3.0.2.md) e o piloto anterior. Os dois aplicativos usam áreas de dados independentes.
 
 O fluxo completo de candidato está em `.github/workflows/candidato3.yml`. Veja [STATION-3.md](STATION-3.md) para as diferenças entre o APK piloto, o cliente instrumentado e o aplicativo sintético. O registro de evidências usa `checks/evidence3.py`. Os testes suplementares e a conferência do pacote completo estão descritos em [VALIDACAO-3.md](VALIDACAO-3.md).

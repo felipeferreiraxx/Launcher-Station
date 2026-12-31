@@ -11,6 +11,7 @@ Trabalhe na branch `feature/station-launcher-3.0`. O projeto mantém o cliente e
 | Carrossel | StationHome, RailView, RailDrag | Arrastar, inverter, soltar, cancelar e tocar durante uma transição. O deslocamento fracionário atualiza a escala sem reconstruir o menu a cada movimento |
 | Catálogo e organização | LibraryRules, StationHome, ConsoleMenu | Conferir as sete categorias, fixar um jogo e mover para uma pasta |
 | Música e efeitos | Soundscape, MainActivity, GameLauncher, StationIntro | Mudar o volume, silenciar, abrir um jogo, retornar e desligar as animações |
+| Controles na tela | StationPad, Ps2Player, ReturnToStation.inc | Tocar, arrastar, combinar botões, ocultar e reabrir pelo ícone de olho |
 | Controle, teclado e mouse | AccessoryPanel, AccessoryInput, ControlPrefs, PadMapping | Calibrar, trocar os botões, testar atalhos, navegar e voltar |
 | Atividade e sistema | Journal, Hub, LivingRoom | Abrir as doze seções e verificar se os dados pertencem ao perfil ativo |
 | Importações e downloads | StationCatalog, PspStore, GameImports, PrivateDisc | Retomar transferência parcial, rejeitar conteúdo corrompido e conferir a fila |
@@ -50,10 +51,10 @@ Use JDK 17, Gradle 8.13, SDK Android 36 e Build Tools 35.0.0. Siga os requisitos
 bash checks/check.sh
 bash checks/build3.sh
 gradle :app:lintDebug
-python3 checks/verify_apk.py packages/Station-3.0.3.apk --pilot
+python3 checks/verify_apk.py packages/Station-3.0.4.apk --pilot
 ```
 
-A construção prepara o cliente de laboratório e sua instrumentação em `packages/lab.tar`. Também gera `packages/Station-3.0.3.apk` sem depuração e o arquivo de hashes. O campo `stationOrigin` do laboratório aponta para o host reservado de dados sintéticos. O piloto mantém a configuração comum sem servidor de produção. O processo usa a chave de desenvolvimento do ambiente para o teste. Guarde chaves e dados pessoais fora do Git.
+A construção prepara o cliente de laboratório e sua instrumentação em `packages/lab.tar`. Também gera `packages/Station-3.0.4.apk` sem depuração e o arquivo de hashes. O campo `stationOrigin` do laboratório aponta para o host reservado de dados sintéticos. O piloto mantém a configuração comum sem servidor de produção. O processo usa a chave de desenvolvimento do ambiente para o teste. Guarde chaves e dados pessoais fora do Git.
 
 Para medir a entrada, use o marcador `motion ` seguido de um identificador novo. Essa rodada inclui o login nas sete APIs e a comparação de desempenho na mesma instância de Android. O comparativo exige acesso ao APK 3.0.2 da rodada anterior pelo tempo de retenção do artefato.
 
@@ -64,7 +65,7 @@ Para uma rodada completa, escreva um identificador novo sem os prefixos `login `
 Para conferir as evidências baixadas, extraia cada arquivo de resultados em uma subpasta diferente e execute o comando abaixo com o APK da mesma rodada.
 
 ```sh
-python3 checks/evidence3.py resultados packages/Station-3.0.3.apk
+python3 checks/evidence3.py resultados packages/Station-3.0.4.apk
 ```
 
 O verificador exige as sete APIs, a mesma assinatura de arquivo SHA-256 do piloto, dimensões das imagens, passagem pelas funções, ausência de falhas registradas do app e duração do ensaio. As contagens de dispositivos são independentes dos cenários de regras do computador. Os passos de teclado e controle são eventos injetados na atividade. Cada sequência de toque direta passa pela própria vista do carrossel. Há também uma bateria menor de gestos injetados pelo sistema Android.
