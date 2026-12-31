@@ -44,6 +44,12 @@ final class StationPadLab implements StationPad.Sink {
         try(FileOutputStream stream=context.openFileOutput(name+".png",0)){
             check(out.compress(Bitmap.CompressFormat.PNG,100,stream),"png");
         }catch(java.io.IOException e){throw new AssertionError(e);}
+        // A small preview of this synthetic test only, for checking the view in CI.
+        if(android.os.Build.VERSION.SDK_INT==29){
+            try(FileOutputStream stream=context.openFileOutput(name+".jpg",0)){
+                check(out.compress(Bitmap.CompressFormat.JPEG,92,stream),"preview");
+            }catch(java.io.IOException e){throw new AssertionError(e);}
+        }
         out.recycle();
     }
     void run(Context context){

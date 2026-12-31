@@ -135,6 +135,12 @@ if [[ "${PREBUILT:-no}" == yes ]]; then
     for screen in PSP PS2 RACE;do
       adb exec-out run-as "$base" cat "files/pad-$screen.png" > "$out/pad-$screen.png"
       test -s "$out/pad-$screen.png"
+      if [[ "$api" == 29 && "$screen" != RACE ]];then
+        adb exec-out run-as "$base" cat "files/pad-$screen.jpg" > "$out/pad-$screen.jpg"
+        echo "::group::Miniatura do controle $screen em cenário sintético"
+        base64 -w 512 "$out/pad-$screen.jpg" | sed "s/^/PAD-$screen /"
+        echo "::endgroup::"
+      fi
     done
     exit 0
   fi

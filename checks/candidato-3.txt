@@ -1,1 +1,1 @@
-controls 3.0.4 • Controle virtual da Station em PSP, PS2 e corrida
+controls 3.0.4 • Conferir pausa e manter controles ao recriar a tela

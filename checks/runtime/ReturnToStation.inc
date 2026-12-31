@@ -30,6 +30,7 @@
         return true;
     }
     private void stationOptions(File save){
+        stationSkin=false;
         File system=new File(save,"PSP/SYSTEM");
         if(!system.isDirectory()&&!system.mkdirs())return;
         File ini=new File(system,"ppsspp.ini");
@@ -50,7 +51,8 @@
             stationSkin=true;
         }catch(java.io.IOException e){if(out!=null)file.failWrite(out);}
     }
-    private boolean stationSkin;
+    // NativeActivity reuses its static initialized engine after Activity recreation.
+    private static boolean stationSkin;
     private app.launcherstation.mobile.StationPad stationPad;
     private void stationExitButton(){
         if(stationSkin){

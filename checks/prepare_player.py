@@ -77,7 +77,7 @@ final class InfraredHelper {
             'public boolean dispatchKeyEvent(KeyEvent event) {\n        if(stationBack(event))return true;')
         text=text.replace("if (shortcutParam != null && shortcutParam.length() > 0) {","stationExitButton();\n        if (shortcutParam != null && shortcutParam.length() > 0) {")
         text=text.replace('sizeManager.onResume();','sizeManager.onResume();\n        stationWatch();')
-        text=text.replace('sizeManager.onPause();','if(stationPad!=null)stationPad.clear();\n        stationTimer.removeCallbacks(stationPoll);\n        sizeManager.onPause();')
+        text=text.replace('sizeManager.onPause();','if(stationPad!=null){stationPad.clear();}\n\t\tstationTimer.removeCallbacks(stationPoll);\n\t\tsizeManager.onPause();')
         text=text.replace('super.onDestroy();','stationTimer.removeCallbacks(stationPoll);\n        super.onDestroy();')
         text=re.sub(r'boolean askForPermissions\(String\[\] permissions, int requestCode\) \{.*?\n\t\}',
                     'boolean askForPermissions(String[] permissions, int requestCode) { return true; }',text,flags=re.S)
@@ -102,7 +102,7 @@ final class InfraredHelper {
             extStorageDir=save.getAbsolutePath();
             externalFilesDir=extStorageDir;
         }''')
-        for hook in ('stationOptions(save);','stationExitButton();','if(stationPad!=null)stationPad.clear();'):
+        for hook in ('stationOptions(save);','stationExitButton();','if(stationPad!=null){stationPad.clear();}'):
             if text.count(hook)!=1: raise RuntimeError('Missing Station input hook: '+hook)
     text=re.sub(r'(?m)^\s*Log\.[ivd]\(TAG, .*?\);\s*$',lambda m:m.group() if not any(t in m.group() for t in ('shortcutParam',' + param',' + path',' + value',' + url',' + uri')) else ';',text)
     text='// Adapted by Launcher Station, 2026-12-26. See checks/prepare_player.py.\n'+text
