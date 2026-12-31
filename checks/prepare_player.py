@@ -83,7 +83,7 @@ final class InfraredHelper {
         shutdown='if (isVRDevice()) {\n\t\t\tSystem.exit(0);'
         if text.count(shutdown)!=1: raise RuntimeError('Unexpected PSP shutdown')
         text=text.replace(shutdown, 'if (isVRDevice() || (shuttingDown && isFinishing() && !isChangingConfigurations())) {\n            System.exit(0);')
-        text=text.replace('super.onDestroy();','if (isFinishing() && !isChangingConfigurations()) shuttingDown = true;\n        stationTimer.removeCallbacks(stationPoll);\n        stationDetachPad();\n        super.onDestroy();')
+        text=text.replace('super.onDestroy();','if (isFinishing() && !isChangingConfigurations()) { shuttingDown = true; }\n        stationTimer.removeCallbacks(stationPoll);\n        stationDetachPad();\n        super.onDestroy();')
         text=re.sub(r'boolean askForPermissions\(String\[\] permissions, int requestCode\) \{.*?\n\t\}',
                     'boolean askForPermissions(String[] permissions, int requestCode) { return true; }',text,flags=re.S)
         text=text.replace('mCameraHelper = new CameraHelper(this);','mCameraHelper = null;')

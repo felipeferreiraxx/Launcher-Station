@@ -41,19 +41,8 @@ jobs:
           sudo setfacl -m "u:$(id -un):rw" /dev/kvm
           export PATH="$RUNNER_TEMP/gradle-8.13/bin:$PATH"
           SESSION=online306 bash checks/avd.sh ${{ matrix.api }}
-      - name: Verificar assinatura, pacote e recursos
-        if: success() && matrix.api == 33
+      - name: Verificar piloto sem publicar o APK
+        if: always() && matrix.api == 29
         run: |
           "$RUNNER_TEMP/gradle-8.13/bin/gradle" --no-daemon --max-workers=2 -Ppilot3 :app:assembleRelease
           python3 checks/verify_apk.py app/build/outputs/apk/release/app-release.apk --pilot
-          mkdir -p "$RUNNER_TEMP/verified"
-          cp app/build/outputs/apk/release/app-release.apk "$RUNNER_TEMP/verified/Station-3.0.6.apk"
-      - name: Piloto de teste por um dia
-        if: success() && matrix.api == 33 && github.event.head_commit.message == 'Corrigir Voltar no Android 13 e validar piloto 3.0.6 por um dia'
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
-        with:
-          name: Station-3.0.6
-          path: ${{ runner.temp }}/verified/Station-3.0.6.apk
-          if-no-files-found: error
-          retention-days: 1
-          compression-level: 0
