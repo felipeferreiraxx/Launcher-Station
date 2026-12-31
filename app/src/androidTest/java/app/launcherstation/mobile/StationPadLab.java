@@ -77,7 +77,12 @@ final class StationPadLab implements StationPad.Sink {
                     event(2,104,ys[2]+22);check(mask==10,"slide");
                     event(3,0,0);check(mask==0,"cancel");
                 }
-                if(psp){event(0,83,317);event(2,170,317);check(x==1&&y==0&&mask==0,"axis");}
+                if(psp){
+                    event(0,83,317);check(x==0&&y==0,"center");
+                    event(2,83.1f,265);check(x==0&&y==-1,"vertical");
+                    event(2,97,300);check(x>0&&y<0&&x*x+y*y<1,"partial diagonal");
+                    event(2,170,317);check(x==1&&y==0&&mask==0,"axis");
+                }
                 else event(0,31,260);
                 event(261,psp?170:31,psp?317:260,w-83,312);
                 check(mask==(psp?512:516),"two pointers");

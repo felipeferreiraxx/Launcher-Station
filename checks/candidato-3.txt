@@ -1,1 +1,1 @@
-controls 3.0.4 • Conferir pausa e manter controles ao recriar a tela
+controls 3.0.4 • Validar movimento reto e diagonal em coordenadas fracionárias

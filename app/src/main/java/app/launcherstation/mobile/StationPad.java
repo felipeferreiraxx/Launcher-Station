@@ -241,6 +241,9 @@ public final class StationPad extends View {
             float px=e.getX(j)/unit,py=e.getY(j)/unit;
             if(id==stickId){
                 float dx=px-stickX,dy=py-stickY;
+                // Fractional positions from scaled MotionEvents must not deflect a straight stroke.
+                if(Math.abs(dx)<.5f)dx=0f;
+                if(Math.abs(dy)<.5f)dy=0f;
                 float norm=Math.max(36f,(float)Math.hypot(dx,dy));
                 sx=dx/norm;sy=dy/norm;
             }else next|=hit(px,py);
