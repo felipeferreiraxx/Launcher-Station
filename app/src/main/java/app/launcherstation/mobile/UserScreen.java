@@ -213,8 +213,15 @@ final class UserScreen extends FrameLayout {
                            (point[1]-offset[1]+radius)/getHeight(),radius/getHeight()};
     }
     boolean editing(){return edit>=0;}
+    Bitmap selectedFace(int id){
+        ImageView face=edit>=0&&avatars[icon]!=null?(ImageView)((FrameLayout)avatars[icon]).getChildAt(0):portraits[id+1];
+        return face!=null&&face.getDrawable() instanceof BitmapDrawable?
+                ((BitmapDrawable)face.getDrawable()).getBitmap():null;
+    }
     void retire(int id){
         content.animate().cancel();
+        // Freeze the independent seven-second picker animation before the hand-off.
+        for(int i=0;i<getChildCount();i++)if(getChildAt(i) instanceof Lights)((Lights)getChildAt(i)).move.cancel();
         setImportantForAccessibility(IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS);
         setDescendantFocusability(FOCUS_BLOCK_DESCENDANTS);
         View picked=edit>=0?avatars[icon]:holders[id+1];

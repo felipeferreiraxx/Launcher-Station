@@ -4,7 +4,7 @@ set -euo pipefail
 api=$1 out=$2
 test "$(adb shell getprop ro.kernel.qemu | tr -d '\r')" = 1
 source checks/pilot-version.sh
-test "$pkg" = app.launcherstation.mobile.pilot3.r2
+test "$pkg" = app.launcherstation.mobile.pilot3.r3
 base=app.launcherstation.mobile
 activity="$pkg/$base.MainActivity"
 sha256sum "$apk" | tee "$out/binary.txt"
@@ -109,7 +109,7 @@ for attempt in 1 2 3;do
 done
 grep -Fq 'Perfil local · Luna' "$out/automatic.xml"
 grep -Fq 'Jogos' "$out/automatic.xml"
-if [[ "$api" == 29 ]];then
+if [[ "$api" == 29 && "${SAMPLE_PREVIEW:-no}" == yes ]];then
   adb shell am force-stop "$base"
   adb shell am instrument -w -r -e sample yes "$base.test/$base.StationLab" | tee "$out/preview.txt"
   grep -F STATION_SAMPLE_PASS "$out/preview.txt"

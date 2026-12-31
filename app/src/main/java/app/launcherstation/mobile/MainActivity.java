@@ -140,7 +140,7 @@ public final class MainActivity extends Activity {
     boolean loaded,scanFailed;
     String selected="";
     
-    FrameLayout window;
+    FrameLayout window,menuLayer;
     ProfileKeys editor;
     Dialog dialog;
 
@@ -183,16 +183,19 @@ public final class MainActivity extends Activity {
         regular=getResources().getFont(R.font.dm_regular);bold=getResources().getFont(R.font.dm_bold);
         window=new FrameLayout(this);
         window.setBackgroundColor(0xff060d19);
+        // Keep the scene and the game shelf in a single compositing layer during sign-in.
+        menuLayer=new FrameLayout(this);
+        window.addView(menuLayer,new FrameLayout.LayoutParams(-1,-1));
         backdrop=new ImageView(this);fade=new ImageView(this);
         for(ImageView v:new ImageView[]{backdrop,fade}){
             v.setScaleType(ImageView.ScaleType.CENTER_CROP);
-            window.addView(v,new FrameLayout.LayoutParams(-1,-1));
+            menuLayer.addView(v,new FrameLayout.LayoutParams(-1,-1));
         }
-        shade=new StationHome.Shade(this);window.addView(shade,new FrameLayout.LayoutParams(-1,-1));
-        dim=new View(this);window.addView(dim,new FrameLayout.LayoutParams(-1,-1));
-        ambience=new Ambience(this);window.addView(ambience,new FrameLayout.LayoutParams(-1,-1));
+        shade=new StationHome.Shade(this);menuLayer.addView(shade,new FrameLayout.LayoutParams(-1,-1));
+        dim=new View(this);menuLayer.addView(dim,new FrameLayout.LayoutParams(-1,-1));
+        ambience=new Ambience(this);menuLayer.addView(ambience,new FrameLayout.LayoutParams(-1,-1));
         home=new StationHome(this);
-        window.addView(home,new FrameLayout.LayoutParams(-1,-1));
+        menuLayer.addView(home,new FrameLayout.LayoutParams(-1,-1));
         window.setOnApplyWindowInsetsListener((view,insets)->{
             if(Build.VERSION.SDK_INT>=28){
                 android.view.DisplayCutout cut=insets.getDisplayCutout();
@@ -360,6 +363,11 @@ public final class MainActivity extends Activity {
         if(ticket!=revision||isDestroyed())return;
         // Replacing the attached scroll view sends ACTION_CANCEL to a live drag.
         // Defer the model and the view together, and discard superseded scans.
+        if(arrival!=null&&loaded){
+            // Coalesce package notifications. The first library load may still fill an empty shelf.
+            arrival.afterLogin=()->applyScan(ticket,results,found,failed,packages,visibleChange);
+            return;
+        }
         if(atHome()&&home.railBusy()){
             window.postDelayed(()->applyScan(ticket,results,found,failed,packages,visibleChange),64);
             return;
@@ -587,6 +595,7 @@ public final class MainActivity extends Activity {
         window.removeView(source);arrival=null;switching=false;
         home.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_AUTO);
         home.finishArrival();updateBack();ambience.invalidate();
+        if(source.afterLogin!=null)window.postOnAnimation(source.afterLogin);
     }
     void profileMenu(){
         if(players.isGuest()){access.endGuest();return;}

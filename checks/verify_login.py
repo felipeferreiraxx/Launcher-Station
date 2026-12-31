@@ -21,7 +21,7 @@ def verify(folder,apk):
             before=(d/f"before-{mode}.xml").read_text()
             after=(d/f"after-{mode}.xml").read_text()
             require("Quem está jogando" in before and "Jogador 1" in before,"seletor")
-            require("app.launcherstation.mobile.pilot3.r2" in after,"pacote")
+            require(("app.launcherstation.mobile.pilot3.r3" if "3.0.3" in apk.name else "app.launcherstation.mobile.pilot3.r2") in after,"pacote")
             require("Jogos" in after and "Perfil local · Jogador 1" in after and "Quem está jogando" not in after,"jogos")
         for screen in ("chooser","arrival","home","lab"):
             require(dimensions(d/(screen+".png"))==(w,h),screen+" • "+str(api))

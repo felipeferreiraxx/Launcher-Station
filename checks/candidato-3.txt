@@ -1,1 +1,1 @@
-login 3.0.2 • Pré-layout, primeiro quadro e persistência antes da reabertura
+motion 3.0.3 • Composição do login e medição no mesmo aparelho virtual

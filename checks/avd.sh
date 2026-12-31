@@ -15,6 +15,14 @@ case "$api" in
   36) res=1080x2400; density=420; ram=4096 ;;
   *) exit 2 ;;
 esac
+case "${SESSION:-}" in
+  bench720) res=720x1280; density=240; ram=3072 ;;
+  bench540) res=540x960; density=180; ram=3072; STATION_GPU=swangle ;;
+  bench480) res=480x854; density=160; ram=3072; STATION_GPU=swiftshader ;;
+  benchMesa) res=540x960; density=180; ram=3072; STATION_GPU=host
+    export LIBGL_ALWAYS_SOFTWARE=1 DISPLAY=:91
+    Xvfb :91 -screen 0 1280x1024x24 -nolisten tcp >/tmp/xvfb-station.log 2>&1 & ;;
+esac
 test -w /dev/kvm
 # Select the GLES backend independently of guest display dimensions.
 case "$api" in
@@ -61,7 +69,7 @@ hw.gpu.enabled=yes
 hw.gpu.mode=$gpu
 EOF
 audio=(-no-audio)
-if [[ "${SESSION:-}" == sound || ( "${SESSION:-}" == login && "$api" == 29 ) ]]; then
+if [[ "${SESSION:-}" == bench* || "${SESSION:-}" == sound || ( "${SESSION:-}" == login && "$api" == 29 ) ]]; then
   audio=()
   export QEMU_AUDIO_DRV=wav QEMU_WAV_PATH="$PWD/$out/qemu.wav"
 elif [[ "${STATION_AUDIO:-}" == yes ]]; then
@@ -109,6 +117,10 @@ adb shell settings put system screen_off_timeout 10800000
 sleep 4
 adb logcat -c
 if [[ "${PREBUILT:-no}" == yes ]]; then
+  if [[ "${SESSION:-}" == bench* ]]; then
+    python3 -u checks/measure-login.py "$out" | tee "$out/measurement.log"
+    exit 0
+  fi
   if [[ "${SESSION:-}" == login ]]; then
     bash checks/login3.sh "$api" "$out"
     exit 0

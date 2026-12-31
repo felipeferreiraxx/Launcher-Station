@@ -15,12 +15,20 @@ final class ProfileArrival extends View {
     private final float[] source;
     private final String name;
     private final int accent,stars;
+    private final Bitmap halo,portrait;
+    private final float[] spark,drift;
+    private final RectF bounds=new RectF();
+    Runnable afterLogin;
     final ValueAnimator clock=ValueAnimator.ofFloat(0,1);
     private final ArrivalMotion pose=new ArrivalMotion();
     private final Paint line=new Paint(Paint.ANTI_ALIAS_FLAG);
     private final Paint face=new Paint(Paint.ANTI_ALIAS_FLAG|Paint.FILTER_BITMAP_FLAG);
     private final Paint title=new Paint(Paint.ANTI_ALIAS_FLAG);
-    private final Paint light=new Paint(Paint.ANTI_ALIAS_FLAG);
+    private final Paint light=new Paint(Paint.FILTER_BITMAP_FLAG);
+    private boolean cached,started;
+    private long firstFrame,lastFrame,largestGap;
+    private int frames;
+    private final Runnable start=this::startClock;
     private final RectF circle=new RectF();
     private final Path tick=new Path();
     private float phase,unit;
@@ -39,21 +47,25 @@ final class ProfileArrival extends View {
         setFocusableInTouchMode(true);
         title.setTextAlign(Paint.Align.CENTER);title.setTypeface(a.regular);
         line.setStrokeCap(Paint.Cap.ROUND);line.setStrokeJoin(Paint.Join.ROUND);
-        Bitmap image=Portrait.bitmap(a,a.players.icon(a.players.active));
-        BitmapShader shader=new BitmapShader(image,Shader.TileMode.CLAMP,Shader.TileMode.CLAMP);
-        // A unit circle in the same center-crop as the picker and the top bar.
-        Matrix crop=new Matrix();
-        float size=2f/Math.min(image.getWidth(),image.getHeight());
-        crop.setScale(size,size);crop.postTranslate(-image.getWidth()*size/2,-image.getHeight()*size/2);
-        shader.setLocalMatrix(crop);face.setShader(shader);
-        light.setShader(new RadialGradient(0,0,1,new int[]{accent,0x58000000|(accent&0xffffff),accent&0xffffff},
-                new float[]{0,.38f,1},Shader.TileMode.CLAMP));
+        Bitmap image=picker==null?null:picker.selectedFace(a.players.active);
+        portrait=ArrivalArt.round(image!=null?image:Portrait.bitmap(a,a.players.icon(a.players.active)));
+        halo=ArrivalArt.glow(accent);
+        spark=new float[stars*2];drift=new float[spark.length];
+        for(int i=0;i<stars;i++){
+            float angle=i*2.39996f,distance=86+(i*47%59)*225f/59f;
+            drift[2*i]=1.8f*(float)Math.cos(angle);
+            drift[2*i+1]=(float)Math.sin(angle);
+            spark[2*i]=drift[2*i]*distance;
+            spark[2*i+1]=drift[2*i+1]*distance;
+        }
         tick.moveTo(-5,0);tick.lineTo(-1.5f,3.5f);tick.lineTo(5,-3.5f);
         clock.setDuration(ArrivalMotion.DURATION_MS);
         clock.setInterpolator(new LinearInterpolator());
         clock.addUpdateListener(anim->{
             phase=anim.getAnimatedFraction();
             if(picker!=null&&phase>=.17f&&picker.getVisibility()==VISIBLE)picker.setVisibility(INVISIBLE);
+            // The menu is entirely occluded until the final fade.
+            if(phase>=.61f&&host.menuLayer.getAlpha()==0f)host.menuLayer.setAlpha(1f);
             if(phase>=.16f)soundReady();
             if(phase>=1)finish();else invalidate();
         });
@@ -67,31 +79,44 @@ final class ProfileArrival extends View {
         if(done||running)return;
         running=true;
         requestFocusFromTouch();
+        View stage=host.menuLayer;
+        // A temporary render layer is bounded to ~10 MiB. Avoid full 4K allocations.
+        cached=stage.isHardwareAccelerated()&&stage.getWidth()>0&&stage.getHeight()>0&&
+                (long)stage.getWidth()*stage.getHeight()<=2_600_000L;
+        if(cached)stage.setLayerType(LAYER_TYPE_HARDWARE,null);
         postDelayed(timeout,2600);
         invalidate();
     }
     private void startClock(){
-        if(done||!isAttachedToWindow())return;
+        if(done||started||!isAttachedToWindow())return;
+        started=true;removeCallbacks(start);
         removeCallbacks(timeout);
         if(host.option(REDUCE)!=0||!ValueAnimator.areAnimatorsEnabled()){finish();return;}
+        host.menuLayer.setAlpha(0f);
+        firstFrame=System.nanoTime();
         clock.start();
     }
     void finish(){
         if(done)return;
-        done=true;removeCallbacks(timeout);clock.cancel();
+        done=true;removeCallbacks(timeout);removeCallbacks(start);clock.cancel();
+        host.menuLayer.setAlpha(1f);
+        if(cached)host.menuLayer.setLayerType(LAYER_TYPE_NONE,null);
+        if(started&&phase>=1f)android.util.Log.i("StationArrival","frames="+frames+
+                " durationUs="+(System.nanoTime()-firstFrame)/1000+" maxDrawGapUs="+largestGap/1000);
         if(picker!=null)host.window.removeView(picker);
         host.endArrival(this);
     }
     @Override protected void onDetachedFromWindow(){
-        removeCallbacks(timeout);clock.cancel();super.onDetachedFromWindow();
+        removeCallbacks(timeout);removeCallbacks(start);clock.cancel();super.onDetachedFromWindow();
     }
     @Override protected void onSizeChanged(int w,int h,int ow,int oh){
         unit=Math.max(.08f,Math.min(h/450f,w/756f));
     }
     private void glow(Canvas c,float x,float y,float rx,float ry,float strength){
         if(strength<=0)return;
-        c.save();c.translate(x,y);c.scale(rx,ry);light.setAlpha((int)(255*strength));
-        c.drawCircle(0,0,1,light);c.restore();
+        bounds.set(x-rx,y-ry,x+rx,y+ry);
+        light.setAlpha((int)(255*strength));
+        c.drawBitmap(halo,null,bounds,light);
     }
     private void orbit(Canvas c,float r,float sweep,float opacity){
         line.setStyle(Paint.Style.STROKE);line.setStrokeWidth(unit*1.55f);
@@ -101,7 +126,20 @@ final class ProfileArrival extends View {
     }
     @Override protected void onDraw(Canvas c){
         // Queue after a real draw so first layout and texture upload cannot consume the entrance.
-        if(running&&!scheduled){scheduled=true;post(this::startClock);}
+        if(running&&!scheduled){
+            scheduled=true;
+            // The first composite may have textures to upload. Start on its commit, not
+            // before RenderThread has consumed it. Older Android uses the next vsync.
+            if(android.os.Build.VERSION.SDK_INT>=29&&isHardwareAccelerated()){
+                getViewTreeObserver().registerFrameCommitCallback(start);
+                postDelayed(start,180);
+            }else postOnAnimation(start);
+        }
+        if(started){
+            long now=System.nanoTime();
+            largestGap=Math.max(largestGap,now-(frames==0?firstFrame:lastFrame));
+            lastFrame=now;frames++;
+        }
         float w=getWidth(),h=getHeight(),u=unit,t=phase;
         View target=host.home.profileButton;
         boolean ready=target!=null&&target.getWidth()>0;
@@ -113,12 +151,15 @@ final class ProfileArrival extends View {
         float x=pose.x,y=pose.y,r=pose.r,lit=pose.veil;
         glow(c,x,y,u*385,u*275,.32f*lit);
         c.save();c.translate(x,y);
-        line.setStyle(Paint.Style.FILL);
-        for(int i=0;i<stars;i++){
-            float z=(i*47%59)/59f,angle=i*2.39996f+t*.21f;
-            float stretch=u*(86+z*225+t*50);
-            line.setColor(i%5==0?0xffffd9a1:accent);line.setAlpha((int)(lit*(180-115*z)));
-            c.drawCircle((float)Math.cos(angle)*stretch*1.8f,(float)Math.sin(angle)*stretch,u*(1.23f-z),line);
+        if(stars!=0&&lit>0){
+            c.save();c.rotate(t*12);
+            line.setStyle(Paint.Style.FILL);
+            for(int i=0;i<stars;i++){
+                float z=(i*47%59)/59f;
+                line.setColor(i%5==0?0xffffd9a1:accent);line.setAlpha((int)(lit*(180-115*z)));
+                c.drawCircle((spark[2*i]+drift[2*i]*t*50)*u,(spark[2*i+1]+drift[2*i+1]*t*50)*u,u*(1.23f-z),line);
+            }
+            c.restore();
         }
         float settle=1-ArrivalMotion.ease(.62f,.89f,t);
         float flash=ArrivalMotion.ease(.46f,.55f,t)*(1-ArrivalMotion.ease(.55f,.79f,t));
@@ -126,7 +167,7 @@ final class ProfileArrival extends View {
         orbit(c,r+u*(8+52*ArrivalMotion.ease(.49f,.86f,t)),360,.42f*flash);
         orbit(c,r+u*6,360,.21f*settle);
         orbit(c,r+u*6,360*ArrivalMotion.ease(0,.515f,t),settle);
-        c.save();c.scale(r,r);c.drawCircle(0,0,1,face);c.restore();
+        bounds.set(-r,-r,r,r);c.drawBitmap(portrait,null,bounds,face);
         line.setColor(Color.WHITE);line.setAlpha((int)(211*settle));line.setStrokeWidth(u*1.1f);
         c.drawCircle(0,0,r,line);
         if(pose.check>0){
