@@ -349,9 +349,12 @@ public final class StationLab extends Instrumentation {
         return null;
     }
     private void mediaTest()throws Exception{
+        mediaTest(null);
+    }
+    private void mediaTest(MediaFixture existing)throws Exception{
         if(!("https://"+MediaFixture.HOST).equals(a.getString(R.string.station_catalog_origin)))return;
-        MediaFixture fixture=new MediaFixture();
-        fixture.install();
+        MediaFixture fixture=existing==null?new MediaFixture():existing;
+        if(existing==null)fixture.install();
         java.io.File folder=new java.io.File(a.getNoBackupFilesDir(),"psp-"+a.players.storage());
         check(folder.isDirectory()||folder.mkdirs(),"test directory");
         java.io.File part=new java.io.File(folder,MediaFixture.ID+"-"+fixture.sha+".part");
@@ -824,10 +827,98 @@ public final class StationLab extends Instrumentation {
         touchRail();SystemClock.sleep(1100);
         ui(()->a.home.refresh(Rail.Tool.WELCOME));SystemClock.sleep(1300);
     }
+    private void onlineShot(String name)throws Exception{
+        SystemClock.sleep(450);
+        android.graphics.Bitmap b=getUiAutomation().takeScreenshot();
+        check(b!=null,"screenshot "+name);
+        try(java.io.FileOutputStream out=a.openFileOutput("check-"+name+".jpg",0)){
+            android.graphics.Bitmap scaled=android.graphics.Bitmap.createScaledBitmap(b,800,Math.round(b.getHeight()*800f/b.getWidth()),true);
+            check(scaled.compress(android.graphics.Bitmap.CompressFormat.JPEG,85,out),"preview");
+            if(scaled!=b)scaled.recycle();
+        }finally{b.recycle();}
+    }
+    private void onlineTest()throws Exception{
+        MediaFixture fixture=new MediaFixture();
+        byte[] all=fixture.list;
+        fixture.list="{\"schema\":1,\"games\":[]}".getBytes("UTF-8");
+        fixture.install();
+        startHome();
+        ui(()->a.tab(1));
+        until(()->!a.room.catalog.unavailable(),"initial sync");
+        ui(()->{
+            a.lookup(false);
+            EditText edit=(EditText)find(a.dialog.getWindow().getDecorView(),EditText.class);
+            edit.setText("cOrruPCao");
+        });
+        long now=SystemClock.elapsedRealtime();
+        fixture.list=all;
+        until(()->{
+            ListView list=(ListView)find(a.dialog.getWindow().getDecorView(),ListView.class);
+            return list.getCount()==1&&list.getItemAtPosition(0).toString().contains("Teste de corrupção");
+        },"search while publishing");
+        line("SEARCH_APPEARED_MS "+(SystemClock.elapsedRealtime()-now));
+        onlineShot("search");
+        ui(()->{a.dialog.dismiss();a.libraryFilter=4;a.tab(1);});
+        until(()->a.home.findViewWithTag(MediaFixture.KEY+MediaFixture.ID)!=null,"library card");
+        onlineShot("library");
+        fixture.list="{\"schema\":1,\"games\":[]}".getBytes("UTF-8");
+        until(()->a.home.findViewWithTag(MediaFixture.KEY+MediaFixture.ID)==null,"withdrawal");
+        fixture.list=all;
+        until(()->a.home.findViewWithTag(MediaFixture.KEY+MediaFixture.ID)!=null,"republication");
+        ui(()->a.tab(0));
+        mediaTest(fixture);
+        line("ONLINE_UI_PASS");
+    }
+    private void reopenTest()throws Exception{
+        startHome();
+        String key="@file.psp.store.00000000000000000000000000000306";
+        String name="ad8225b9-7da1-4691-a2ec-000000000306.iso";
+        java.io.File dir=new java.io.File(a.getNoBackupFilesDir(),"psp-"+a.players.storage());
+        check(dir.isDirectory()||dir.mkdirs(),"psp folder");
+        java.io.File target=new java.io.File(dir,name);
+        check(new java.io.File(a.getFilesDir(),"sprint.iso").renameTo(target),"game fixture");
+        check("c5447d69d62cd82d8ececa2e1148f9bd44be40e146686519fd1e5e9ef7e2a273".equals(TransferRules.digest(target)),"original test game only");
+        ui(()->{
+            a.prefs.edit().putString("doc."+key,PspRules.LOCAL+name).putString("label."+key,"Neon Sprint").putBoolean("add."+key,true).apply();
+            a.scan();
+        });
+        until(()->a.byId(key)!=null&&a.atHome(),"registered");
+        java.io.File system=new java.io.File(a.getFilesDir(),"player/memory/PSP/SYSTEM");
+        java.io.File ini=new java.io.File(system,"ppsspp.ini");
+        for(int i=1;i<=3;i++){
+            if(i==3){
+                java.io.File gameIni=new java.io.File(system,"STAT00021_ppsspp.ini");
+                try(java.io.FileOutputStream out=new java.io.FileOutputStream(gameIni)){
+                    out.write("\ufeff[Control]\r\nShowTouchControls = True\r\nTouchButtonOpacity = 65\r\n".getBytes("UTF-8"));
+                }
+            }
+            ui(()->a.launch(a.byId(key)));
+            until(()->!a.hasWindowFocus(),"opened PSP");
+            SystemClock.sleep(5400);
+            check(!a.hasWindowFocus(),"player closed early");
+            onlineShot("pad"+i);
+            String text=new String(java.nio.file.Files.readAllBytes(ini.toPath()),"UTF-8");
+            check(text.contains("ShowTouchControls = False")&&text.contains("TouchButtonOpacity = 0"),"native settings "+i);
+            if(i==3){
+                String overrides=new String(java.nio.file.Files.readAllBytes(new java.io.File(system,"STAT00021_ppsspp.ini").toPath()),"UTF-8");
+                check(overrides.contains("ShowTouchControls = False"),"per game setting");
+            }
+            sendKeyDownUpSync(KEYCODE_BACK);
+            until(()->a.hasWindowFocus()&&a.atHome()&&!a.launcher.busy(),"returned "+i);
+            SystemClock.sleep(900);
+            line("REOPEN_PASS "+i);
+        }
+    }
     @Override public void onStart(){
         Bundle b=new Bundle();
         try{
             line("API "+Build.VERSION.SDK_INT+" "+Build.MODEL);
+            if("yes".equals(args.getString("online"))){
+                onlineTest();b.putString("stream","STATION_ONLINE_PASS\n");finish(Activity.RESULT_OK,b);return;
+            }
+            if("yes".equals(args.getString("reopen"))){
+                reopenTest();b.putString("stream","STATION_REOPEN_PASS\n");finish(Activity.RESULT_OK,b);return;
+            }
             if("yes".equals(args.getString("controls"))){
                 ui(()->new StationPadLab().run(getTargetContext()));
                 b.putString("stream","STATION_CONTROLS_PASS\n");finish(Activity.RESULT_OK,b);return;

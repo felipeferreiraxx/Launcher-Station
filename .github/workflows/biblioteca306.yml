@@ -1,0 +1,48 @@
+name: Station 306 - Biblioteca e retorno PSP
+on:
+  push:
+    branches: [codex/station-306-biblioteca]
+    paths: ['.github/workflows/biblioteca306.yml','app/**','checks/**']
+permissions:
+  contents: read
+jobs:
+  online:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        api: [29, 33]
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - name: Validar regras e manifesto
+        run: bash checks/check.sh
+      - name: Instalar SDK e validar o Gradle
+        run: |
+          set -euo pipefail
+          sdk="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-/usr/local/lib/android/sdk}}"
+          if [[ ! -f "$sdk/platforms/android-36/android.jar" || ! -x "$sdk/build-tools/35.0.0/aapt2" ]]; then
+            manager="$(command -v sdkmanager || true)"
+            if [[ -z "$manager" ]]; then
+              manager="$(find "$sdk/cmdline-tools" -name sdkmanager -type f -executable | sort -V | tail -1)"
+            fi
+            test -x "$manager" || { echo "::error::SDK Android incompleto. Verifique as ferramentas de linha de comando."; exit 1; }
+            "$manager" --sdk_root="$sdk" 'platforms;android-36' 'build-tools;35.0.0'
+          fi
+          echo "ANDROID_HOME=$sdk" >> "$GITHUB_ENV"
+          cd "$RUNNER_TEMP"
+          curl -fLsS --retry 2 https://downloads.gradle.org/distributions/gradle-8.13-bin.zip -o gradle.zip
+          echo '20f1b1176237254a6fc204d8434196fa11a4cfb387567519c61556e8710aed78  gradle.zip' | sha256sum -c -
+          unzip -q gradle.zip
+      - name: Biblioteca, fila e três entradas no PSP
+        run: |
+          sudo setfacl -m "u:$(id -un):rw" /dev/kvm
+          export PATH="$RUNNER_TEMP/gradle-8.13/bin:$PATH"
+          SESSION=online306 bash checks/avd.sh ${{ matrix.api }}
+      - name: Verificar piloto sem publicar o APK
+        if: always() && matrix.api == 29
+        run: |
+          "$RUNNER_TEMP/gradle-8.13/bin/gradle" --no-daemon --max-workers=2 -Ppilot3 :app:assembleRelease
+          python3 checks/verify_apk.py app/build/outputs/apk/release/app-release.apk --pilot

@@ -19,7 +19,7 @@ final class MediaFixture {
     static final String KEY="@file.psp.store.";
     final AtomicInteger ranges=new AtomicInteger();
     final byte[] image=new byte[2048*24];
-    final byte[] list;
+    volatile byte[] list;
     final String sha;
     static final int START=31007;
     void write(int pos,String text){
