@@ -2,6 +2,8 @@
 
 ## Laboratório 3.0
 
+Para [3.0.6](BIBLIOTECA-306.md), use `bash checks/check.sh` e, com Android SDK, Gradle 8.13 e KVM, `SESSION=online306 bash checks/avd.sh 29` e repita com API 33. Exija STATION_ONLINE_PASS e STATION_REOPEN_PASS. Confira visualmente os três quadros do PSP e a busca. A revisão do piloto e as limitações estão na nota vinculada.
+
 Na [3.0.4](CONTROLES-3.0.4.md), inicie o marcador com `controls ` e um identificador novo. O job instala o piloto, confirma que chegou ao menu e exercita a View da mesma revisão na variante de laboratório. Confira `STATION_CONTROLS_PASS`, a soma do APK e as três imagens em cada conjunto de evidências. O teste de toque usa eventos sintéticos e não depende de imagens de disco.
 
 A rodada [3.0.3](ENTRADA-3.0.3.md) usa o marcador `motion ` para incluir a matriz de login e a medição de quadros. O prefixo `login ` seleciona apenas os sete ensaios funcionais. O fluxo completo usa um identificador novo sem esses prefixos. Todos os emuladores de uma rodada usam os mesmos pacotes de `checks/build3.sh`. Preserve as [evidências da 3.0.2](ENTRADA-3.0.2.md) e o piloto anterior. Os dois aplicativos usam áreas de dados independentes.
