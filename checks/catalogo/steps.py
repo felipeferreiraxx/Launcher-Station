@@ -56,7 +56,14 @@ def finish(rec,name):
     except Exception:rec.terminate()
     adb("pull","/sdcard/"+name+".mp4",str(out/(name+".mp4")),timeout=45)
 def launch(name,tag):
-    find(name);time.sleep(7)
+    adb("logcat","-c")
+    find(name)
+    for i in range(7):
+        time.sleep(.74)
+        print("ACTIVITY",shell("dumpsys window | grep -m 1 mCurrentFocus || true"))
+        if i in (1,3):shot(tag+"-boot"+str(i))
+    print(shell("logcat -d -v brief | grep -iE 'ppsspp|NativeApp|PSP:|EBOOT|AndroidRuntime|Fatal signal|dlopen|UnsatisfiedLink|PSP_GAME|\.iso|FATAL EXCEPTION|org.ppsspp|PspPlayer|PSPActivity|EmuThread|NativeActivity|libretro' | tail -100"))
+    print(shell("logcat -b crash -d -v brief | tail -35"))
     focus=shell("dumpsys window | grep -m 1 mCurrentFocus || true")
     print("FOCUS",focus)
     shot(tag+"-menu")
@@ -67,7 +74,7 @@ def launch(name,tag):
         key(k);time.sleep(.6)
         if i==2:shot(tag+"-play")
     time.sleep(1.5)
-    if not ("PpssppActivity" in focus or "PspPlayer" in focus):print("REVER FOCO",focus)
+    return "PpssppActivity" in focus or "PspPlayer" in focus or "Ppsspp" in focus
 enter()
 shot("01-home")
 rec=startfilm("Station-"+api)
@@ -84,7 +91,7 @@ try:
         shot("03-installed-"+str(i))
         assert any(n+" disponível offline" in lab for lab in labels(a)) or sum("Jogar" in lab for lab in labels(a))>=i+1
     print("DUAS INSTALACOES OK")
-    launch("Neon Sprint","04")
+    neon=launch("Neon Sprint","04")
 finally:
     finish(rec,"Station-"+api)
 shell("am","force-stop",pkg)
@@ -92,6 +99,7 @@ enter()
 rec=startfilm("Orbital-"+api)
 try:
     a=openlist();print("REABERTO",labels(a))
-    launch("Pulso Orbital","05")
+    pulso=launch("Pulso Orbital","05")
 finally:finish(rec,"Orbital-"+api)
+assert neon and pulso, "Falha ao manter o player em primeiro plano"
 print("E2E OK",api)

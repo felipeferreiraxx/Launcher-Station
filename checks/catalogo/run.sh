@@ -46,6 +46,8 @@ adb shell settings put system screen_off_timeout 1800000
 adb shell settings put global heads_up_notifications_enabled 0
 adb shell getprop ro.build.version.release
 wait "$build"
+unzip -Z1 client/app/build/outputs/apk/release/app-release.apk | grep '^lib/' | head -30
+adb shell getprop ro.product.cpu.abilist
 adb install client/app/build/outputs/apk/release/app-release.apk
 adb logcat -c
 function previews { for pic in out/*.png; do if [ -f "$pic" ] && command -v convert >/dev/null; then echo "PREVIEW $pic"; convert "$pic" -resize 600x -quality 77 jpg:- | base64 -w 5000; echo PREVIEW_END; fi; done; }
