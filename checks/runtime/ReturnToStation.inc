@@ -1,12 +1,13 @@
     // This activity only plays games. Keep configuration and navigation in Station.
     private final android.os.Handler stationTimer=new android.os.Handler(android.os.Looper.getMainLooper());
     private int stationMenuFrames;
+    private boolean stationEntered;
     private final Runnable stationPoll=new Runnable(){
         public void run(){
             if(isFinishing()||isDestroyed()||shuttingDown)return;
             if(NativeApp.isAtTopLevel()){
-                if(++stationMenuFrames>=2){stationLeave();return;}
-            }else stationMenuFrames=0;
+                if(++stationMenuFrames>=(stationEntered?2:24)){stationLeave();return;}
+            }else {stationEntered=true;stationMenuFrames=0;}
             stationTimer.postDelayed(this,125);
         }
     };

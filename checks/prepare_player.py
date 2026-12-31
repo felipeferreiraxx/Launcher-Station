@@ -78,6 +78,11 @@ final class InfraredHelper {
         text=text.replace("if (shortcutParam != null && shortcutParam.length() > 0) {","stationExitButton();\n        if (shortcutParam != null && shortcutParam.length() > 0) {")
         text=text.replace('sizeManager.onResume();','sizeManager.onResume();\n        stationWatch();')
         text=text.replace('sizeManager.onPause();','if(stationPad!=null){stationPad.clear();}\n\t\tstationTimer.removeCallbacks(stationPoll);\n\t\tsizeManager.onPause();')
+        # The PSP activity owns a dedicated process. After a full native shutdown,
+        # retire it just like upstream's VR mode. Never exit on a recreation or pause.
+        shutdown='if (isVRDevice()) {\n\t\t\tSystem.exit(0);'
+        if text.count(shutdown)!=1: raise RuntimeError('Unexpected PSP shutdown')
+        text=text.replace(shutdown, 'if (isVRDevice() || (shuttingDown && isFinishing() && !isChangingConfigurations())) {\n            System.exit(0);')
         text=text.replace('super.onDestroy();','stationTimer.removeCallbacks(stationPoll);\n        stationDetachPad();\n        super.onDestroy();')
         text=re.sub(r'boolean askForPermissions\(String\[\] permissions, int requestCode\) \{.*?\n\t\}',
                     'boolean askForPermissions(String[] permissions, int requestCode) { return true; }',text,flags=re.S)

@@ -5,7 +5,7 @@ adb install -r app/build/outputs/apk/debug/app-debug.apk
 adb install -r app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk
 function collect_images {
   for pic in "$@"; do
-    if timeout 12 adb exec-out run-as "$base" cat "files/check-$pic.jpg" > "$RUNNER_TEMP/$pic.jpg" && [ -s "$RUNNER_TEMP/$pic.jpg" ];then
+    if timeout 12 adb exec-out run-as "$base" cat "files/check-$pic.jpg" > "$RUNNER_TEMP/$pic.jpg" && file "$RUNNER_TEMP/$pic.jpg" | grep -q "JPEG image";then
       echo "FRAME $pic"
       base64 -w 3200 "$RUNNER_TEMP/$pic.jpg"
       echo END_FRAME
@@ -34,6 +34,7 @@ timeout 210 adb shell am instrument -w -r -e reopen yes "$base.test/$base.Statio
 grep -F STATION_REOPEN_PASS "$RUNNER_TEMP/reopen.log" || failed=1
 collect_images pad1 pad2 pad3
 if [[ $failed != 0 ]]; then
+    timeout 10 adb logcat -d -s NativeActivity PpssppActivity ActivityTaskManager ActivityManager | grep -E 'app.launcherstation|shuttingDown|onDestroy|onResume|onPause|onCreate' | tail -55 || true
     timeout 10 adb logcat -b crash -d | tail -40 || true
     exit 1
 fi

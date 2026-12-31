@@ -18,7 +18,7 @@ public final class OnlineTest {
                 check(CatalogIndex.matches(id,CatalogIndex.clean(query).split(" ")));
             check(!CatalogIndex.matches(id,new String[]{"ps2"}));
         }
-        check(CatalogIndex.nextDelay(true,0)==2000&&CatalogIndex.nextDelay(false,0)>2000);
+        check(CatalogIndex.nextDelay(true,0)==950&&CatalogIndex.nextDelay(false,0)>2000);
         check(CatalogIndex.nextDelay(true,6)==60000);
         for(String header:new String[]{"[Control]","[CONTROL]  ","[control] ; saved"," [ Control ]","[Control] # touch"}){
             String ini="\ufeff"+header+"\r\nShowTouchControls=True\r\nShowTouchPause=True\r\nShowTouchCross = True\nTouchButtonOpacity = 65\nCustom=1\n[General]\nLanguage = pt_BR\n";

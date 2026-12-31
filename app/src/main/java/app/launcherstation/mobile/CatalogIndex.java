@@ -22,6 +22,6 @@ final class CatalogIndex {
         return true;
     }
     static int nextDelay(boolean visible,int failures){
-        return failures>0 ? Math.min(60000,3000<<Math.min(failures-1,5)) : visible ? 2000 : 30000;
+        return failures>0 ? Math.min(60000,3000<<Math.min(failures-1,5)) : visible ? 950 : 30000;
     }
 }

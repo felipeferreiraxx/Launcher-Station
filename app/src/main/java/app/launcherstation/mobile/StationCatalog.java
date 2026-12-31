@@ -126,8 +126,11 @@ final class StationCatalog {
         if(!current()||a.userScreen!=null||a.arrival!=null){
             timer.removeCallbacks(poll);timer.postDelayed(poll,1000);return;
         }
-        if(!manual&&requested>=0&&SystemClock.elapsedRealtime()-requested<1200){
-            timer.removeCallbacks(poll);timer.postDelayed(poll,1300);return;
+        if(!manual&&requested>=0){
+            long remaining=900-(SystemClock.elapsedRealtime()-requested);
+            if(remaining>0){
+                timer.removeCallbacks(poll);timer.postDelayed(poll,remaining);return;
+            }
         }
         loading=true;requested=SystemClock.elapsedRealtime();
         String validator=etag,last=previous;
