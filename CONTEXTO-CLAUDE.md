@@ -1,5 +1,9 @@
 # Station • continuação
 
+A versão 3.0.7 está em [Fotos e controles](FOTOS-307.md). Piloto r7 independente, sem migração.
+
+## Histórico 3.0.6
+
 Na branch de teste `codex/station-306-biblioteca`, comece por [Biblioteca e controles 3.0.6](BIBLIOTECA-306.md). Piloto r6 paralelo, sem migração automática.
 
 ## Histórico 3.0.4
