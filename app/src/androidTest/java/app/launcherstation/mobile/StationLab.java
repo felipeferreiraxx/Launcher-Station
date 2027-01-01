@@ -958,10 +958,107 @@ public final class StationLab extends Instrumentation {
             line("REOPEN_PASS "+i);
         }
     }
+    PairActivity duo;
+    private void duoKey(int p,int key)throws Exception{
+        int device=duo.lane[p].p;
+        ui(()->{
+            check(!duo.closing,"pair active");
+            int id=duo.pads.seats.id[device];
+            long t=SystemClock.uptimeMillis();
+            check(id>=0,"missing device");
+            duo.dispatchKeyEvent(new KeyEvent(t,t,ACTION_DOWN,key,0,0,id,0,0,InputDevice.SOURCE_GAMEPAD));
+            check(duo.lane[p].last!=0&&duo.lane[1-p].last==0,"isolated input "+p);
+        });
+        SystemClock.sleep(275);
+        ui(()->{
+            int id=duo.pads.seats.id[device];long t=SystemClock.uptimeMillis();
+            duo.dispatchKeyEvent(new KeyEvent(t,t,ACTION_UP,key,0,0,id,0,0,InputDevice.SOURCE_GAMEPAD));
+            check(duo.lane[p].last==0&&duo.lane[1-p].last==0,"release");
+        });
+        SystemClock.sleep(225);
+    }
+    private void both(int key)throws Exception{duoKey(0,key);duoKey(1,key);}
+    private void duoTest()throws Exception{
+        boolean local="yes".equals(args.getString("local"));
+        startHome();
+        String key="@file.psp.store.00000000000000000000000000000308";
+        String name="ad8225b9-7da1-4691-a2ec-000000000308.iso";
+        java.io.File dir=new java.io.File(a.getNoBackupFilesDir(),"psp-"+a.players.storage());
+        check(dir.isDirectory()||dir.mkdirs(),"folder");
+        java.io.File target=new java.io.File(dir,name);
+        check(new java.io.File(a.getFilesDir(),"pair.iso").renameTo(target),"game fixture");
+        if(!local)check("c5447d69d62cd82d8ececa2e1148f9bd44be40e146686519fd1e5e9ef7e2a273".equals(TransferRules.digest(target)),"test game only");
+        ui(()->{
+            a.prefs.edit().putString("doc."+key,PspRules.LOCAL+name).putString("label."+key,local?"Shin Budokai":"Neon Sprint").putBoolean("add."+key,true).putBoolean("duo."+key,true).apply();
+            a.scan();
+        });
+        until(()->a.byId(key)!=null&&a.atHome(),"registered");
+        line("PAIR_ADD");
+        for(int i=0;i<80&&PadPair.live().size()<2;i++)SystemClock.sleep(125);
+        check(PadPair.live().size()==2,"two Android gamepads "+PadPair.live().size());
+        line("PAIR_DETECTED");
+        PairMenu[] menu={null};
+        ui(()->{
+            PairMenu m=menu[0]=new PairMenu(a,a.byId(key));m.show();
+            check(m.launch.isEnabled(),"launch");
+            int first=m.pads.seats.id[0];m.pads.seats.swap();check(m.pads.seats.id[1]==first,"swap");m.pads.seats.swap();
+            Seats.assign(m.pads.map[1],9,8);m.pads.save(a.prefs);
+            PadPair stored=new PadPair(a,null,()->{});stored.load(a.prefs);
+            check(stored.map[0][9]==9&&stored.map[1][9]==8&&stored.map[1][8]==9,"mapping");
+            m.pads.map[1]=Seats.mapping();m.pads.save(a.prefs);
+        });
+        line("PAIR_VIDEO");SystemClock.sleep(2200);
+        ui(()->menu[0].editor(1));SystemClock.sleep(1450);
+        ui(()->menu[0].main());SystemClock.sleep(850);
+        ActivityMonitor monitor=addMonitor(PairActivity.class.getName(),null,false);
+        ui(()->menu[0].launch.performClick());
+        duo=(PairActivity)monitor.waitForActivityWithTimeout(20000);removeMonitor(monitor);
+        check(duo!=null,"pair activity");
+        for(int i=0;i<100;i++){boolean[] ok={false};ui(()->ok[0]=duo.closing||duo.lane[0].ready&&duo.lane[1].ready);if(ok[0])break;SystemClock.sleep(250);}
+        ui(()->check(!duo.closing&&duo.lane[0].ready&&duo.lane[1].ready,"both engines"));
+        line("PAIR_BOOTED");SystemClock.sleep(local?6400:4800);
+        line("SNAP title");
+        if(local){
+            String steps=args.getString("steps","ssssa");
+            int step=0;
+            for(char token:steps.toCharArray()){
+                if(token!='_'){
+                    int code;
+                    switch(Character.toLowerCase(token)){
+                        case 's':code=KEYCODE_BUTTON_START;break;
+                        case 'd':code=KEYCODE_DPAD_DOWN;break;
+                        case 'u':code=KEYCODE_DPAD_UP;break;
+                        case 'l':code=KEYCODE_DPAD_LEFT;break;
+                        case 'r':code=KEYCODE_DPAD_RIGHT;break;
+                        case 'b':code=KEYCODE_BUTTON_B;break;
+                        default:code=KEYCODE_BUTTON_A;
+                    }
+                    if(Character.isUpperCase(token))duoKey(0,code);
+                    else if(token=='2')duoKey(1,KEYCODE_BUTTON_A);
+                    else both(code);
+                }
+                SystemClock.sleep(1850);line("SNAP n"+(++step));
+            }
+        }else{
+            duoKey(0,KEYCODE_BUTTON_A);SystemClock.sleep(1400);line("SNAP first");
+            duoKey(1,KEYCODE_BUTTON_A);SystemClock.sleep(1400);line("SNAP second");
+            for(int i=0;i<3;i++){duoKey(0,KEYCODE_DPAD_LEFT);duoKey(1,KEYCODE_DPAD_RIGHT);}
+        }
+        line("PAIR_INPUT_PASS");int first=duo.pads.seats.id[0];
+        line("PAIR_REMOVE_J2");SystemClock.sleep(2200);
+        ui(()->check(duo.pads.seats.id[0]==first&&duo.pads.seats.id[1]<0,"disconnect J2"));
+        line("PAIR_RECONNECT_J2");SystemClock.sleep(2600);
+        ui(()->check(duo.pads.seats.id[0]==first&&duo.pads.seats.ready(),"reconnect J2"));
+        line("PAIR_RECONNECT_PASS");duoKey(1,KEYCODE_BUTTON_A);
+        line("SNAP final");SystemClock.sleep(900);
+        ui(()->duo.finish());
+        until(()->a.hasWindowFocus()&&a.atHome()&&!a.launcher.busy(),"exit pair");
+    }
     @Override public void onStart(){
         Bundle b=new Bundle();
         try{
             line("API "+Build.VERSION.SDK_INT+" "+Build.MODEL);
+            if("yes".equals(args.getString("duo"))){duoTest();b.putString("stream","STATION_PAIR_PASS\n");finish(Activity.RESULT_OK,b);return;}
             if("yes".equals(args.getString("online"))){
                 onlineTest();b.putString("stream","STATION_ONLINE_PASS\n");finish(Activity.RESULT_OK,b);return;
             }

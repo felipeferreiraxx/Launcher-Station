@@ -16,7 +16,7 @@ case "$api" in
   *) exit 2 ;;
 esac
 case "${SESSION:-}" in
-  online306) res=720x1280; density=240; ram=3072 ;;
+  online306|duo308) res=720x1280; density=240; ram=3072 ;;
   bench360) res=360x640; density=120; ram=3072; STATION_GPU=swiftshader ;;
   bench432) res=432x768; density=144; ram=3072; STATION_GPU=swangle ;;
   bench720) res=720x1280; density=240; ram=3072 ;;
@@ -122,6 +122,10 @@ grep -F "density: $density" "$out/display.txt"
 adb shell settings put system screen_off_timeout 10800000
 sleep 4
 adb logcat -c
+if [[ "${SESSION:-}" == duo308 ]];then
+  bash checks/duo308.sh
+  exit 0
+fi
 if [[ "${SESSION:-}" == online306 ]];then
   bash checks/online306.sh
   exit 0
