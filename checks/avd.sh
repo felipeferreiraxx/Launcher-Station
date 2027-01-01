@@ -16,7 +16,7 @@ case "$api" in
   *) exit 2 ;;
 esac
 case "${SESSION:-}" in
-  online306|duo308) res=720x1280; density=240; ram=3072 ;;
+  online306|duo308|bt3) res=720x1280; density=240; ram=3072 ;;
   bench360) res=360x640; density=120; ram=3072; STATION_GPU=swiftshader ;;
   bench432) res=432x768; density=144; ram=3072; STATION_GPU=swangle ;;
   bench720) res=720x1280; density=240; ram=3072 ;;
@@ -69,12 +69,15 @@ hw.lcd.width=${physical%x*}
 hw.lcd.height=${physical#*x}
 hw.lcd.density=$density
 hw.ramSize=$ram
-disk.dataPartition.size=3072M
 skin.name=$physical
 skin.path=$physical
 hw.gpu.enabled=yes
 hw.gpu.mode=$gpu
 EOF
+if [[ "${SESSION:-}" == bt3 ]];then
+  sed -i '/^disk.dataPartition.size/d' "$config"
+  echo 'disk.dataPartition.size=2048M' >> "$config"
+fi
 audio=(-no-audio)
 if [[ "${SESSION:-}" == bench* || "${SESSION:-}" == sound || ( "${SESSION:-}" == login && "$api" == 29 ) ]]; then
   audio=()
@@ -123,6 +126,10 @@ grep -F "density: $density" "$out/display.txt"
 adb shell settings put system screen_off_timeout 10800000
 sleep 4
 adb logcat -c
+if [[ "${SESSION:-}" == bt3 ]];then
+  bash checks/bt3.sh
+  exit 0
+fi
 if [[ "${SESSION:-}" == duo308 ]];then
   bash checks/duo308.sh
   exit 0

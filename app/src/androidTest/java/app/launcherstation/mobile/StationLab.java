@@ -1054,10 +1054,94 @@ public final class StationLab extends Instrumentation {
         ui(()->duo.finish());
         until(()->a.hasWindowFocus()&&a.atHome()&&!a.launcher.busy(),"exit pair");
     }
+    private void ps2Video(){
+        line("PAIR_ADD");
+        until(()->PadPair.live().size()==2,"two pads");
+        PairMenu[] m={null};
+        ui(()->{m[0]=new PairMenu(a,new MainActivity.Entry(Tenkaichi.USA.id(),Tenkaichi.USA.label(),null));m[0].show();check(m[0].launch.isEnabled(),"live pair");});
+        line("PAIR_VIDEO");SystemClock.sleep(4200);line("SNAP menu");
+        ui(()->m[0].test());SystemClock.sleep(2100);
+        int[] buttons={9,8,6,7,10,13,3,2};
+        for(int i=0;i<buttons.length;i++){
+            int index=i;
+            for(int action:new int[]{ACTION_DOWN,ACTION_UP}){
+                ui(()->{
+                    for(int p=0;p<2;p++){
+                        int chosen=buttons[(index+p)%buttons.length];
+                        long now=SystemClock.uptimeMillis();
+                        m[0].dialog.dispatchKeyEvent(new KeyEvent(now,now,action,PadPair.codes[chosen],0,0,m[0].pads.seats.id[p],0,0,InputDevice.SOURCE_GAMEPAD));
+                        check(m[0].check.output(p)==(action==ACTION_DOWN?1<<chosen:0),"PS2 mapped port "+p);
+                    }
+                });
+                SystemClock.sleep(action==ACTION_DOWN?985:210);
+                if(index==2&&action==ACTION_DOWN)line("SNAP paired");
+            }
+        }
+        line("PAIR_INPUT_PASS");line("PAIR_REMOVE_J2");
+        until(()->m[0].pads.seats.id[1]<0&&m[0].pads.seats.id[0]>=0,"removed J2");SystemClock.sleep(1800);
+        line("SNAP removed");line("PAIR_RECONNECT_J2");
+        until(()->m[0].pads.seats.ready(),"reconnected");line("PAIR_RECONNECT_PASS");SystemClock.sleep(1300);
+        ui(()->{m[0].main();check(m[0].launch.isEnabled(),"pair ready");});
+        SystemClock.sleep(1900);line("SNAP ready");SystemClock.sleep(1000);
+        ui(()->m[0].dialog.dismiss());
+    }
+    private void bt3Test(){
+        startHome();
+        check(PairBuild.PS2,"missing two-port Play!");
+        Context c=getTargetContext();
+        com.virtualapplications.play.NativeInterop.setFilesDirPath(c.getFilesDir().getAbsolutePath());
+        com.virtualapplications.play.NativeInterop.setCacheDirPath(c.getCacheDir().getAbsolutePath());
+        com.virtualapplications.play.NativeInterop.setAssetManager(c.getAssets());
+        com.virtualapplications.play.NativeInterop.setContentResolver(c.getContentResolver());
+        com.virtualapplications.play.NativeInterop.createVirtualMachine();
+        com.virtualapplications.play.SettingsManager.setPreferenceInteger("video.gshandler",0);
+        ui(()->{
+            PairMenu menu=new PairMenu(a,new MainActivity.Entry(Tenkaichi.USA.id(),Tenkaichi.USA.label(),null));
+            menu.show();
+            Seats seats=menu.pads.seats;
+            seats.refresh(Collections.emptyMap());
+            seats.refresh(Collections.singletonMap(71,"synthetic-A"));menu.update();
+            check(!menu.launch.isEnabled(),"single pad");
+            Map<Integer,String> devices=new TreeMap<>();
+            devices.put(71,"synthetic-A");devices.put(72,"synthetic-B");seats.refresh(devices);
+            menu.update();check(menu.launch.isEnabled(),"duo available");
+            menu.editor(1);menu.main();menu.editor(0);menu.main();
+            check(menu.launch.isEnabled(),"return after editing both gamepads");
+            Ps2Player player=new Ps2Player();
+            try{
+                for(String name:new String[]{"pair","duo","started","ready"}){
+                    java.lang.reflect.Field f=Ps2Player.class.getDeclaredField(name);
+                    f.setAccessible(true);
+                    if(name.equals("pair"))f.set(player,menu.pads);else f.setBoolean(player,true);
+                }
+                java.lang.reflect.Field field=Ps2Player.class.getDeclaredField("applied");
+                field.setAccessible(true);int[] applied=(int[])field.get(player);
+                long now=SystemClock.uptimeMillis();
+                for(int i=0;i<256;i++){
+                    int k=i%16,j=i/16;
+                    int a1=PadPair.codes[k],a2=j==9?KEYCODE_DPAD_CENTER:PadPair.codes[j];
+                    for(int action:new int[]{ACTION_DOWN,ACTION_UP}){
+                        player.dispatchKeyEvent(new KeyEvent(now,now,action,a1,0,0,71,0,0,InputDevice.SOURCE_GAMEPAD));
+                        check(applied[0]==(action==ACTION_DOWN?1<<k:0)&&applied[1]==(action==ACTION_DOWN?0:1<<j),"J1");
+                        player.dispatchKeyEvent(new KeyEvent(now,now,action,a2,0,0,72,0,0,InputDevice.SOURCE_GAMEPAD));
+                        check(applied[1]==(action==ACTION_DOWN?1<<j:0),"J2");
+                    }
+                }
+                seats.refresh(Collections.singletonMap(71,"synthetic-A"));menu.update();
+                check(!menu.launch.isEnabled()&&seats.id[0]==71,"disconnect");
+                devices.remove(72);devices.put(74,"synthetic-B");seats.refresh(devices);menu.update();
+                check(menu.launch.isEnabled()&&seats.id[1]==74,"reconnect");
+            }catch(ReflectiveOperationException e){throw new AssertionError(e);}
+            finally{menu.dialog.dismiss();}
+        });
+        line("PS2 JNI loaded, menu, reconnect, 256 pairs of synthetic buttons");
+        if("yes".equals(args.getString("video")))ps2Video();
+    }
     @Override public void onStart(){
         Bundle b=new Bundle();
         try{
             line("API "+Build.VERSION.SDK_INT+" "+Build.MODEL);
+            if("yes".equals(args.getString("bt3"))){bt3Test();b.putString("stream","STATION_BT3_PASS\n");finish(Activity.RESULT_OK,b);return;}
             if("yes".equals(args.getString("duo"))){duoTest();b.putString("stream","STATION_PAIR_PASS\n");finish(Activity.RESULT_OK,b);return;}
             if("yes".equals(args.getString("online"))){
                 onlineTest();b.putString("stream","STATION_ONLINE_PASS\n");finish(Activity.RESULT_OK,b);return;

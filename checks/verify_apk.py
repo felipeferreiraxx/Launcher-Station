@@ -10,17 +10,17 @@ def run(tool,*args):
 def expect(cond,why):
     if not cond: raise RuntimeError(why)
 
-def inspect(apk,pilot=False):
+def inspect(apk,pilot=False,bt3=False):
     report=run('apksigner','verify','--verbose','--print-certs',apk)
     expect('Verified using v2 scheme (APK Signature Scheme v2): true' in report,"assinatura v2 inválida")
     signer=re.search(r'Signer #1 certificate SHA-256 digest: ([0-9a-f]{64})',report).group(1)
     run('zipalign','-c','4',apk)
     badging=run('aapt2','dump','badging',apk)
-    app_id="app.launcherstation.mobile.pilot3.r8" if pilot else "app.launcherstation.mobile"
+    app_id="app.launcherstation.mobile.pilot3.r8.bt3" if bt3 else "app.launcherstation.mobile.pilot3.r8" if pilot else "app.launcherstation.mobile"
     expect(f"package: name='{app_id}'" in badging,"identificador mudou")
     if pilot:
         expect("application-debuggable" not in badging,"piloto depurável")
-        expect("application-label:'Station 3.0.8'" in badging,"nome do piloto incorreto")
+        expect(("application-label:'Station 3.0.8 • BT3'" if bt3 else "application-label:'Station 3.0.8'") in badging,"nome do piloto incorreto")
     expect("launchable-activity: name='app.launcherstation.mobile.MainActivity'" in badging,"sem atividade principal")
     expect("minSdkVersion:'26'" in badging or "sdkVersion:'26'" in badging,"Android mínimo incorreto")
     expect("targetSdkVersion:'36'" in badging,"SDK alvo incorreto")
@@ -34,10 +34,11 @@ def main():
     parser.add_argument('apk',type=Path)
     parser.add_argument('--previous',type=Path)
     parser.add_argument('--pilot',action='store_true')
+    parser.add_argument('--bt3',action='store_true')
     args=parser.parse_args()
-    signer,code=inspect(args.apk,args.pilot)
+    signer,code=inspect(args.apk,args.pilot,args.bt3)
     if args.previous:
-        old,previous=inspect(args.previous,args.pilot)
+        old,previous=inspect(args.previous,args.pilot,args.bt3)
         expect(signer==old and code>previous,"certificado diferente ou versão não crescente")
         print('Mesmo certificado, código de versão',previous,'→',code)
     if args.pilot: expect(code==38,'versão do piloto incorreta')
@@ -94,6 +95,11 @@ def main():
                 expect(pkg.read(lib)[:4]==b'\x7fELF','motor de PSP inválido')
             expect({'assets/licenses/PPSSPP.txt','assets/licenses/Station.txt','assets/compat.ini'}<=files,'recursos do motor ausentes')
             print('Motor integrado, licenças e duas arquiteturas verificadas.')
+        if args.bt3:
+            for abi,digest in [('arm64-v8a','9ed3f3ffecd0f40e5eb13dec2299d6ead47c5badb659e20b00cfae4b51d50a33'),
+                               ('x86_64','4054417244f57df5e2537922f410c8061ef9d089f0989468713c390dae78ab34')]:
+                expect(hashlib.sha256(pkg.read('lib/'+abi+'/libPlay.so')).hexdigest()==digest,'motor incorreto '+abi)
+            expect(b'SLUS_216.78' in dex and b'SLES_549.45' in dex and b'video.gshandler' in dex,'BT3 ausente')
         if code>=18:
             expect(b'Lapp/launcherstation/mobile/Ps2Player;' in dex,'atividade de PS2 ausente')
             expect({'assets/GameConfig.xml','assets/licenses/Play.txt'}<=files,'recursos de PS2 ausentes')

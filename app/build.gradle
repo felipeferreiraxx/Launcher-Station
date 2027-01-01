@@ -4,7 +4,8 @@ android {
     namespace 'app.launcherstation.mobile'
     compileSdk 36
     defaultConfig {
-        applicationId(project.hasProperty('pilot3') ? 'app.launcherstation.mobile.pilot3.r8' : 'app.launcherstation.mobile')
+        manifestPlaceholders = [stationLabel:'Station 3.0.8']
+        applicationId(project.hasProperty('bt3Pilot') ? 'app.launcherstation.mobile.pilot3.r8.bt3' : project.hasProperty('pilot3') ? 'app.launcherstation.mobile.pilot3.r8' : 'app.launcherstation.mobile')
         minSdk 26
         targetSdk 36
         versionCode 38
@@ -15,6 +16,9 @@ android {
     }
     // The pilot never uses production credentials. Each disposable runner has its own test key.
     if (project.hasProperty('pilot3')) {
+        if(project.hasProperty('bt3Pilot')){
+            defaultConfig.manifestPlaceholders = [stationLabel:'Station 3.0.8 • BT3']
+        }
         buildTypes.release.signingConfig = signingConfigs.debug
     }
     compileOptions {
@@ -52,7 +56,8 @@ if(project.hasProperty('pilot3')){
     tasks.named('preBuild').configure {
         doFirst {
             ['arm64-v8a','x86_64'].each { abi ->
-                if(!rootProject.file("local308/$abi/libppsspp_jni.so").exists() || !rootProject.file("pair308/$abi/libPlay.so").exists()) throw new GradleException("3.0.8 requires both native engines")
+                if(!rootProject.file("pair308/$abi/libPlay.so").exists()) throw new GradleException("Play! com duas portas obrigatório")
+                if(!project.hasProperty("bt3Pilot") && !rootProject.file("local308/$abi/libppsspp_jni.so").exists()) throw new GradleException("Motor PSP local obrigatório no piloto completo")
             }
         }
     }

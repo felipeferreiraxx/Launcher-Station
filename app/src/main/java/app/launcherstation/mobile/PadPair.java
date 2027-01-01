@@ -49,9 +49,7 @@ final class PadPair implements InputManager.InputDeviceListener {
         return -1;
     }
     int mask(int p,int raw){
-        int result=0;
-        for(int i=0;i<16;i++)if((raw&(1<<i))!=0)result|=1<<map[p][i];
-        return result;
+        return Ps2Ports.mask(map[p],raw);
     }
     static float axis(MotionEvent e,int i){
         float v=e.getAxisValue(i);return Math.abs(v)<.16f?0:Math.max(-1,Math.min(1,v));

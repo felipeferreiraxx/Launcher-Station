@@ -85,6 +85,7 @@ final class GameLauncher {
                             if(PairMenu.ps2(item)){
                                 PadPair pads=pair!=null?pair:new PadPair(a,null,()->{});
                                 pads.load(a.prefs);pads.put(target);target.putExtra("solo",pair==null);
+                                target.putExtra("vk",Tenkaichi.named(item.title)&&a.prefs.getBoolean("vk."+item.id,true));
                             }
                         }
                         state.prepared(id);dispatch(id);

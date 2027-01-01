@@ -13,20 +13,29 @@ import static android.view.KeyEvent.*;
 /** A separate private process keeps PS2 state away from the launcher and the PSP renderer. */
 public final class Ps2Player extends Activity implements SurfaceHolder.Callback {
     private PadPair pair;
+    private boolean duo;
+    private int keyboard,touch;
+    private final int[] devices={-1,-1};
+    private void controllersChanged(){
+        for(int p=0;p<2;p++)if(devices[p]!=pair.seats.id[p]){
+            clearPort(p);
+            devices[p]=pair.seats.id[p];
+            if(duo&&started)Toast.makeText(this,"J"+(p+1)+(devices[p]<0?" desconectado":" conectado"),Toast.LENGTH_SHORT).show();
+        }
+    }
     private final int[] down={0,0},directions={0,0},applied={0,0};
     private void flush(int p){
         int now=pair.mask(p,down[p]|directions[p]);
-        if(started)for(int i=0;i<16;i++)if(((applied[p]^now)&(1<<i))!=0)InputManager.setButtonState(p*20+4+i,(now&(1<<i))!=0);
+        if(p==0)now|=keyboard|touch;
+        if(started)for(int i=0;i<16;i++)if(((applied[p]^now)&(1<<i))!=0)InputManager.setButtonState(Ps2Ports.button(p,i),(now&(1<<i))!=0);
         applied[p]=now;
     }
-    private void resetPair(){
-        for(int p=0;p<2;p++){
-            down[p]=directions[p]=0;
-            if(ready&&app.launcherstation.mobile.PairBuild.PS2){
-                for(int i=4;i<20;i++)InputManager.setButtonState(p*20+i,false);
-                for(int i=0;i<4;i++)InputManager.setAxisState(p*20+i,0);
-            }
-            applied[p]=0;
+    private void clearPort(int p){
+        down[p]=directions[p]=applied[p]=0;
+        if(ready&&(p==0||PairBuild.PS2)){
+            for(int i=0;i<16;i++)InputManager.setButtonState(Ps2Ports.button(p,i),false);
+            for(int i=0;i<4;i++)InputManager.setAxisState(Ps2Ports.axis(p,i),0);
+            if(p==0&&started)flush(0);
         }
     }
     private FrameLayout frame;
@@ -58,7 +67,8 @@ public final class Ps2Player extends Activity implements SurfaceHolder.Callback 
     private static final java.util.concurrent.ExecutorService loader=java.util.concurrent.Executors.newSingleThreadExecutor();
     @Override public void onCreate(Bundle saved){
         super.onCreate(saved);
-        pair=new PadPair(this,getIntent(),this::resetPair);pair.start();
+        duo=PairBuild.PS2&&!getIntent().getBooleanExtra("solo",true);
+        pair=new PadPair(this,getIntent(),this::controllersChanged);controllersChanged();pair.start();
         getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
         frame=new FrameLayout(this);
         frame.setBackgroundColor(0xff050b17);
@@ -80,6 +90,9 @@ public final class Ps2Player extends Activity implements SurfaceHolder.Callback 
                     NativeInterop.setContentResolver(getApplicationContext().getContentResolver());
                     NativeInterop.createVirtualMachine();
                 }
+                boolean vulkan=getIntent().getBooleanExtra("vk",false)&&getPackageManager().hasSystemFeature(
+                    android.content.pm.PackageManager.FEATURE_VULKAN_HARDWARE_VERSION,0x00400000);
+                com.virtualapplications.play.SettingsManager.setPreferenceInteger("video.gshandler",vulkan?1:0);
                 if(game.startsWith("content://"))NativeInterop.bootDiskImage(game);
                 else{
                     File f=new File(game);
@@ -92,7 +105,11 @@ public final class Ps2Player extends Activity implements SurfaceHolder.Callback 
                             if(!DiscTransfer.infinite(f))throw new IOException();
                         }else disc.verify(f);
                     }else if(getIntent().getStringExtra("discKey")!=null&&getIntent().getStringExtra("discKey").startsWith("@file.ps2.iso.")){
-                        try(FileInputStream in=new FileInputStream(f)){Ps2Disc.validate(in.getChannel());}
+                        try(FileInputStream in=new FileInputStream(f)){
+                            String boot=Ps2Disc.boot(in.getChannel());
+                            Tenkaichi expected=Tenkaichi.fromId(getIntent().getStringExtra("discKey"));
+                            if(expected!=null&&(expected!=Tenkaichi.identify(boot)||expected.size!=f.length()))throw new IOException();
+                        }
                     }else try(FileInputStream in=new FileInputStream(f)){
                         MarsGame.copy(in,new OutputStream(){
                             public void write(int b){}
@@ -137,12 +154,10 @@ public final class Ps2Player extends Activity implements SurfaceHolder.Callback 
         started=play;
     }
     private void reset(){
-        resetPair();hat=0;
-        if(compatibility!=null){compatibility.resetInput();pad.clear();return;}
-        if(!ready)return;
-        pad.clear();
-        for(int i=4;i<20;i++)InputManager.setButtonState(i,false);
-        for(int i=0;i<4;i++)InputManager.setAxisState(i,0);
+        keyboard=touch=0;
+        if(pad!=null)pad.clear();
+        if(compatibility!=null){compatibility.resetInput();return;}
+        clearPort(0);clearPort(1);
     }
     static int code(int k){
         switch(k){
@@ -170,32 +185,37 @@ public final class Ps2Player extends Activity implements SurfaceHolder.Callback 
             if(e.getAction()==ACTION_UP)finish();return true;
         }
         if(compatibility!=null&&compatibility.key(e.getKeyCode(),e.getAction()==ACTION_DOWN))return true;
-        int port=pair.seats.index(e.getDeviceId());
+        int port=Ps2Ports.port(pair.seats,e.getDeviceId(),duo);
         if(compatibility==null&&started&&port>=0){
-            if(port==1&&(getIntent().getBooleanExtra("solo",false)||!PairBuild.PS2))return true;
+
             int key=PadPair.button(e.getKeyCode());
+            if(key<0)key=code(e.getKeyCode())-4;
             if(key>=0){
                 if(e.getAction()==ACTION_DOWN)down[port]|=1<<key;else down[port]&=~(1<<key);
                 flush(port);return true;
             }
         }
-        if(compatibility==null&&port<0&&e.getDevice()!=null&&PadRules.direct(e.getDevice().getSources()))return true;
+        if(compatibility==null&&port<0&&(pair.seats.index(e.getDeviceId())>=0||PadRules.direct(e.getSource())||
+                e.getDevice()!=null&&PadRules.direct(e.getDevice().getSources())))return true;
         int id=code(e.getKeyCode());
         if(started&&id>=0){
-            if(e.getRepeatCount()==0)InputManager.setButtonState(id,e.getAction()==ACTION_DOWN);
+            if(e.getAction()==ACTION_DOWN)keyboard|=1<<(id-4);else keyboard&=~(1<<(id-4));
+            flush(0);
             return true;
         }
         return super.dispatchKeyEvent(e);
     }
-    private int hat;
+
     @Override public boolean dispatchGenericMotionEvent(MotionEvent e){
         if(compatibility!=null&&e.isFromSource(InputDevice.SOURCE_JOYSTICK)){compatibility.stick(e);return true;}
         if(!started||!e.isFromSource(InputDevice.SOURCE_JOYSTICK))return super.dispatchGenericMotionEvent(e);
-        int port=pair.seats.index(e.getDeviceId());
-        if(port<0||port==1&&(getIntent().getBooleanExtra("solo",false)||!PairBuild.PS2))return true;
-        int[] axes={0,1,11,14};
+        int port=Ps2Ports.port(pair.seats,e.getDeviceId(),duo);
+        if(port<0)return true;
+        InputDevice device=e.getDevice();
+        boolean rx=device!=null&&device.getMotionRange(MotionEvent.AXIS_Z)==null&&device.getMotionRange(MotionEvent.AXIS_RX)!=null;
+        int[] axes=rx?new int[]{0,1,12,13}:new int[]{0,1,11,14};
         for(int i=0;i<4;i++){
-            float x=e.getAxisValue(axes[i]);InputManager.setAxisState(port*20+i,Math.abs(x)>.16f?x:0);
+            InputManager.setAxisState(Ps2Ports.axis(port,i),Ps2Ports.value(e.getAxisValue(axes[i])));
         }
         directions[port]=PadPair.hat(e);flush(port);return true;
     }
@@ -204,9 +224,7 @@ public final class Ps2Player extends Activity implements SurfaceHolder.Callback 
         return new StationPad(this,mode,(before,after)->{
             if(compatibility!=null){compatibility.virtual(after);return;}
             if(!started)return;
-            int changed=before^after;
-            for(int i=0;i<16;i++)if((changed&(1<<i))!=0)
-                InputManager.setButtonState(i+4,(after&(1<<i))!=0);
+            touch=after;flush(0);
         },this::finish);
     }
 }

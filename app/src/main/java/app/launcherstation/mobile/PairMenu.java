@@ -13,7 +13,7 @@ final class PairMenu {
     static boolean supports(MainActivity.Entry e){return psp(e)||ps2(e);}
     static boolean known(String title){
         String s=title.toLowerCase(Locale.ROOT).replaceAll("[^a-z0-9]","");
-        return s.contains("shinbudokai")||s.contains("dragonballzbudokai")||s.contains("dragonballzinfiniteworld");
+        return Tenkaichi.named(title)||s.contains("shinbudokai")||s.contains("dragonballzbudokai")||s.contains("dragonballzinfiniteworld");
     }
     static String badge(MainActivity h,MainActivity.Entry e){
         return h.prefs.getBoolean("duo."+e.id,supports(e)&&known(e.title))?(psp(e)?"2P · Ad hoc":"2P · Local"):"";
@@ -25,6 +25,13 @@ final class PairMenu {
     final LinearLayout body;
     final TextView[] names=new TextView[2];
     final Button launch;
+    PairCheck check;
+    void test(){
+        body.removeAllViews();edit=-1;selected=-1;title("Teste dos controles    /    PS2");
+        info("Use os dois controles juntos. Cada lado mostra os comandos da sua porta.");
+        check=new PairCheck(this);body.addView(check,MATCH_PARENT,dp(164));
+        Button back=btn("Concluir teste",this::main);body.addView(back,MATCH_PARENT,dp(42));
+    }
     int edit=-1;
     int selected=-1;
     final Button[] mapping=new Button[16];
@@ -49,6 +56,12 @@ final class PairMenu {
         pads=new PadPair(h,null,this::update);pads.load(h.prefs);
         dialog=new Dialog(h,android.R.style.Theme_Material_Dialog_NoActionBar){
             @Override public boolean dispatchKeyEvent(KeyEvent k){
+                if(check!=null){
+                    if(k.getKeyCode()==KeyEvent.KEYCODE_BACK||k.getKeyCode()==KeyEvent.KEYCODE_ESCAPE){
+                        if(k.getAction()==KeyEvent.ACTION_UP)main();return true;
+                    }
+                    if(check.button(k))return true;
+                }
                 if(selected>=0&&k.getKeyCode()==KeyEvent.KEYCODE_BACK){selected=-1;refresh();return true;}
                 int button=PadPair.button(k.getKeyCode());
                 if(selected>=0&&button>=0){
@@ -58,6 +71,9 @@ final class PairMenu {
                     return true;
                 }
                 return super.dispatchKeyEvent(k);
+            }
+            @Override public boolean dispatchGenericMotionEvent(MotionEvent event){
+                return check!=null&&check.motion(event)||super.dispatchGenericMotionEvent(event);
             }
         };
         launch=btn(psp(e)?"Iniciar dois PSP":"Jogar em dupla",()->play(true));
@@ -78,25 +94,36 @@ final class PairMenu {
         TextView t=label(s,19,0xffeaf7ff);t.setTypeface(Typeface.DEFAULT_BOLD);body.addView(t);
     }
     void main(){
+        check=null;
+        if(launch.getParent() instanceof ViewGroup)((ViewGroup)launch.getParent()).removeView(launch);
         body.removeAllViews();edit=selected=-1;title("Dois jogadores   •   "+e.title);
-        info(psp(e)?"PSP experimental  ·  Abra Network Battle nas duas telas. Crie uma sala em J1 e entre com J2. Use a mesma versão nos dois lados.":"PS2  ·  Selecione o modo para dois jogadores dentro do jogo.");
+        if(psp(e)&&!PairBuild.PSP&&h.getPackageName().endsWith(".bt3"))info("Este piloto é para PS2. PSP disponível em modo solo.");
+        else if(ps2(e)&&!PairBuild.PS2)info("Esta compilação não possui a segunda porta de PS2. Use o piloto com suporte a dois controles.");
+        else if(ps2(e)&&Tenkaichi.named(e.title)){
+            info("No jogo, abra Duel → 1P VS 2P → Single Battle. Cada jogador usa seu próprio controle.");
+            if(h.getPackageManager().hasSystemFeature(android.content.pm.PackageManager.FEATURE_VULKAN_HARDWARE_VERSION,0x00400000)){
+                CheckBox vk=new CheckBox(h);vk.setText("Usar Vulkan");vk.setChecked(h.prefs.getBoolean("vk."+e.id,true));
+                vk.setOnCheckedChangeListener((v,b)->h.prefs.edit().putBoolean("vk."+e.id,b).apply());body.addView(vk);
+            }
+        }else info(psp(e)?"PSP experimental  ·  Abra Network Battle nas duas telas. Crie uma sala em J1 e entre com J2. Use a mesma versão nos dois lados.":"PS2  ·  Selecione o modo para dois jogadores dentro do jogo.");
         for(int i=0;i<2;i++){
             int p=i;LinearLayout l=row();names[p]=label("",14,0xff91eaff);l.addView(names[p],new LinearLayout.LayoutParams(0,dp(43),1));
             l.addView(btn("Botões J"+(p+1),()->editor(p)),dp(112),dp(43));
         }
-        if(launch.getParent() instanceof ViewGroup)((ViewGroup)launch.getParent()).removeView(launch);
         LinearLayout line=row();
         add(line,btn("Trocar lados",()->{pads.seats.swap();update();}),44);
         add(line,btn("Jogar solo",()->play(false)),44);add(line,launch,44);
         CheckBox badge=new CheckBox(h);badge.setText("Mostrar selo 2P na biblioteca");badge.setTextSize(13);
         badge.setChecked(!badge(h,e).isEmpty());badge.setOnCheckedChangeListener((v,b)->{h.prefs.edit().putBoolean("duo."+e.id,b).apply();h.render();});
-        body.addView(badge);
+        LinearLayout footer=row();
+        add(footer,badge,42);if(ps2(e))add(footer,btn("Testar controles",this::test),42);
         update();
     }
     void update(){
+        if(check!=null){check.release();return;}
         if(edit>=0)return;
-        for(int i=0;i<2;i++)if(names[i]!=null)names[i].setText("J"+(i+1)+"     "+pads.name(i));
-        launch.setEnabled(pads.seats.ready());
+        for(int i=0;i<2;i++)if(names[i]!=null)names[i].setText("J"+(i+1)+"     "+pads.name(i)+(pads.seats.id[i]>=0?"  #"+pads.seats.id[i]:""));
+        launch.setEnabled(pads.seats.ready()&&enabled());
     }
     void editor(int p){
         edit=p;body.removeAllViews();title("Botões do jogador "+(p+1));
@@ -112,8 +139,12 @@ final class PairMenu {
     void refresh(){
         for(int i=0;i<16;i++)mapping[pads.map[edit][i]].setText(selected==pads.map[edit][i]?"Pressione…":PadPair.labels[pads.map[edit][i]]+"  ←  "+PadPair.labels[i]);
     }
+    private boolean enabled(){
+        if(ps2(e))return PairBuild.PS2;
+        return PairBuild.PSP||!h.getPackageName().endsWith(".bt3");
+    }
     void play(boolean pair){
-        if(pair&&!pads.seats.ready())return;
+        if(pair&&(!pads.seats.ready()||!enabled()))return;
         dialog.dismiss();
         h.window.postDelayed(new Runnable(){
             int retries=25;

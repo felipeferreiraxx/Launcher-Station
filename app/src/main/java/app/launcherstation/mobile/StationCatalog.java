@@ -305,7 +305,11 @@ final class StationCatalog {
                 }
                 try(FileInputStream input=new FileInputStream(tmp)){
                     if(t.platform.equals("PSP"))new PspDisc(input.getChannel(),"Station."+t.kind);
-                    else Ps2Disc.validate(input.getChannel());
+                    else{
+                        Tenkaichi disc=Tenkaichi.identify(Ps2Disc.boot(input.getChannel()));
+                        if(disc!=null)disc.verify(tmp,n->{if(paused)throw new InterruptedIOException();});
+                        else if(Tenkaichi.named(t.title))throw new IOException("Disco diferente do Tenkaichi 3.");
+                    }
                 }catch(IOException|RuntimeException invalid){tmp.delete();throw invalid;}
                 String filename=UUID.randomUUID()+(t.platform.equals("PSP")?"."+t.kind:".ps2.iso");
                 a.runOnUiThread(()->{
