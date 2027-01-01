@@ -516,8 +516,9 @@ public final class MainActivity extends Activity {
         boolean offline=file&&PspRules.privateCopy(prefs.getString("doc."+e.id,""));
         new ConsoleMenu(this).options(e.title,new String[]{"Capa e fundo","Configurar acessórios",
                 "Acessório preferido · "+profileName(e),flag("star.",e.id)?"Desfavoritar":"Favoritar",
-                "Organizar em pasta",offline?"Remover cópia baixada":file?"Remover atalho":"Ocultar da biblioteca"},
-                new int[]{R.drawable.ic_display,R.drawable.ic_gear,R.drawable.ic_pad,R.drawable.ic_heart,R.drawable.ic_library,R.drawable.ic_close},i->{
+                "Organizar em pasta",offline?"Remover cópia baixada":file?"Remover atalho":"Ocultar da biblioteca",PairMenu.supports(e)?"Dois jogadores":"Selo 2P na biblioteca"},
+                new int[]{R.drawable.ic_display,R.drawable.ic_gear,R.drawable.ic_pad,R.drawable.ic_heart,R.drawable.ic_library,R.drawable.ic_close,R.drawable.ic_pad},i->{
+                    if(i==6){if(PairMenu.supports(e))new PairMenu(this,e).show();else{boolean mark=PairMenu.badge(this,e).isEmpty();prefs.edit().putBoolean("duo."+e.id,mark).apply();render();tip(mark?"Marcado como 2P. O jogo externo controla os jogadores.":"Selo removido");}return;}
                     if(i==0)imports.design(e);
                     else if(i==1)showSettings(e.id,e.title);
                     else if(i==2)profileDialog(e);
@@ -696,6 +697,7 @@ public final class MainActivity extends Activity {
     }
     void launch(Entry e){
         if(access.restrict(e))return;
+        if(PairMenu.supports(e)&&PadPair.live().size()>=2){new PairMenu(this,e).show();return;}
         launcher.start(e);
     }
     void store(String id){

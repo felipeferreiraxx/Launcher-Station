@@ -263,6 +263,12 @@ final class StationHome extends FrameLayout {
         cell.setContentDescription(e.title);cell.setClipToOutline(true);
         cell.setBackground(shape(0xff18283c,0,Math.round(side*.16f)));
         cell.addView(new GameCover(h,e),new FrameLayout.LayoutParams(-1,-1));
+        String pairBadge=PairMenu.badge(h,e);
+        if(shelf&&!pairBadge.isEmpty()){
+            TextView mark=text(pairBadge,10.5f,0xffadf6ff,true);
+            mark.setGravity(Gravity.CENTER);mark.setBackground(shape(0xee0b233c,0x65a0ffff,u(10)));
+            put(cell,mark,u(5),u(5),Math.min(u(83),side-u(10)),u(22));
+        }
         if(shelf&&!h.access.limited()){
             int cw=Math.min(u(52),side/2);
             TextView edit=button(cell,"Foto",side-cw-u(6),side-u(31),cw,u(25),11.5f,false,()->h.imports.design(e));
@@ -586,7 +592,8 @@ final class StationHome extends FrameLayout {
         if(preference==null||e==null)return;
         boolean auto=h.input.connected&&!h.prefs.contains("input."+e.id);
         int[] badges={R.drawable.ic_phone,R.drawable.ic_pad,R.drawable.ic_keyboard,R.drawable.ic_mouse};
-        preference.setText(auto?"Controle":h.profileName(e));
+        int count=PadPair.live().size();
+        preference.setText(count>=2?"2 controles":auto?"Controle":h.profileName(e));
         glyph(preference,badges[auto?1:h.profile(e)],16,WHITE);
         preference.setContentDescription(auto?"Controle conectado · Acessório preferido":"Acessório preferido");
     }
@@ -634,6 +641,7 @@ final class StationHome extends FrameLayout {
             icon(feature,liked?R.drawable.ic_heart_on:R.drawable.ic_heart,liked?"Desfavoritar":"Favoritar",
                 x+u(211),base,side,u(18),true,()->h.favorite(e));
             int right=w-x-u(97);
+            if(PairMenu.supports(e)&&right>x+u(351))button(feature,"Dupla",x+u(262),base,u(82),side,13,false,()->new PairMenu(h,e).show());
             preference=text("",12.5f,WHITE,false);
             preference.setGravity(Gravity.CENTER);
             preference.setPadding(u(8),0,u(8),0);
@@ -901,7 +909,7 @@ final class StationHome extends FrameLayout {
             put(frame,cover,0,0,-1,-1);
             TextView name=text(t.title,14.1f,WHITE,true);
             name.setMaxLines(2);put(card,name,u(102),u(3),cell-u(110),u(39));
-            String details=t.platform+"  ·  "+((t.size+1048575)/1048576)+" MiB  ·  "+t.kind.toUpperCase(Locale.ROOT);
+            String details=t.platform+(PairMenu.badge(h,game).isEmpty()?"":"  ·  2P")+"  ·  "+((t.size+1048575)/1048576)+" MiB  ·  "+t.kind.toUpperCase(Locale.ROOT);
             put(card,text(details,11.1f,PALE,false),u(102),u(40),cell-u(110),u(18));
             TextView act=text(catalog.action(t),12,tint,true);
             put(card,act,u(102),u(59),cell-u(175),u(24));

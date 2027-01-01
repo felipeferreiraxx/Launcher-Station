@@ -12,6 +12,23 @@ import static android.view.KeyEvent.*;
 
 /** A separate private process keeps PS2 state away from the launcher and the PSP renderer. */
 public final class Ps2Player extends Activity implements SurfaceHolder.Callback {
+    private PadPair pair;
+    private final int[] down={0,0},directions={0,0},applied={0,0};
+    private void flush(int p){
+        int now=pair.mask(p,down[p]|directions[p]);
+        if(started)for(int i=0;i<16;i++)if(((applied[p]^now)&(1<<i))!=0)InputManager.setButtonState(p*20+4+i,(now&(1<<i))!=0);
+        applied[p]=now;
+    }
+    private void resetPair(){
+        for(int p=0;p<2;p++){
+            down[p]=directions[p]=0;
+            if(ready&&app.launcherstation.mobile.PairBuild.PS2){
+                for(int i=4;i<20;i++)InputManager.setButtonState(p*20+i,false);
+                for(int i=0;i<4;i++)InputManager.setAxisState(p*20+i,0);
+            }
+            applied[p]=0;
+        }
+    }
     private FrameLayout frame;
     private StationPad pad;
     private AthenaSurface compatibility;
@@ -41,6 +58,7 @@ public final class Ps2Player extends Activity implements SurfaceHolder.Callback 
     private static final java.util.concurrent.ExecutorService loader=java.util.concurrent.Executors.newSingleThreadExecutor();
     @Override public void onCreate(Bundle saved){
         super.onCreate(saved);
+        pair=new PadPair(this,getIntent(),this::resetPair);pair.start();
         getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
         frame=new FrameLayout(this);
         frame.setBackgroundColor(0xff050b17);
@@ -103,6 +121,7 @@ public final class Ps2Player extends Activity implements SurfaceHolder.Callback 
         if(focus)getWindow().getDecorView().setSystemUiVisibility(5894);
         else reset();
     }
+    @Override protected void onDestroy(){pair.stop();super.onDestroy();}
     @Override protected void onResume(){super.onResume();active=true;if(compatibility!=null)compatibility.onResume();sync();}
     @Override protected void onPause(){active=false;reset();sync();if(compatibility!=null){if(isFinishing())compatibility.dispose();compatibility.onPause();}super.onPause();}
     @Override public void surfaceCreated(SurfaceHolder h){}
@@ -118,7 +137,7 @@ public final class Ps2Player extends Activity implements SurfaceHolder.Callback 
         started=play;
     }
     private void reset(){
-        hat=0;
+        resetPair();hat=0;
         if(compatibility!=null){compatibility.resetInput();pad.clear();return;}
         if(!ready)return;
         pad.clear();
@@ -151,6 +170,16 @@ public final class Ps2Player extends Activity implements SurfaceHolder.Callback 
             if(e.getAction()==ACTION_UP)finish();return true;
         }
         if(compatibility!=null&&compatibility.key(e.getKeyCode(),e.getAction()==ACTION_DOWN))return true;
+        int port=pair.seats.index(e.getDeviceId());
+        if(compatibility==null&&started&&port>=0){
+            if(port==1&&(getIntent().getBooleanExtra("solo",false)||!PairBuild.PS2))return true;
+            int key=PadPair.button(e.getKeyCode());
+            if(key>=0){
+                if(e.getAction()==ACTION_DOWN)down[port]|=1<<key;else down[port]&=~(1<<key);
+                flush(port);return true;
+            }
+        }
+        if(compatibility==null&&port<0&&e.getDevice()!=null&&PadRules.direct(e.getDevice().getSources()))return true;
         int id=code(e.getKeyCode());
         if(started&&id>=0){
             if(e.getRepeatCount()==0)InputManager.setButtonState(id,e.getAction()==ACTION_DOWN);
@@ -162,16 +191,13 @@ public final class Ps2Player extends Activity implements SurfaceHolder.Callback 
     @Override public boolean dispatchGenericMotionEvent(MotionEvent e){
         if(compatibility!=null&&e.isFromSource(InputDevice.SOURCE_JOYSTICK)){compatibility.stick(e);return true;}
         if(!started||!e.isFromSource(InputDevice.SOURCE_JOYSTICK))return super.dispatchGenericMotionEvent(e);
+        int port=pair.seats.index(e.getDeviceId());
+        if(port<0||port==1&&(getIntent().getBooleanExtra("solo",false)||!PairBuild.PS2))return true;
         int[] axes={0,1,11,14};
         for(int i=0;i<4;i++){
-            float x=e.getAxisValue(axes[i]);InputManager.setAxisState(i,Math.abs(x)>.16f?x:0);
+            float x=e.getAxisValue(axes[i]);InputManager.setAxisState(port*20+i,Math.abs(x)>.16f?x:0);
         }
-        float x=e.getAxisValue(MotionEvent.AXIS_HAT_X),y=e.getAxisValue(MotionEvent.AXIS_HAT_Y);
-        int next=(x<-.5?64:x>.5?128:0)|(y<-.5?16:y>.5?32:0)|
-            (e.getAxisValue(MotionEvent.AXIS_LTRIGGER)>.45?1<<15:0)|
-            (e.getAxisValue(MotionEvent.AXIS_RTRIGGER)>.45?1<<18:0);
-        for(int i=4;i<20;i++)if(((next^hat)&(1<<i))!=0)InputManager.setButtonState(i,(next&(1<<i))!=0);
-        hat=next;return true;
+        directions[port]=PadPair.hat(e);flush(port);return true;
     }
     private StationPad createPad(){
         StationPad.Mode mode=compatibility!=null?StationPad.Mode.RACE:StationPad.Mode.PS2;

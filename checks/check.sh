@@ -3,6 +3,8 @@ set -eu
 cd "$(dirname "$0")/.."
 out=$(mktemp -d)
 trap 'rm -rf "$out"' EXIT
+javac -d "$out" app/src/main/java/app/launcherstation/mobile/Seats.java checks/SeatsTest.java
+java -cp "$out" app.launcherstation.mobile.SeatsTest
 java com.sun.tools.javac.Main -source 17 -target 17 -Xlint:-options -d "$out" app/src/main/java/app/launcherstation/mobile/{CatalogIndex,StationTouchConfig,CopyStream,ArrivalMotion,TransferRules,AthenaDisc,DiscCatalog,ItchSource,LibraryRules,DemoPackage,WebFest,MarsGame,PuzzleGame,Ps2Disc,PspDisc,PspRules,PadRules,InputRules,ImportRules,ControlPrefs,Rail,RailDrag,Players,LaunchState,PlayRules}.java checks/{OnlineTest,ArrivalTest,RailDragTest,TransferTest,AthenaTest,CatalogTest,RulesTest,DemoTest,WebFestTest,StoreGamesTest,DiscTest,PspTest,PadTest,InputTest,ImportTest,RegressionTest,ProfileTest,ScenarioTest,PlayerTest,LaunchTest,PlayTest}.java checks/stubs/android/content/SharedPreferences.java
 java -Xmx128m -cp "$out" app.launcherstation.mobile.OnlineTest
 java -Xmx128m -cp "$out" app.launcherstation.mobile.ArrivalTest
@@ -37,7 +39,7 @@ assert root.find('queries/intent/category').get(a+'name')=='android.intent.categ
 assert root.find('application').get(a+'allowBackup')=='false'
 assert root.find('application').get(a+'usesCleartextTraffic')=='false'
 activities=root.findall('application/activity')
-assert len(activities)==3 and activities[0].get(a+'exported')=='true'
+assert len(activities)==4 and activities[0].get(a+'exported')=='true'
 assert activities[1].get(a+'name')=='org.ppsspp.ppsspp.PpssppActivity'
 assert activities[1].get(a+'exported')=='false' and activities[1].get(a+'process')==':player'
 assert root.find('application').get(a+'enableOnBackInvokedCallback')=='true'
@@ -45,7 +47,10 @@ assert root.find('application/activity').get(a+'screenOrientation')=='sensorLand
 assert activities[2].get(a+'exported')=='false' and activities[2].get(a+'process')==':ps2'
 assert activities[2].get(a+'name')=='app.launcherstation.mobile.Ps2Player'
 services=root.findall('application/service')
-assert len(services)==1 and services[0].get(a+'name')=='app.launcherstation.mobile.ArchiveReader'
+assert len(services)==3 and services[0].get(a+'name')=='app.launcherstation.mobile.ArchiveReader'
 assert services[0].get(a+'isolatedProcess')=='true' and services[0].get(a+'exported')=='false'
-print('14 verificações do manifesto aprovadas')
+assert activities[3].get(a+'exported')=='false'
+assert all(s.get(a+'exported')=='false' for s in services)
+assert [s.get(a+'process') for s in services[1:]]==[':psp_one',':psp_two']
+print('Manifesto e processos de dupla aprovados')
 PY

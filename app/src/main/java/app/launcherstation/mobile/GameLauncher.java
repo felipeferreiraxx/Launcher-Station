@@ -24,7 +24,8 @@ final class GameLauncher {
     GameLauncher(MainActivity host){a=host;}
     boolean busy(){return state.busy();}
     private boolean foreground(){return resumed&&!a.isFinishing()&&!a.isDestroyed()&&a.hasWindowFocus();}
-    void start(MainActivity.Entry item){
+    void start(MainActivity.Entry item){start(item,null);}
+    void start(MainActivity.Entry item,PadPair pair){
         if(a.hub!=null||item==null||busy()||!foreground()||a.panel!=null||a.userScreen!=null||a.switching)return;
         if(PspDisc.isDisc(item.id)&&a.psp.offerCopy(android.net.Uri.parse(a.prefs.getString("doc."+item.id,""))))return;
         int duration=LaunchState.duration(a.option(GAME_INTRO),a.option(REDUCE)==1,ValueAnimator.areAnimatorsEnabled());
@@ -73,7 +74,20 @@ final class GameLauncher {
                     Intent launch=a.imports.intentFor(item,read);
                     a.runOnUiThread(()->{
                         if(!state.owns(id)||!state.waiting())return;
-                        target=launch;state.prepared(id);dispatch(id);
+                        if(pair!=null&&PairMenu.psp(item)){
+                            String path=launch.getStringExtra("org.ppsspp.ppsspp.Shortcuts");
+                            if(path==null&&launch.getData()!=null)path=launch.getData().toString();
+                            if(path==null){fail("Copie o jogo para a Station primeiro.");return;}
+                            target=new Intent(a,PairActivity.class).putExtra("path",path).putExtra("profile",a.players.storage());
+                            pair.put(target);
+                        }else{
+                            target=launch;
+                            if(PairMenu.ps2(item)){
+                                PadPair pads=pair!=null?pair:new PadPair(a,null,()->{});
+                                pads.load(a.prefs);pads.put(target);target.putExtra("solo",pair==null);
+                            }
+                        }
+                        state.prepared(id);dispatch(id);
                     });
                 }catch(IOException|RuntimeException denied){
                     a.runOnUiThread(()->{

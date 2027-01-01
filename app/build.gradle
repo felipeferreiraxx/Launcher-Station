@@ -4,14 +4,14 @@ android {
     namespace 'app.launcherstation.mobile'
     compileSdk 36
     defaultConfig {
-        applicationId(project.hasProperty('pilot3') ? 'app.launcherstation.mobile.pilot3.r7' : 'app.launcherstation.mobile')
+        applicationId(project.hasProperty('pilot3') ? 'app.launcherstation.mobile.pilot3.r8' : 'app.launcherstation.mobile')
         minSdk 26
         targetSdk 36
-        versionCode 37
+        versionCode 38
         testInstrumentationRunner 'app.launcherstation.mobile.StationLab'
         resValue 'string', 'station_catalog_origin', providers.gradleProperty('stationOrigin').getOrElse(project.hasProperty('pilot3') ? 'https://16.59.246.64' : '')
         resValue 'string', 'station_media_origin', providers.gradleProperty('stationMedia').getOrElse('')
-        versionName(project.hasProperty('pilot3') ? '3.0.7-pilot' : '3.0.7-dev')
+        versionName(project.hasProperty('pilot3') ? '3.0.8-pilot' : '3.0.8-dev')
     }
     // The pilot never uses production credentials. Each disposable runner has its own test key.
     if (project.hasProperty('pilot3')) {
@@ -37,6 +37,7 @@ dependencies {
 }
 
 def player = tasks.register('prepareStationPlayer', Exec) {
+    inputs.files rootProject.fileTree('local308'),rootProject.fileTree('pair308')
     inputs.file rootProject.file('checks/prepare_player.py')
     inputs.dir rootProject.file("checks/play")
     inputs.dir rootProject.file("checks/runtime")
@@ -46,3 +47,13 @@ def player = tasks.register('prepareStationPlayer', Exec) {
     commandLine 'python3', rootProject.file('checks/prepare_player.py').absolutePath
 }
 tasks.named('preBuild').configure { dependsOn player }
+
+if(project.hasProperty('pilot3')){
+    tasks.named('preBuild').configure {
+        doFirst {
+            ['arm64-v8a','x86_64'].each { abi ->
+                if(!rootProject.file("local308/$abi/libppsspp_jni.so").exists() || !rootProject.file("pair308/$abi/libPlay.so").exists()) throw new GradleException("3.0.8 requires both native engines")
+            }
+        }
+    }
+}
