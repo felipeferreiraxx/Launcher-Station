@@ -155,8 +155,8 @@ both=[]
 for engine,so in [('local308','libppsspp_jni.so'),('pair308','libPlay.so')]:
     ok=all((pair/engine/abi/so).is_file() for abi in ('arm64-v8a','x86_64'))
     both.append(ok)
-    if ok:
-        for abi in ('arm64-v8a','x86_64'):
+    for abi in ('arm64-v8a','x86_64'):
+        if (pair/engine/abi/so).is_file():
             write('lib/'+abi+'/'+so,(pair/engine/abi/so).read_bytes())
 write('java/app/launcherstation/mobile/PairBuild.java',('package app.launcherstation.mobile; final class PairBuild {static final boolean PSP=%s,PS2=%s;}'%tuple(str(b).lower() for b in both)).encode())
 write('assets/licenses/Station308.txt',b'Station 3.0.8. PPSSPP 1.19.3 and Play! 0.72. Local network and two-port changes: checks/build308.sh, checks/play308.sh in Launcher-Station on codex/station-308-dupla. See bundled licenses.')

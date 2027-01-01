@@ -69,6 +69,7 @@ hw.lcd.width=${physical%x*}
 hw.lcd.height=${physical#*x}
 hw.lcd.density=$density
 hw.ramSize=$ram
+disk.dataPartition.size=3072M
 skin.name=$physical
 skin.path=$physical
 hw.gpu.enabled=yes
@@ -82,7 +83,7 @@ elif [[ "${STATION_AUDIO:-}" == yes ]]; then
   audio=()
   export QEMU_AUDIO_DRV=pa PULSE_SINK=station
 fi
-emulator @station -port 5580 -accel on -no-window -no-boot-anim "${audio[@]}" -no-snapshot -gpu "$gpu" -feature -Vulkan -cores 2 -memory "$ram" > "$out/avd.log" 2>&1 &
+emulator @station -partition-size 3072 -port 5580 -accel on -no-window -no-boot-anim "${audio[@]}" -no-snapshot -gpu "$gpu" -feature -Vulkan -cores 2 -memory "$ram" > "$out/avd.log" 2>&1 &
 pid=$!
 cleanup() {
   if [ "$?" != 0 ]; then

@@ -20,6 +20,10 @@ for ext in ('cpp','h'):
         assert s.count('State(port, button')==2
     p.write_text(s)
 PY
+testdir=$(mktemp -d)
+cp Source/PH_Generic.cpp Source/PH_Generic.h ../checks/ports308.cpp ../checks/PadHandler.h "$testdir/"
+g++ -O2 -std=c++17 "$testdir/ports308.cpp" -o "$testdir/ports"
+"$testdir/ports"
 ndk="$ANDROID_HOME/ndk/27.2.12479018"
 if [ ! -d "$ndk" ];then "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" 'ndk;27.2.12479018';fi
 export CMAKE_POLICY_VERSION_MINIMUM=3.5

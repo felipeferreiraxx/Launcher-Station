@@ -20,7 +20,9 @@ PY
 ndk="$ANDROID_HOME/ndk/27.2.12479018"
 if [ ! -d "$ndk" ];then "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" 'ndk;27.2.12479018';fi
 export CMAKE_POLICY_VERSION_MINIMUM=3.5
-cmake -S . -B out -G Ninja -DCMAKE_TOOLCHAIN_FILE="$ndk/build/cmake/android.toolchain.cmake" -DANDROID_ABI="$abi" -DANDROID_PLATFORM=android-26 -DANDROID_STL=c++_static -DANDROID_SUPPORT_FLEXIBLE_PAGE_SIZES=ON -DCMAKE_BUILD_TYPE=Release -DCMAKE_CXX_FLAGS_RELEASE="-O2 -DNDEBUG" -DCMAKE_C_FLAGS_RELEASE="-O2 -DNDEBUG"
+# Hide private FFmpeg archive symbols in the shared JNI library.
+echo 'target_link_options(ppsspp_jni PRIVATE "-Wl,-Bsymbolic" "-Wl,--exclude-libs,ALL")' >> CMakeLists.txt
+cmake -S . -B out -G Ninja -DCMAKE_TOOLCHAIN_FILE="$ndk/build/cmake/android.toolchain.cmake" -DANDROID_ABI="$abi" -DANDROID_PLATFORM=android-26 -DANDROID_STL=c++_static -DANDROID_SUPPORT_FLEXIBLE_PAGE_SIZES=ON -DCMAKE_BUILD_TYPE=Release -DCMAKE_CXX_FLAGS_RELEASE="-O2 -g0 -DNDEBUG" -DCMAKE_C_FLAGS_RELEASE="-O2 -g0 -DNDEBUG"
 cmake --build out --target ppsspp_jni --parallel 4
 "$ndk"/toolchains/llvm/prebuilt/linux-x86_64/bin/llvm-strip -o "$dest/libppsspp_jni.so" "$(find out -name libppsspp_jni.so | head -1)"
 sha256sum "$dest/libppsspp_jni.so"

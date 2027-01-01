@@ -1,7 +1,7 @@
 #!/bin/bash
 set -eu
 cd "$(dirname "$0")"
-docker run --rm --network none -v "$PWD:/src" -w /src pspdev/pspdev:latest sh -c 'make && mksfoex -s DISC_ID=STAN00308 -s CATEGORY=UG "Station Sprint" PARAM.SFO'
+docker run --rm --network none -v "$PWD:/src" -w /src pspdev/pspdev@sha256:197b0f4e483ad9d1a24cf43a1656d2bd19ab372666421d181c37d2b5fbb0b945 sh -c 'make && mksfoex -s DISC_ID=STAN00308 -s CATEGORY=UG "Station Sprint" PARAM.SFO'
 mkdir -p disc/PSP_GAME/SYSDIR
 cp sprint.prx disc/PSP_GAME/SYSDIR/EBOOT.BIN
 cp PARAM.SFO disc/PSP_GAME/
