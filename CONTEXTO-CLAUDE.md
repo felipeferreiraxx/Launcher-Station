@@ -1,5 +1,7 @@
 # Station • continuação
 
+O piloto 3.0.8 r8 está em [Tenkaichi 3 e dois controles](BT3-LOCAL.md) na branch `codex/station-308-dupla`. Instalação independente, sem migração de saves. O teste da luta com disco e hardware continua pendente.
+
 A versão 3.0.7 está em [Fotos e controles](FOTOS-307.md). Piloto r7 independente, sem migração.
 
 ## Histórico 3.0.6

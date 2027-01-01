@@ -2,6 +2,8 @@
 
 ## Laboratório 3.0
 
+Consulte [3.0.8](BT3-LOCAL.md) para repetir os testes de J1 e J2 no PS2. A aprovação do teste de comandos não cobre a partida.
+
 Veja [3.0.7](FOTOS-307.md) para os resultados de conexão e desconexão do controle, reabertura de jogos e fotos da biblioteca.
 
 Para [3.0.6](BIBLIOTECA-306.md), use `bash checks/check.sh` e, com Android SDK, Gradle 8.13 e KVM, `SESSION=online306 bash checks/avd.sh 29` e repita com API 33. Exija STATION_ONLINE_PASS e STATION_REOPEN_PASS. Confira visualmente os três quadros do PSP e a busca. A revisão do piloto e as limitações estão na nota vinculada.
