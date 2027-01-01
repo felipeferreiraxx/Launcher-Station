@@ -989,7 +989,7 @@ public final class StationLab extends Instrumentation {
         check(new java.io.File(a.getFilesDir(),"pair.iso").renameTo(target),"game fixture");
         if(!local)check("c5447d69d62cd82d8ececa2e1148f9bd44be40e146686519fd1e5e9ef7e2a273".equals(TransferRules.digest(target)),"test game only");
         ui(()->{
-            a.prefs.edit().putString("doc."+key,PspRules.LOCAL+name).putString("label."+key,local?"Shin Budokai":"Neon Sprint").putBoolean("add."+key,true).putBoolean("duo."+key,true).apply();
+            a.prefs.edit().putString("doc."+key,PspRules.LOCAL+name).putString("label."+key,local?args.getString("fixture","Station Sprint"):"Neon Sprint").putBoolean("add."+key,true).putBoolean("duo."+key,true).apply();
             a.scan();
         });
         until(()->a.byId(key)!=null&&a.atHome(),"registered");

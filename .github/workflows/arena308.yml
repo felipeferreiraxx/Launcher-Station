@@ -1,0 +1,20 @@
+name: Station 308 - Local Ad hoc fixture
+on:
+  push:
+    branches: [codex/station-308-dupla]
+    paths: ['checks/arena/**','.github/workflows/arena308.yml']
+permissions:
+  contents: read
+jobs:
+  arena:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 6
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq genisoimage
+          bash checks/arena/build.sh
+          isoinfo -i "$RUNNER_TEMP/private.iso" -f
