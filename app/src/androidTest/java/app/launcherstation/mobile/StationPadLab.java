@@ -94,6 +94,16 @@ final class StationPadLab implements StationPad.Sink {
                 event(0,w-83,312);check(mask==0,"folded");event(1,w-83,312);
                 event(0,w/2,28);event(1,w/2,28);
                 event(0,w-83,312);check(mask==512,"visible");pad.clear();
+                for(int round=0;round<100;round++){
+                    event(0,w-83,312);check(mask==512,"pre-connect");
+                    pad.physicalController(true);
+                    check(mask==0&&x==0&&y==0&&pad.getVisibility()==android.view.View.INVISIBLE,"hidden and released");
+                    MotionEvent tap=MotionEvent.obtain(1,2,0,(w-83)*scale,312*scale,0);
+                    check(!pad.onTouchEvent(tap)&&mask==0,"no ghost touch");tap.recycle();
+                    pad.physicalController(true);
+                    pad.physicalController(false);
+                    check(pad.getVisibility()==android.view.View.VISIBLE,"restored");
+                }
                 int before=exits;
                 event(0,w/2-10,28);event(1,w/2-10,28);check(exits==before+1,"exit");
             }

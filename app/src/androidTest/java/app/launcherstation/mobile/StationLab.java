@@ -838,6 +838,8 @@ public final class StationLab extends Instrumentation {
         }finally{b.recycle();}
     }
     private void onlineTest()throws Exception{
+        ui(()->new StationPadLab().run(getTargetContext()));
+        line("PAD_TRANSITIONS_PASS 1200");
         MediaFixture fixture=new MediaFixture();
         byte[] all=fixture.list;
         fixture.list="{\"schema\":1,\"games\":[]}".getBytes("UTF-8");
@@ -860,7 +862,23 @@ public final class StationLab extends Instrumentation {
         onlineShot("search");
         ui(()->{a.dialog.dismiss();a.libraryFilter=4;a.tab(1);});
         until(()->a.home.findViewWithTag(MediaFixture.KEY+MediaFixture.ID)!=null,"library card");
+        String titleKey=MediaFixture.KEY+MediaFixture.ID;
+        until(()->a.art.covers.get(titleKey)!=null&&a.art.covers.get(MediaFixture.KEY+MediaFixture.CORRUPT)!=null,"artwork loaded");
+        check(fixture.previews.get()>0&&a.art.covers.get(titleKey).getWidth()==144,"PSP range thumbnail");
+        check(a.art.covers.get(titleKey).getPixel(4,4)!=a.art.covers.get(MediaFixture.KEY+MediaFixture.CORRUPT).getPixel(4,4),"two sources");
         onlineShot("library");
+        ui(()->{
+            android.view.ViewGroup card=a.home.findViewWithTag(titleKey);
+            boolean clicked=false;
+            for(int j=0;j<card.getChildCount();j++){
+                android.view.View child=card.getChildAt(j);
+                if(("Foto de "+MediaFixture.TITLE).contentEquals(String.valueOf(child.getContentDescription())))clicked=child.performClick();
+            }
+            check(clicked&&a.dialog!=null,"artwork editor");
+        });
+        onlineShot("editor");
+        ui(()->a.dialog.dismiss());
+        line("ART_PASS embedded range and catalog PNG, editor");
         fixture.list="{\"schema\":1,\"games\":[]}".getBytes("UTF-8");
         until(()->a.home.findViewWithTag(MediaFixture.KEY+MediaFixture.ID)==null,"withdrawal");
         fixture.list=all;
@@ -868,6 +886,13 @@ public final class StationLab extends Instrumentation {
         ui(()->a.tab(0));
         mediaTest(fixture);
         line("ONLINE_UI_PASS");
+    }
+    private boolean attachedPad(){
+        for(int id:InputDevice.getDeviceIds()){
+            InputDevice d=InputDevice.getDevice(id);
+            if(d!=null&&d.getName().contains("Station QA")&&!d.isVirtual()&&PadRules.direct(d.getSources()))return true;
+        }
+        return false;
     }
     private void reopenTest()throws Exception{
         startHome();
@@ -897,6 +922,20 @@ public final class StationLab extends Instrumentation {
             SystemClock.sleep(5400);
             check(!a.hasWindowFocus(),"player closed early");
             onlineShot("pad"+i);
+            if(i==2){
+                line("PAD_CONNECT_REQUEST");
+                for(int n=0;n<35&&!attachedPad();n++)SystemClock.sleep(100);
+                if(attachedPad()){
+                    SystemClock.sleep(650);
+                    onlineShot("physical");
+                    line("PAD_DETECTED");
+                }else line("PAD_DEVICE_UNAVAILABLE");
+                line("PAD_DISCONNECT_REQUEST");
+                until(()->!attachedPad(),"device removed");
+                SystemClock.sleep(650);
+                check(!a.hasWindowFocus(),"game remains active");
+                onlineShot("touchback");
+            }
             String text=new String(java.nio.file.Files.readAllBytes(ini.toPath()),"UTF-8");
             check(text.contains("ShowTouchControls = False")&&text.contains("TouchButtonOpacity = 0"),"native settings "+i);
             if(i==3){

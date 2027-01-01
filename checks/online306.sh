@@ -15,7 +15,7 @@ function collect_images {
 failed=0
 timeout 240 adb shell am instrument -w -r -e online yes "$base.test/$base.StationLab" | tee "$RUNNER_TEMP/online.log" || failed=1
 grep -F STATION_ONLINE_PASS "$RUNNER_TEMP/online.log" || failed=1
-collect_images library search
+collect_images library search editor
 # Original, silent Station test game. Verify before use. Never save the game as a test artifact.
 python3 - "$RUNNER_TEMP" <<'PY'
 from pathlib import Path
@@ -30,9 +30,9 @@ if hashlib.sha256(data).hexdigest()!="c5447d69d62cd82d8ececa2e1148f9bd44be40e146
 PY
 adb shell am force-stop "$base"
 adb shell "run-as $base sh -c 'mkdir -p files; cat > files/sprint.iso'" < "$RUNNER_TEMP/sprint.iso"
-timeout 210 adb shell am instrument -w -r -e reopen yes "$base.test/$base.StationLab" | tee "$RUNNER_TEMP/reopen.log" || failed=1
+timeout 210 python3 -u checks/controller307.py "$base.test/$base.StationLab" | tee "$RUNNER_TEMP/reopen.log" || failed=1
 grep -F STATION_REOPEN_PASS "$RUNNER_TEMP/reopen.log" || failed=1
-collect_images pad1 pad2 pad3
+collect_images pad1 pad2 pad3 physical touchback
 if [[ $failed != 0 ]]; then
     timeout 10 adb logcat -d -s PPSSPPNativeActivity PpssppActivity ActivityTaskManager ActivityManager | grep -E 'app.launcherstation|shuttingDown|Calling|onDestroy|onResume|onPause|onCreate' | tail -55 || true
     timeout 10 adb logcat -b crash -d | tail -40 || true

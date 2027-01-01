@@ -1,4 +1,4 @@
-name: Station 306 - Biblioteca e retorno PSP
+name: Station 307 - Fotos e controle físico
 on:
   push:
     branches: [codex/station-306-biblioteca]
@@ -36,7 +36,7 @@ jobs:
           curl -fLsS --retry 2 https://downloads.gradle.org/distributions/gradle-8.13-bin.zip -o gradle.zip
           echo '20f1b1176237254a6fc204d8434196fa11a4cfb387567519c61556e8710aed78  gradle.zip' | sha256sum -c -
           unzip -q gradle.zip
-      - name: Biblioteca, fila e três entradas no PSP
+      - name: Capas, controle e três entradas no PSP
         run: |
           sudo setfacl -m "u:$(id -un):rw" /dev/kvm
           export PATH="$RUNNER_TEMP/gradle-8.13/bin:$PATH"
