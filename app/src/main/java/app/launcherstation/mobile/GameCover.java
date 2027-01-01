@@ -62,21 +62,23 @@ final class GameCover extends ImageView implements ViewTreeObserver.OnScrollChan
         Bitmap cached=host.art.covers.get(item.id);
         if(cached!=null){setImageBitmap(cached);return;}
         int token=++generation;
-        if(remote!=null){
-            StationCatalog catalog=host.room.catalog;
+        StationCatalog catalog=host.room.catalog;
+        StationCatalog.Item source=remote!=null?remote:catalog.sharedArt(item.id);
+        if(source!=null){
             boolean permitted=catalog.allowed();
             CoverSource.WORKER.execute(()->{
                 if(token!=generation)return;
                 try{
                     Bitmap image=host.art.local(item.id,false);
-                    if(image==null&&permitted&&!remote.cover.isEmpty()){
-                        try{image=new CoverSource(catalog,remote,()->token!=generation).fetch();}catch(java.io.IOException ignored){}
+                    if(image==null&&permitted&&!source.cover.isEmpty()){
+                        try{image=new CoverSource(catalog,source,()->token!=generation).fetch();}catch(java.io.IOException ignored){}
                     }
-                    if(image==null&&catalog.installed(remote)){
+                    if(image==null&&catalog.installed(source)){
                         try{image=host.art.embedded(item.id,false);}catch(java.io.IOException ignored){}
-                    }else if(image==null&&permitted&&remote.cover.isEmpty()){
-                        image=new CoverSource(catalog,remote,()->token!=generation).fetch();
+                    }else if(image==null&&permitted&&source.cover.isEmpty()){
+                        image=new CoverSource(catalog,source,()->token!=generation).fetch();
                     }
+                    if(image==null&&remote==null)image=host.art.load(item,false);
                     final Bitmap result=image;
                     if(result!=null)host.runOnUiThread(()->{
                         if(token==generation&&isAttachedToWindow()&&!host.isDestroyed()&&catalog==host.room.catalog){

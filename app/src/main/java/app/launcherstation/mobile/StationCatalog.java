@@ -92,6 +92,10 @@ final class StationCatalog {
     boolean configured(){return TransferRules.origin(origin)&&TransferRules.origin(media);}
     boolean allowed(){return configured()&&!a.access.limited();}
     List<Item> items(){return Collections.unmodifiableList(titles);}
+    Item sharedArt(String key){
+        Item t=byKey.get(key);
+        return t!=null&&!t.cover.isEmpty()&&allowed()?t:null;
+    }
     boolean installed(Item item){return a.prefs.contains("doc."+item.key);}
     boolean unavailable(){return !ready||offline;}
     String status(){
@@ -190,7 +194,9 @@ final class StationCatalog {
                             Item old=byKey.get(t.key);
                             titles.add(old!=null&&old.same(t)&&old.title.equals(t.title)&&old.cover.equals(t.cover)?old:t);
                         }
-                        for(Item old:byKey.values())if(!titles.contains(old))a.art.covers.remove(old.key);
+                        HashSet<Item> keep=new HashSet<>(titles);
+                        for(Item old:byKey.values())if(!keep.contains(old))a.art.covers.remove(old.key);
+                        for(Item item:titles)if(!item.cover.isEmpty()&&item!=byKey.get(item.key))a.art.covers.remove(item.key);
                         byKey.clear();for(Item t:titles)byKey.put(t.key,t);
                         queue.removeIf(t->!t.same(byKey.get(t.key)));
                         if(!pendingRestore&&active!=null)saveQueue();

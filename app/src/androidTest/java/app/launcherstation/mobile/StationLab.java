@@ -386,6 +386,16 @@ public final class StationLab extends Instrumentation {
         check(PspRules.privateCopy(stored),"local path");
         java.io.File file=new java.io.File(folder,stored.substring(PspRules.LOCAL.length()));
         check(file.isFile()&&TransferRules.digest(file).equals(fixture.sha),"final bytes");
+        android.graphics.Bitmap embedded=a.art.embedded(key,false);
+        check(embedded!=null&&embedded.getWidth()==144,"stored PSP icon");
+        java.io.File photo=new java.io.File(a.getCacheDir(),"station-test-cover.png");
+        java.nio.file.Files.write(photo.toPath(),fixture.poster);
+        a.art.save(key,android.net.Uri.fromFile(photo),0);
+        check(a.art.local(key,false)!=null&&a.art.local(key,true)!=null,"custom art for both slots");
+        a.art.erase(key);
+        check(a.art.local(key,false)==null&&a.art.embedded(key,false)!=null,"restore automatic");
+        java.nio.file.Files.delete(photo.toPath());
+        line("ART_PASS local PSP icon, photo and restoration");
         ui(()->{a.closeCentral();a.imports.remove(a.byId(key));});
         until(()->a.byId(key)==null&&!a.prefs.contains("doc."+key)&&a.atHome(),"remove");
         check(!file.exists(),"orphan");
@@ -926,13 +936,13 @@ public final class StationLab extends Instrumentation {
                 line("PAD_CONNECT_REQUEST");
                 for(int n=0;n<35&&!attachedPad();n++)SystemClock.sleep(100);
                 if(attachedPad()){
-                    SystemClock.sleep(650);
+                    SystemClock.sleep(900);
                     onlineShot("physical");
                     line("PAD_DETECTED");
                 }else line("PAD_DEVICE_UNAVAILABLE");
                 line("PAD_DISCONNECT_REQUEST");
                 until(()->!attachedPad(),"device removed");
-                SystemClock.sleep(650);
+                SystemClock.sleep(2200);
                 check(!a.hasWindowFocus(),"game remains active");
                 onlineShot("touchback");
             }

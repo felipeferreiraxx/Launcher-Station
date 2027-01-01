@@ -18,7 +18,7 @@ final class MediaFixture {
     static final String CORRUPT="123456789abcdef0123456789abcdef0";
     static final String KEY="@file.psp.store.";
     final AtomicInteger ranges=new AtomicInteger();
-    final byte[] image=new byte[2048*24];
+    final byte[] image=new byte[2048*32];
     volatile byte[] list;
     final String sha;
     final byte[] poster;
@@ -51,14 +51,14 @@ final class MediaFixture {
     }
     MediaFixture()throws Exception{
         image[32768]=1;write(32769,"CD001");image[32774]=1;
-        image[32768+80]=24;
+        image[32768+80]=32;
         record(32768+156,"ROOT",17,true);record(17*2048,"PSP_GAME",18,true);
         record(17*2048+64,"UMD_DATA.BIN",19,false);write(19*2048,"LABS-12345");
         record(18*2048,"PARAM.SFO",20,false);record(18*2048+64,"SYSDIR",21,true);
         write(20*2048+1,"PSF");record(21*2048,"EBOOT.BIN",22,false);
         poster=sample(false);
         byte[] icon=sample(true);
-        if(icon.length>2048)throw new IOException("PNG too large");
+        if(icon.length>image.length-23*2048)throw new IOException("PNG too large");
         record(18*2048+128,"ICON0.PNG;1",23,false);
         ByteBuffer.wrap(image).order(ByteOrder.LITTLE_ENDIAN).putInt(18*2048+128+10,icon.length);
         System.arraycopy(icon,0,image,23*2048,icon.length);
