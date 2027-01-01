@@ -969,7 +969,7 @@ public final class StationLab extends Instrumentation {
             duo.dispatchKeyEvent(new KeyEvent(t,t,ACTION_DOWN,key,0,0,id,0,0,InputDevice.SOURCE_GAMEPAD));
             check(duo.lane[p].last!=0&&duo.lane[1-p].last==0,"isolated input "+p);
         });
-        SystemClock.sleep(275);
+        SystemClock.sleep(550);
         ui(()->{
             int id=duo.pads.seats.id[device];long t=SystemClock.uptimeMillis();
             duo.dispatchKeyEvent(new KeyEvent(t,t,ACTION_UP,key,0,0,id,0,0,InputDevice.SOURCE_GAMEPAD));
@@ -994,7 +994,7 @@ public final class StationLab extends Instrumentation {
         });
         until(()->a.byId(key)!=null&&a.atHome(),"registered");
         line("PAIR_ADD");
-        for(int i=0;i<80&&PadPair.live().size()<2;i++)SystemClock.sleep(125);
+        for(int i=0;i<200&&PadPair.live().size()<2;i++)SystemClock.sleep(125);
         check(PadPair.live().size()==2,"two Android gamepads "+PadPair.live().size());
         line("PAIR_DETECTED");
         PairMenu[] menu={null};
@@ -1007,7 +1007,7 @@ public final class StationLab extends Instrumentation {
             check(stored.map[0][9]==9&&stored.map[1][9]==8&&stored.map[1][8]==9,"mapping");
             m.pads.map[1]=Seats.mapping();m.pads.save(a.prefs);
         });
-        line("PAIR_VIDEO");SystemClock.sleep(2200);
+        line("PAIR_VIDEO");SystemClock.sleep(3500);line("SNAP menu");
         ui(()->menu[0].editor(1));SystemClock.sleep(1450);
         ui(()->menu[0].main());SystemClock.sleep(850);
         ActivityMonitor monitor=addMonitor(PairActivity.class.getName(),null,false);
@@ -1045,9 +1045,9 @@ public final class StationLab extends Instrumentation {
             for(int i=0;i<3;i++){duoKey(0,KEYCODE_DPAD_LEFT);duoKey(1,KEYCODE_DPAD_RIGHT);}
         }
         line("PAIR_INPUT_PASS");int first=duo.pads.seats.id[0];
-        line("PAIR_REMOVE_J2");SystemClock.sleep(2200);
+        line("PAIR_REMOVE_J2");SystemClock.sleep(1600);until(()->duo.pads.seats.id[1]<0,"device removed");
         ui(()->check(duo.pads.seats.id[0]==first&&duo.pads.seats.id[1]<0,"disconnect J2"));
-        line("PAIR_RECONNECT_J2");SystemClock.sleep(2600);
+        line("PAIR_RECONNECT_J2");SystemClock.sleep(2000);until(()->duo.pads.seats.ready(),"device returned");
         ui(()->check(duo.pads.seats.id[0]==first&&duo.pads.seats.ready(),"reconnect J2"));
         line("PAIR_RECONNECT_PASS");duoKey(1,KEYCODE_BUTTON_A);
         line("SNAP final");SystemClock.sleep(900);

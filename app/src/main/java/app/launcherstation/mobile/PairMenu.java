@@ -84,6 +84,7 @@ final class PairMenu {
             int p=i;LinearLayout l=row();names[p]=label("",14,0xff91eaff);l.addView(names[p],new LinearLayout.LayoutParams(0,dp(43),1));
             l.addView(btn("Botões J"+(p+1),()->editor(p)),dp(112),dp(43));
         }
+        if(launch.getParent() instanceof ViewGroup)((ViewGroup)launch.getParent()).removeView(launch);
         LinearLayout line=row();
         add(line,btn("Trocar lados",()->{pads.seats.swap();update();}),44);
         add(line,btn("Jogar solo",()->play(false)),44);add(line,launch,44);
@@ -113,8 +114,14 @@ final class PairMenu {
     }
     void play(boolean pair){
         if(pair&&!pads.seats.ready())return;
-        dialog.dismiss();h.window.postDelayed(()->{
-            if(h.hasWindowFocus()&&!h.isFinishing()&&h.byId(e.id)!=null&&!h.access.restrict(e))h.launcher.start(e,pair?pads:null);
+        dialog.dismiss();
+        h.window.postDelayed(new Runnable(){
+            int retries=25;
+            @Override public void run(){
+                if(h.isFinishing()||h.isDestroyed()||h.byId(e.id)==null||h.userScreen!=null||h.switching)return;
+                if(!h.hasWindowFocus()){if(retries-->0)h.window.postDelayed(this,75);return;}
+                if(!h.access.restrict(e))h.launcher.start(e,pair?pads:null);
+            }
         },180);
     }
 }
