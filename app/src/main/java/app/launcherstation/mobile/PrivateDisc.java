@@ -14,7 +14,9 @@ final class PrivateDisc {
     private final MainActivity a;
     private CancellationSignal running;
     PrivateDisc(MainActivity host){a=host;}
-    void choose(Uri uri,boolean specific){
+    void tenkaichi(Uri uri){choose(uri,false,true);}
+    void choose(Uri uri,boolean specific){choose(uri,specific,false);}
+    private void choose(Uri uri,boolean specific,boolean bt3){
         int original=a.players.storage();
         a.worker.execute(()->{
             String name="";
@@ -24,6 +26,11 @@ final class PrivateDisc {
             final String display=name;boolean rar=name.endsWith(".rar"),iso=name.endsWith(".iso");
             a.runOnUiThread(()->{
                 if(a.isDestroyed()||a.isFinishing()||original!=a.players.storage())return;
+                if(bt3){
+                    if(!iso||ImportRules.title(display).isEmpty())a.tip("Escolha a ISO de PS2 do Tenkaichi 3 (USA ou PAL).");
+                    else start(uri,null,Tenkaichi.TITLE);
+                    return;
+                }
                 if(rar){
                     String label=ImportRules.title(display.substring(0,display.length()-4)+".iso");
                     if(label.isEmpty()){a.tip("Escolha um RAR com nome válido.");return;}
@@ -53,7 +60,7 @@ final class PrivateDisc {
     void cancel(){if(running!=null)running.cancel();}
     private void start(Uri uri,String password,String label){
         if(running!=null){a.tip("Aguarde a importação em andamento.");return;}
-        boolean rar=password!=null;int owner=a.players.storage();
+        boolean rar=password!=null,bt3=!rar&&Tenkaichi.TITLE.equals(label);int owner=a.players.storage();
         CancellationSignal job=new CancellationSignal();running=job;
         ConsoleMenu m=new ConsoleMenu(a);m.heading(label==null?"Dragon Ball Z: Infinite World":label);
         TextView line=a.label(m.body,"Obtendo sua cópia…",15,0xffe2edff);
@@ -69,13 +76,16 @@ final class PrivateDisc {
         new Thread(()->{
             File packed=new File(folder,filename+".rar.part"),stage=new File(folder,filename+".part");
             String failure="Não foi possível ler o arquivo. Confira a conexão e o espaço livre.";
-            boolean saved=false;DiscCatalog found=null;
+            boolean saved=false;DiscCatalog found=null;Tenkaichi edition=null;
             try{
                 if(!folder.isDirectory()&&!folder.mkdirs())throw new IOException();
                 long cap=Math.min(ArchiveReader.MAX,folder.getUsableSpace()-67108864L);
                 try(android.content.res.AssetFileDescriptor fd=a.getContentResolver().openAssetFileDescriptor(uri,"r",job)){
                     if(fd==null)throw new IOException();
                     long expected=fd.getLength();
+                    if(bt3&&expected>=0&&expected!=Tenkaichi.USA.size&&expected!=Tenkaichi.PAL.size){
+                        failure="Tamanho incorreto. Escolha a ISO original USA ou PAL do Tenkaichi 3.";throw new IOException();
+                    }
                     if(expected>cap)throw new IOException();
                     try(InputStream in=fd.createInputStream()){
                         job.setOnCancelListener(()->{try{in.close();}catch(IOException ignored){}});
@@ -90,11 +100,17 @@ final class PrivateDisc {
                     DiscTransfer.unpack(a,packed,stage,password,job,progress(job,line,"Extraindo ISO",-1));
                 }
                 failure="O disco não corresponde a Infinite World para PS2.";
-                if(label!=null)failure="O RAR deve conter uma ISO válida de PS2.";
+                if(label!=null)failure=bt3?"Escolha a ISO original USA ou PAL do Tenkaichi 3.":"O RAR deve conter uma ISO válida de PS2.";
                 try(FileInputStream stream=new FileInputStream(stage)){
-                    found=DiscCatalog.ps2(Ps2Disc.boot(stream.getChannel()),stage.length());
+                    String boot=Ps2Disc.boot(stream.getChannel());
+                    found=DiscCatalog.ps2(boot,stage.length());edition=Tenkaichi.identify(boot);
                 }
                 if(label==null&&found!=DiscCatalog.INFINITE)throw new IOException();
+                if(bt3&&edition==null)throw new IOException();
+                if(edition!=null){
+                    failure="A ISO difere da edição original do Tenkaichi 3. Importação cancelada.";
+                    edition.verify(stage,progress(job,line,"Verificando disco",edition.size)::update);
+                }
                 if(found!=null&&found!=DiscCatalog.INFINITE)found.verify(stage);
                 job.throwIfCanceled();
                 if(!stage.renameTo(dest))throw new IOException();
@@ -102,17 +118,17 @@ final class PrivateDisc {
             }catch(Exception|LinkageError ignored){}finally{
                 packed.delete();stage.delete();
             }
-            final DiscCatalog game=found;boolean ok=saved;String message=failure;
+            final DiscCatalog game=found;final Tenkaichi disc=edition;boolean ok=saved;String message=failure;
             a.runOnUiThread(()->{
                 boolean visible=!job.isCanceled()&&!a.isFinishing()&&!a.isDestroyed()&&owner==a.players.storage()&&m.dialog.isShowing();
                 running=null;m.dialog.dismiss();
                 if(!visible){if(ok)dest.delete();return;}
                 if(!ok){a.tip(message);return;}
-                String key=game!=null?game.id:"@file.ps2.iso."+UUID.randomUUID(),previous=a.prefs.getString("doc."+key,"");
-                a.prefs.edit().putString("doc."+key,PspRules.LOCAL+filename).putString("label."+key,game!=null?game.title:label+" • PS2")
+                String key=disc!=null?disc.id():game!=null?game.id:"@file.ps2.iso."+UUID.randomUUID(),previous=a.prefs.getString("doc."+key,"");
+                a.prefs.edit().putString("doc."+key,PspRules.LOCAL+filename).putString("label."+key,disc!=null?disc.label():game!=null?game.title:label+" • PS2")
                     .putBoolean("add."+key,true).remove("hide."+key).putString("last",key).apply();
                 if(!previous.isEmpty()&&!a.usedByAnotherPlayer(key,previous))a.psp.release(previous);
-                a.selected=key;a.page=0;a.libraryFilter=0;a.scan();a.tip("Disco verificado e disponível offline.");
+                a.selected=key;a.page=0;a.libraryFilter=0;a.scan();a.tip(disc!=null?"Tenkaichi 3 • conecte os dois controles e abra o jogo.":"Disco verificado e disponível offline.");
             });
         },"Station-import").start();
     }

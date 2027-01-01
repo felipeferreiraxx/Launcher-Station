@@ -13,7 +13,7 @@ final class PairMenu {
     static boolean supports(MainActivity.Entry e){return psp(e)||ps2(e);}
     static boolean known(String title){
         String s=title.toLowerCase(Locale.ROOT).replaceAll("[^a-z0-9]","");
-        return s.contains("shinbudokai")||s.contains("dragonballzbudokai")||s.contains("dragonballzinfiniteworld");
+        return Tenkaichi.named(title)||s.contains("shinbudokai")||s.contains("dragonballzbudokai")||s.contains("dragonballzinfiniteworld");
     }
     static String badge(MainActivity h,MainActivity.Entry e){
         return h.prefs.getBoolean("duo."+e.id,supports(e)&&known(e.title))?(psp(e)?"2P · Ad hoc":"2P · Local"):"";
@@ -78,8 +78,17 @@ final class PairMenu {
         TextView t=label(s,19,0xffeaf7ff);t.setTypeface(Typeface.DEFAULT_BOLD);body.addView(t);
     }
     void main(){
+        if(launch.getParent() instanceof ViewGroup)((ViewGroup)launch.getParent()).removeView(launch);
         body.removeAllViews();edit=selected=-1;title("Dois jogadores   •   "+e.title);
-        info(psp(e)?"PSP experimental  ·  Abra Network Battle nas duas telas. Crie uma sala em J1 e entre com J2. Use a mesma versão nos dois lados.":"PS2  ·  Selecione o modo para dois jogadores dentro do jogo.");
+        if(psp(e)&&!PairBuild.PSP&&h.getPackageName().endsWith(".bt3"))info("Este piloto é para PS2. PSP disponível em modo solo.");
+        else if(ps2(e)&&!PairBuild.PS2)info("Esta compilação não possui a segunda porta de PS2. Use o piloto com suporte a dois controles.");
+        else if(ps2(e)&&Tenkaichi.named(e.title)){
+            info("No jogo, abra Duel → 1P VS 2P → Single Battle. Cada jogador usa seu próprio controle.");
+            if(h.getPackageManager().hasSystemFeature(android.content.pm.PackageManager.FEATURE_VULKAN_HARDWARE_VERSION,0x00400000)){
+                CheckBox vk=new CheckBox(h);vk.setText("Usar Vulkan");vk.setChecked(h.prefs.getBoolean("vk."+e.id,true));
+                vk.setOnCheckedChangeListener((v,b)->h.prefs.edit().putBoolean("vk."+e.id,b).apply());body.addView(vk);
+            }
+        }else info(psp(e)?"PSP experimental  ·  Abra Network Battle nas duas telas. Crie uma sala em J1 e entre com J2. Use a mesma versão nos dois lados.":"PS2  ·  Selecione o modo para dois jogadores dentro do jogo.");
         for(int i=0;i<2;i++){
             int p=i;LinearLayout l=row();names[p]=label("",14,0xff91eaff);l.addView(names[p],new LinearLayout.LayoutParams(0,dp(43),1));
             l.addView(btn("Botões J"+(p+1),()->editor(p)),dp(112),dp(43));
@@ -94,8 +103,8 @@ final class PairMenu {
     }
     void update(){
         if(edit>=0)return;
-        for(int i=0;i<2;i++)if(names[i]!=null)names[i].setText("J"+(i+1)+"     "+pads.name(i));
-        launch.setEnabled(pads.seats.ready());
+        for(int i=0;i<2;i++)if(names[i]!=null)names[i].setText("J"+(i+1)+"     "+pads.name(i)+(pads.seats.id[i]>=0?"  #"+pads.seats.id[i]:""));
+        launch.setEnabled(pads.seats.ready()&&enabled());
     }
     void editor(int p){
         edit=p;body.removeAllViews();title("Botões do jogador "+(p+1));
@@ -111,8 +120,12 @@ final class PairMenu {
     void refresh(){
         for(int i=0;i<16;i++)mapping[pads.map[edit][i]].setText(selected==pads.map[edit][i]?"Pressione…":PadPair.labels[pads.map[edit][i]]+"  ←  "+PadPair.labels[i]);
     }
+    private boolean enabled(){
+        if(ps2(e))return PairBuild.PS2;
+        return PairBuild.PSP||!h.getPackageName().endsWith(".bt3");
+    }
     void play(boolean pair){
-        if(pair&&!pads.seats.ready())return;
+        if(pair&&(!pads.seats.ready()||!enabled()))return;
         dialog.dismiss();h.window.postDelayed(()->{
             if(h.hasWindowFocus()&&!h.isFinishing()&&h.byId(e.id)!=null&&!h.access.restrict(e))h.launcher.start(e,pair?pads:null);
         },180);

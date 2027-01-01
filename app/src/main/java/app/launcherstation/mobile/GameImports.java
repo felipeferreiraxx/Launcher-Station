@@ -24,8 +24,8 @@ final class GameImports {
     void browse(){if(a.access.limited()){a.tip("Arquivos bloqueados.");return;}target="";mode=0;pick(GAME);}
     void addMenu(){if(a.access.limited()){a.tip("Importação bloqueada.");return;}
         new ConsoleMenu(a).options("Adicionar jogo",
-            new String[]{"Escolher app instalado","Importar arquivo de jogo","Ver jogos no Google Play"},
-            new int[]{R.drawable.ic_phone,R.drawable.ic_add,R.drawable.ic_bag},i->{
+            new String[]{"Escolher app instalado","Importar arquivo de jogo","Ver jogos no Google Play","Tenkaichi 3 • importar ISO de PS2"},
+            new int[]{R.drawable.ic_phone,R.drawable.ic_add,R.drawable.ic_bag,R.drawable.ic_pad},i->{
                 if(i==0)a.lookup(true);
                 else if(i==1)new ConsoleMenu(a).options("Arquivo do aparelho",
                     new String[]{"Escolher ISO, CHD, GBA, NES ou outro formato","Como abrir um arquivo?"},
@@ -33,6 +33,7 @@ final class GameImports {
                         if(n==0)browse();
                         else a.tip("Para Ghost of Sparta, use o cartão de PSP na Biblioteca. Outros atalhos exigem um leitor compatível.");
                     });
+                else if(i==3){target=Tenkaichi.PREFIX;mode=0;pick(PS2);}
                 else a.tab(2);
             });
     }
@@ -61,6 +62,7 @@ final class GameImports {
         }
         if(request==PSP&&a.psp.offerCopy(uri))return;
         String key=target;int slot=mode;target="";
+        if(request==PS2&&Tenkaichi.PREFIX.equals(key)){own.tenkaichi(uri);return;}
         if(request==PS2&&DiscCatalog.INFINITE.id.equals(key)){own.choose(uri,true);return;}
         if(request==ART&&key.isEmpty()){a.tip("Selecione o jogo novamente.");return;}
         a.worker.execute(()->{
@@ -106,20 +108,28 @@ final class GameImports {
             else warn("Formato incompatível. Escolha um jogo como ISO, CHD, CSO, NES ou GBA.");
             return;
         }
-        if(request==PS2){
+        boolean genericIso=request==GAME&&name!=null&&name.toLowerCase(Locale.ROOT).endsWith(".iso");
+        if(genericIso||request==PS2){
+            boolean bt3=Tenkaichi.named(label);
             try(android.content.res.AssetFileDescriptor fd=r.openAssetFileDescriptor(uri,"r")){
                 if(fd==null||fd.getStartOffset()!=0||!name.toLowerCase(Locale.ROOT).endsWith(".iso"))throw new IOException();
                 DiscCatalog found;
                 try(FileInputStream stream=fd.createInputStream()){
-                    found=DiscCatalog.ps2(Ps2Disc.boot(stream.getChannel()),stream.getChannel().size());
+                    String boot=Ps2Disc.boot(stream.getChannel());
+                    bt3|=Tenkaichi.identify(boot)!=null;
+                    found=DiscCatalog.ps2(boot,stream.getChannel().size());
                 }
+                if(bt3){importTenkaichi(uri);return;}
                 if(DiscCatalog.INFINITE.id.equals(targetId)&&found!=DiscCatalog.INFINITE){
                     warn("O disco não corresponde a Dragon Ball Z: Infinite World. Confira sua ISO de PS2.");return;
                 }
                 if(found!=null)save(uri,found.title,found.id);
                 else save(uri,label+" • PS2","@file.ps2.iso."+UUID.nameUUIDFromBytes(uri.toString().getBytes(java.nio.charset.StandardCharsets.UTF_8)));
-            }catch(IOException ex){warn("Escolha uma ISO local de PS2 com SYSTEM.CNF e BOOT2.");}
-            return;
+                return;
+            }catch(IOException ex){
+                if(bt3){importTenkaichi(uri);return;}
+                if(!genericIso){warn("Escolha uma ISO local de PS2 com SYSTEM.CNF e BOOT2.");return;}
+            }
         }
         if(psp&&!PspRules.allowed(name)){warn("Para este jogo, selecione sua cópia de PSP em ISO ou CSO.");return;}
         if(psp){
@@ -138,6 +148,9 @@ final class GameImports {
             if(stream==null||stream.read()<0)throw new IOException();
         }
         save(uri,label,"@file."+UUID.nameUUIDFromBytes(uri.toString().getBytes(java.nio.charset.StandardCharsets.UTF_8)));
+    }
+    private void importTenkaichi(Uri uri){
+        a.runOnUiThread(()->{if(!a.isDestroyed()&&!a.isFinishing()&&!a.access.limited())own.tenkaichi(uri);});
     }
     private void save(Uri uri,String label,String id){
         if(a.isDestroyed()||a.isFinishing())return;

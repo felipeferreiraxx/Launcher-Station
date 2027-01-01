@@ -3,8 +3,9 @@ set -eu
 cd "$(dirname "$0")/.."
 out=$(mktemp -d)
 trap 'rm -rf "$out"' EXIT
-javac -d "$out" app/src/main/java/app/launcherstation/mobile/Seats.java checks/SeatsTest.java
+javac -d "$out" app/src/main/java/app/launcherstation/mobile/{Seats,Ps2Ports,Ps2Disc,Tenkaichi}.java checks/{SeatsTest,TenkaichiTest}.java
 java -cp "$out" app.launcherstation.mobile.SeatsTest
+java -cp "$out" app.launcherstation.mobile.TenkaichiTest
 java com.sun.tools.javac.Main -source 17 -target 17 -Xlint:-options -d "$out" app/src/main/java/app/launcherstation/mobile/{CatalogIndex,StationTouchConfig,CopyStream,ArrivalMotion,TransferRules,AthenaDisc,DiscCatalog,ItchSource,LibraryRules,DemoPackage,WebFest,MarsGame,PuzzleGame,Ps2Disc,PspDisc,PspRules,PadRules,InputRules,ImportRules,ControlPrefs,Rail,RailDrag,Players,LaunchState,PlayRules}.java checks/{OnlineTest,ArrivalTest,RailDragTest,TransferTest,AthenaTest,CatalogTest,RulesTest,DemoTest,WebFestTest,StoreGamesTest,DiscTest,PspTest,PadTest,InputTest,ImportTest,RegressionTest,ProfileTest,ScenarioTest,PlayerTest,LaunchTest,PlayTest}.java checks/stubs/android/content/SharedPreferences.java
 java -Xmx128m -cp "$out" app.launcherstation.mobile.OnlineTest
 java -Xmx128m -cp "$out" app.launcherstation.mobile.ArrivalTest
