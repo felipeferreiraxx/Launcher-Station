@@ -2,6 +2,8 @@ package app.launcherstation.mobile;
 
 import android.annotation.SuppressLint;
 import android.content.Context;
+import android.hardware.input.InputManager;
+import android.view.InputDevice;
 import android.graphics.*;
 import android.view.MotionEvent;
 import android.view.View;
@@ -36,7 +38,35 @@ public final class StationPad extends View {
     private final float[] x=new float[16],y=POS_Y.clone();
     private int visible,down,stickId=NO_ID,menuId=NO_ID,menuKey;
     private float unit,width,ax,ay;
-    private boolean folded;
+    private boolean folded,hardware;
+    private InputManager devices;
+    private final InputManager.InputDeviceListener observer=new InputManager.InputDeviceListener(){
+        public void onInputDeviceAdded(int id){refreshDevices();}
+        public void onInputDeviceChanged(int id){refreshDevices();}
+        public void onInputDeviceRemoved(int id){refreshDevices();}
+    };
+    @Override protected void onAttachedToWindow(){
+        super.onAttachedToWindow();
+        devices=getContext().getSystemService(InputManager.class);
+        if(devices!=null)devices.registerInputDeviceListener(observer,getHandler());
+        refreshDevices();
+    }
+    private void refreshDevices(){
+        boolean connected=false;
+        if(devices!=null)for(int id:devices.getInputDeviceIds()){
+            InputDevice d=devices.getInputDevice(id);
+            if(d!=null&&!d.isVirtual()&&PadRules.direct(d.getSources())){connected=true;break;}
+        }
+        physicalController(connected);
+    }
+    void physicalController(boolean connected){
+        if(hardware==connected)return;
+        clear();
+        hardware=connected;
+        if(!hardware)folded=false;
+        setVisibility(hardware?INVISIBLE:VISIBLE);
+        setImportantForAccessibility(hardware?IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS:IMPORTANT_FOR_ACCESSIBILITY_AUTO);
+    }
     private final float stickX=83,stickY=317;
 
     public StationPad(Context context, Mode mode, Sink sink, Runnable leave){
@@ -131,7 +161,7 @@ public final class StationPad extends View {
         c.restore();
     }
     @Override protected void onDraw(Canvas c){
-        if(unit<=0)return;
+        if(hardware||unit<=0)return;
         c.save();c.scale(unit,unit);
         toolbar(c);
         if(!folded){
@@ -198,13 +228,16 @@ public final class StationPad extends View {
         menuId=stickId=NO_ID;menuKey=0;apply(0,0,0);invalidate();
     }
     @Override public void onWindowFocusChanged(boolean focus){
-        if(!focus)clear();
+        if(!focus)clear();else refreshDevices();
         super.onWindowFocusChanged(focus);
     }
-    @Override protected void onDetachedFromWindow(){clear();super.onDetachedFromWindow();}
+    @Override protected void onDetachedFromWindow(){
+        if(devices!=null)devices.unregisterInputDeviceListener(observer);
+        devices=null;clear();super.onDetachedFromWindow();
+    }
     @Override public boolean performClick(){super.performClick();return true;}
     @Override public boolean onTouchEvent(MotionEvent e){
-        if(unit<=0)return false;
+        if(hardware||unit<=0)return false;
         int a=e.getActionMasked(),index=e.getActionIndex();
         if(a==MotionEvent.ACTION_CANCEL){clear();return true;}
         boolean up=a==MotionEvent.ACTION_UP||a==MotionEvent.ACTION_POINTER_UP;

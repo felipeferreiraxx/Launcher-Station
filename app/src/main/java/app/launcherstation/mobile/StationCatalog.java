@@ -50,7 +50,7 @@ final class StationCatalog {
     }
     private static final java.util.concurrent.ExecutorService IO=java.util.concurrent.Executors.newSingleThreadExecutor();
     static final class Item {
-        final String id,title,platform,kind,sha,key;
+        final String id,title,platform,kind,sha,key,cover;
         final long size;
         final String index;
         boolean same(Item other){return other!=null&&key.equals(other.key)&&sha.equals(other.sha)&&size==other.size&&kind.equals(other.kind);}
@@ -60,6 +60,8 @@ final class StationCatalog {
             if(!id.matches("[0-9a-f]{32}")||!sha.matches("[0-9a-f]{64}")||title.isEmpty()||
                title.length()>160||title.matches(".*[\\p{Cc}\\p{Cf}].*")||!TransferRules.accepts(platform,kind,size))
                 throw new JSONException("Item inválido");
+            String image=j.optString("cover","");
+            cover=image.matches("[0-9a-f]{64}")?image:"";
             index=CatalogIndex.index(title,platform);
             key=(platform.equals("PSP")?"@file.psp.":"@file.ps2.iso.")+"store."+id;
         }
@@ -69,6 +71,9 @@ final class StationCatalog {
         String second=a.getString(R.string.station_media_origin);
         media=second.isEmpty()?origin:second;
         folder=new File(a.getNoBackupFilesDir(),"psp-"+a.players.storage());
+    }
+    HttpsURLConnection coverSource(Item item,boolean separate)throws IOException{
+        return open(separate?origin+"/api/cover/"+item.id:media+"/download/"+item.id);
     }
     private HttpsURLConnection open(String url)throws IOException{
         HttpsURLConnection c=(HttpsURLConnection)new URL(url).openConnection();
@@ -183,8 +188,9 @@ final class StationCatalog {
                         titles.clear();
                         for(Item t:parsed){
                             Item old=byKey.get(t.key);
-                            titles.add(old!=null&&old.same(t)&&old.title.equals(t.title)?old:t);
+                            titles.add(old!=null&&old.same(t)&&old.title.equals(t.title)&&old.cover.equals(t.cover)?old:t);
                         }
+                        for(Item old:byKey.values())if(!titles.contains(old))a.art.covers.remove(old.key);
                         byKey.clear();for(Item t:titles)byKey.put(t.key,t);
                         queue.removeIf(t->!t.same(byKey.get(t.key)));
                         if(!pendingRestore&&active!=null)saveQueue();

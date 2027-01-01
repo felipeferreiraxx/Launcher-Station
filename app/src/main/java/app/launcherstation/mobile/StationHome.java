@@ -263,6 +263,12 @@ final class StationHome extends FrameLayout {
         cell.setContentDescription(e.title);cell.setClipToOutline(true);
         cell.setBackground(shape(0xff18283c,0,Math.round(side*.16f)));
         cell.addView(new GameCover(h,e),new FrameLayout.LayoutParams(-1,-1));
+        if(shelf&&!h.access.limited()){
+            int cw=Math.min(u(52),side/2);
+            TextView edit=button(cell,"Foto",side-cw-u(6),side-u(31),cw,u(25),11.5f,false,()->h.imports.design(e));
+            edit.setBackground(shape(0xdf071321,0x66ffffff,u(14)));
+            edit.setContentDescription("Foto de "+e.title);
+        }
         StateListDrawable press=new StateListDrawable();
         press.addState(new int[]{android.R.attr.state_pressed},shape(0x38ffffff,WHITE,side/6));
         if(shelf)press.addState(new int[]{android.R.attr.state_focused},shape(0,WHITE,side/6));
@@ -867,7 +873,7 @@ final class StationHome extends FrameLayout {
         LinearLayout line=null;
         for(int i=first;i<end;i++){
             if(i%cols==0){
-                line=new LinearLayout(h);onlineShelf.addView(line,new LinearLayout.LayoutParams(-1,u(90)));
+                line=new LinearLayout(h);onlineShelf.addView(line,new LinearLayout.LayoutParams(-1,u(100)));
             }
             StationCatalog.Item t=list.get(i);
             boolean psp=t.platform.equals("PSP");
@@ -875,20 +881,33 @@ final class StationHome extends FrameLayout {
             int tint=psp?0xff8be0ff:0xffc5b4ff;
             interactive(card,t.title,psp?0xe416304a:0xe4252549,0x384ca7d6,u(12),()->catalog.select(t));
             card.setTag(t.key);
-            LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(cell,u(80));
+            LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(cell,u(90));
             if(i%cols!=0)lp.leftMargin=gap;
             line.addView(card,lp);
-            TextView system=text(t.platform,13,tint,true);
-            system.setGravity(Gravity.CENTER);
-            system.setBackground(shape(psp?0xff204c70:0xff433a74,0x44ffffff,u(9)));
-            put(card,system,u(10),u(11),u(53),u(57));
+            Entry game=new Entry(t.key,t.title,null);
+            FrameLayout frame=new FrameLayout(h);
+            int accent=Color.HSVToColor(new float[]{Math.floorMod(t.title.hashCode(),360),.64f,.76f});
+            GradientDrawable colors=new GradientDrawable(GradientDrawable.Orientation.TL_BR,new int[]{accent,0xff101a31});
+            colors.setCornerRadius(u(9));frame.setBackground(colors);frame.setClipToOutline(true);
+            put(card,frame,u(7),u(7),u(84),u(76));
+            String[] words=t.title.split("\\s+");
+            String initials=words[0].substring(0,words[0].offsetByCodePoints(0,1));
+            if(words.length>1)initials+=words[1].substring(0,words[1].offsetByCodePoints(0,1));
+            TextView monogram=text(initials.toUpperCase(Locale.ROOT),26,WHITE,true);
+            monogram.setGravity(Gravity.CENTER);
+            put(frame,monogram,0,0,-1,-1);
+            GameCover cover=new GameCover(h,game,t);
+            cover.setScaleType(ImageView.ScaleType.FIT_CENTER);
+            put(frame,cover,0,0,-1,-1);
             TextView name=text(t.title,14.1f,WHITE,true);
-            name.setMaxLines(2);put(card,name,u(74),u(4),cell-u(85),u(43));
-            String details=((t.size+1048575)/1048576)+" MiB   ·   "+t.kind.toUpperCase(Locale.ROOT);
-            put(card,text(details,11.4f,PALE,false),u(74),u(46),cell-u(197),u(26));
+            name.setMaxLines(2);put(card,name,u(102),u(3),cell-u(110),u(39));
+            String details=t.platform+"  ·  "+((t.size+1048575)/1048576)+" MiB  ·  "+t.kind.toUpperCase(Locale.ROOT);
+            put(card,text(details,11.1f,PALE,false),u(102),u(40),cell-u(110),u(18));
             TextView act=text(catalog.action(t),12,tint,true);
-            act.setGravity(Gravity.END|Gravity.CENTER_VERTICAL);
-            put(card,act,cell-u(122),u(46),u(109),u(26));
+            put(card,act,u(102),u(59),cell-u(175),u(24));
+            TextView edit=button(card,"Foto",cell-u(66),u(55),u(57),u(29),12,false,()->h.imports.design(game));
+            edit.setContentDescription("Foto de "+t.title);
+            card.setOnLongClickListener(v->{h.imports.design(game);return true;});
         }
         if(full&&list.size()>per){
             FrameLayout nav=new FrameLayout(h);onlineShelf.addView(nav,new LinearLayout.LayoutParams(-1,u(45)));

@@ -14,7 +14,9 @@ final class PspDisc {
     static boolean isDisc(String id){return id.startsWith("@file.psp.")&&!id.equals(PspRules.DEMO);}
     final String code,id,title;
     private static final int BLOCK=2048;
-    private final FileChannel file;
+    interface Reader {byte[] read(long offset,int count)throws IOException;}
+    private final Reader reader;
+    private final long[] gameDir;
     private final long size,blocks;
     private final boolean cso;
     private final int shift;
@@ -25,6 +27,11 @@ final class PspDisc {
     private static String str(byte[] b,int p,int n){return new String(b,p,n,StandardCharsets.US_ASCII);}
     private byte[] range(long offset,int n)throws IOException{
         valid(offset>=0&&n>0&&n<=65536&&offset<=size-n);
+        byte[] data=reader.read(offset,n);
+        valid(data!=null&&data.length==n);
+        return data;
+    }
+    private static byte[] local(FileChannel file,long offset,int n)throws IOException{
         ByteBuffer b=ByteBuffer.allocate(n);
         while(b.hasRemaining())if(file.read(b,offset+b.position())<=0)throw new EOFException();
         return b.array();
@@ -67,6 +74,18 @@ final class PspDisc {
         }
         throw new IOException("Arquivo ausente na imagem");
     }
+    byte[] artwork(boolean wide)throws IOException{
+        long[] image=find(gameDir,wide?"PIC1.PNG":"ICON0.PNG",false);
+        valid(image[1]>=24&&image[1]<=(wide?2*1024*1024:512*1024));
+        int length=(int)image[1];
+        byte[] data=new byte[length];
+        for(int pos=0;pos<length;pos+=BLOCK){
+            byte[] block=sector(image[0]+pos/BLOCK);
+            System.arraycopy(block,0,data,pos,Math.min(BLOCK,length-pos));
+        }
+        valid(le(data,0)==0x474e5089L&&le(data,4)==0x0a1a0a0dL);
+        return data;
+    }
     static String key(String code){
         switch(code){
             case "UCUS98653":case "UCES00842":return CHAINS;
@@ -75,7 +94,10 @@ final class PspDisc {
         }
     }
     PspDisc(FileChannel source,String name)throws IOException{
-        file=source;size=file.size();valid(size>=24&&size<=2147483648L&&PspRules.allowed(name));
+        this((pos,n)->local(source,pos,n),source.size(),name);
+    }
+    PspDisc(Reader reader,long length,String name)throws IOException{
+        this.reader=reader;size=length;valid(size>=24&&size<=2147483648L&&PspRules.allowed(name));
         cso=name.trim().toLowerCase(Locale.ROOT).endsWith(".cso");
         if(cso){
             byte[] h=range(0,24);
@@ -89,6 +111,7 @@ final class PspDisc {
         byte[] pvd=sector(16);
         valid(pvd[0]==1&&str(pvd,1,5).equals("CD001")&&pvd[6]==1&&le(pvd,80)<=blocks);
         long[] root=record(pvd,156,true),game=find(root,"PSP_GAME",true);
+        gameDir=game;
         long[] sfo=find(game,"PARAM.SFO",false);
         valid(sfo[1]>=20&&le(sector(sfo[0]),0)==0x46535000L);
         find(find(game,"SYSDIR",true),"EBOOT.BIN",false);

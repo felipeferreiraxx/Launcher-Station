@@ -10,15 +10,23 @@ import android.widget.ImageView;
 final class GameCover extends ImageView implements ViewTreeObserver.OnScrollChangedListener {
     private final MainActivity host;
     private final MainActivity.Entry item;
+    private final StationCatalog.Item remote;
     private final Rect visible=new Rect();
     private volatile int generation;
     private boolean requested;
     private final Runnable refresh=this::update;
 
     GameCover(MainActivity h,MainActivity.Entry e){
-        super(h);host=h;item=e;
+        this(h,e,null);
+    }
+    GameCover(MainActivity h,MainActivity.Entry e,StationCatalog.Item online){
+        super(h);host=h;item=e;remote=online;
         setScaleType(ScaleType.CENTER_CROP);
-        setImageResource(R.drawable.ic_pad);
+        resetImage();
+    }
+    private void resetImage(){
+        if(remote==null)setImageResource(R.drawable.ic_pad);
+        else setImageDrawable(null);
     }
     @Override protected void onAttachedToWindow(){
         super.onAttachedToWindow();
@@ -43,7 +51,7 @@ final class GameCover extends ImageView implements ViewTreeObserver.OnScrollChan
     @Override public void onScrollChanged(){update();}
     private void clearTile(){
         if(!requested)return;
-        generation++;requested=false;setImageResource(R.drawable.ic_pad);
+        generation++;requested=false;resetImage();
     }
     private void update(){
         if(!isAttachedToWindow()||host.isDestroyed()||!isShown()||!getLocalVisibleRect(visible)){
@@ -54,6 +62,31 @@ final class GameCover extends ImageView implements ViewTreeObserver.OnScrollChan
         Bitmap cached=host.art.covers.get(item.id);
         if(cached!=null){setImageBitmap(cached);return;}
         int token=++generation;
+        if(remote!=null){
+            StationCatalog catalog=host.room.catalog;
+            boolean permitted=catalog.allowed();
+            CoverSource.WORKER.execute(()->{
+                if(token!=generation)return;
+                try{
+                    Bitmap image=host.art.local(item.id,false);
+                    if(image==null&&permitted&&!remote.cover.isEmpty()){
+                        try{image=new CoverSource(catalog,remote,()->token!=generation).fetch();}catch(java.io.IOException ignored){}
+                    }
+                    if(image==null&&catalog.installed(remote)){
+                        try{image=host.art.embedded(item.id,false);}catch(java.io.IOException ignored){}
+                    }else if(image==null&&permitted&&remote.cover.isEmpty()){
+                        image=new CoverSource(catalog,remote,()->token!=generation).fetch();
+                    }
+                    final Bitmap result=image;
+                    if(result!=null)host.runOnUiThread(()->{
+                        if(token==generation&&isAttachedToWindow()&&!host.isDestroyed()&&catalog==host.room.catalog){
+                            host.art.covers.put(item.id,result);setImageBitmap(result);
+                        }
+                    });
+                }catch(java.io.IOException|RuntimeException|OutOfMemoryError ignored){/* keep title initials */}
+            });
+            return;
+        }
         host.images.execute(()->{
             if(token!=generation)return;
             try{

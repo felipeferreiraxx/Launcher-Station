@@ -7,6 +7,7 @@ import android.net.Uri;
 import android.util.LruCache;
 import java.io.*;
 import java.nio.charset.StandardCharsets;
+import java.nio.ByteBuffer;
 import java.util.UUID;
 import static app.launcherstation.mobile.MainActivity.Entry;
 
@@ -75,16 +76,42 @@ final class GameArt {
             f.finishWrite(stream);
         }catch(IOException|RuntimeException ex){f.failWrite(stream);throw ex;}
     }
-    private Bitmap local(String id,boolean wide){
+    Bitmap local(String id,boolean wide){
         File f=path(id,wide);
         if(!f.isFile())return null;
         try(InputStream input=new android.util.AtomicFile(f).openRead()){
             return BitmapFactory.decodeStream(input);
         }catch(IOException e){return null;}
     }
+    Bitmap embedded(String id,boolean wide)throws IOException{
+        if(!PspDisc.isDisc(id))return null;
+        String doc=host.prefs.getString("doc."+id,"");
+        if(PspRules.privateCopy(doc)&&!doc.endsWith(".pbp")){
+            File dir=new File(host.getNoBackupFilesDir(),"psp-"+host.players.storage());
+            try(FileInputStream in=new FileInputStream(new File(dir,doc.substring(PspRules.LOCAL.length())))){
+                return CoverSource.decodeDisc(new PspDisc(in.getChannel(),doc.endsWith(".cso")?"game.cso":"game.iso"),wide);
+            }
+        }
+        if(!doc.startsWith("content://"))return null;
+        try(android.content.res.AssetFileDescriptor fd=host.getContentResolver().openAssetFileDescriptor(Uri.parse(doc),"r")){
+            if(fd==null||fd.getStartOffset()!=0)return null;
+            try(FileInputStream in=fd.createInputStream()){
+                java.nio.channels.FileChannel channel=in.getChannel();
+                ByteBuffer header=ByteBuffer.allocate(4);
+                if(channel.read(header,0)!=4)return null;
+                return CoverSource.decodeDisc(new PspDisc(channel,header.getInt(0)==0x4349534f?"game.cso":"game.iso"),wide);
+            }
+        }
+    }
     Bitmap load(Entry e,boolean wide){
         Bitmap result=local(e.id,wide);
         if(result!=null)return wide?result:fit(result,300);
+        if(PspDisc.isDisc(e.id)){
+            try{
+                Bitmap embedded=embedded(e.id,wide);
+                if(embedded!=null)return embedded;
+            }catch(IOException|RuntimeException ignored){}
+        }
         DiscCatalog disc=DiscCatalog.byId(e.id);
         if(disc!=null)return DiscArt.draw(disc,wide?1280:384,wide?640:384,false);
         if(MarsGame.ID.equals(e.id)||PuzzleGame.ID.equals(e.id))

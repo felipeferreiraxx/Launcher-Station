@@ -77,7 +77,10 @@ final class GameImports {
     private void refresh(String key,String msg){
         a.runOnUiThread(()->{
             if(a.isDestroyed())return;
-            a.art.covers.remove(key);a.scenery.remove(key);a.lastScene="";a.sceneTicket++;a.selected=key;a.tab(0);a.tip(msg);
+            a.art.covers.remove(key);a.scenery.remove(key);a.lastScene="";a.sceneTicket++;
+            if(a.page==1||a.page==2)a.render();
+            else {if(a.byId(key)!=null)a.selected=key;a.tab(0);}
+            a.tip(msg);
         });
     }
     private void warn(String message){
