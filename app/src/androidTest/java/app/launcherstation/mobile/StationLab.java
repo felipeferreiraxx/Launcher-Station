@@ -29,7 +29,7 @@ public final class StationLab extends Instrumentation {
         if(fail.get()!=null)throw new AssertionError(fail.get());
     }
     private void until(java.util.function.BooleanSupplier predicate,String label){
-        long end=SystemClock.elapsedRealtime()+180000;
+        long end=SystemClock.elapsedRealtime()+(label.equals("removed J2")||label.equals("reconnected")?22000:180000);
         boolean[] ready={false};
         do{ui(()->ready[0]=predicate.getAsBoolean());if(ready[0])return;SystemClock.sleep(160);}while(SystemClock.elapsedRealtime()<end);
         throw new AssertionError(label);
@@ -1077,10 +1077,15 @@ public final class StationLab extends Instrumentation {
                 if(index==2&&action==ACTION_DOWN)line("SNAP paired");
             }
         }
-        line("PAIR_INPUT_PASS");line("PAIR_REMOVE_J2");
-        until(()->m[0].pads.seats.id[1]<0&&m[0].pads.seats.id[0]>=0,"removed J2");SystemClock.sleep(1800);
+        line("PAIR_INPUT_PASS");
+        int id1=m[0].pads.seats.id[0], id2=m[0].pads.seats.id[1];
+        InputDevice second=InputDevice.getDevice(id2);
+        line("PAIR_REMOVE_J2 "+second.getName()+" "+second.getProductId());
+        until(()->m[0].pads.seats.id[1]<0&&m[0].pads.seats.id[0]==id1,"removed J2");SystemClock.sleep(1800);
         line("SNAP removed");line("PAIR_RECONNECT_J2");
-        until(()->m[0].pads.seats.ready(),"reconnected");line("PAIR_RECONNECT_PASS");SystemClock.sleep(1300);
+        until(()->m[0].pads.seats.ready(),"reconnected");
+        check(m[0].pads.seats.id[0]==id1&&InputDevice.getDevice(m[0].pads.seats.id[1]).getProductId()==second.getProductId(),"same controllers after reconnect");
+        line("PAIR_RECONNECT_PASS");SystemClock.sleep(1300);
         ui(()->{m[0].main();check(m[0].launch.isEnabled(),"pair ready");});
         SystemClock.sleep(1900);line("SNAP ready");SystemClock.sleep(1000);
         ui(()->m[0].dialog.dismiss());

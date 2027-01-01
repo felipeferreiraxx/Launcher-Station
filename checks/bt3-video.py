@@ -23,15 +23,20 @@ p=sp.Popen(["adb","shell","am","instrument","-w","-r","-e","bt3","yes","-e","vid
 try:
     for line in p.stdout:
         print(line,end='')
-        if 'PAIR_ADD' in line and not devices:create(1);time.sleep(.45);create(2)
+        if 'PAIR_ADD' in line and not devices:create(1);time.sleep(2.5);create(2)
         if 'PAIR_VIDEO' in line and record is None:
             record=sp.Popen(['adb','shell','screenrecord','--bit-rate','3000000','--time-limit','160','/sdcard/Station308.mp4'])
         if 'SNAP ' in line:
             tag=line.strip().split('SNAP ')[-1]
             if tag.isalnum() and len(tag)<12:
                 sp.run(['adb','exec-out','screencap','-p'],stdout=open('qa-'+tag+'.png','wb'),timeout=8)
-        if 'PAIR_REMOVE_J2' in line and 2 in devices:close(2)
-        if 'PAIR_RECONNECT_J2' in line and 2 not in devices:create(2)
+        if 'PAIR_REMOVE_J2 ' in line:
+            target=int(line.split()[-1])-5234
+            if target not in devices:raise AssertionError(line)
+            close(target)
+            time.sleep(.4)
+            print("After removing J2:", [s for s in sp.check_output(['adb','shell','dumpsys','input'],text=True).splitlines() if 'Station Pad' in s][:8])
+        if 'PAIR_RECONNECT_J2' in line:create(target)
 finally:
     if record:
         sp.run(['adb','shell','pkill','-INT','screenrecord'])
