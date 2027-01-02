@@ -85,7 +85,8 @@ edit(gl,'CGSHandler::MarkNewFrame();', '''if(m_stationFast) {
         m_stationPace.end(ms, m_drawCallCount);
     }
     CGSHandler::MarkNewFrame();''')
-edit(gl,'const auto& dispLayer = dispInfo.layers[0];', '''if(m_stationFast && m_stationPace.omit) {
+edit(gl,'m_validGlState = 0;\n\n\tconst auto& dispLayer = dispInfo.layers[0];', '''m_validGlState = 0;
+    if(m_stationFast && m_stationPace.omit) {
         m_stationPace.omit = false;
         station::omitted.fetch_add(1, std::memory_order_relaxed);
         CGSHandler::FlipImpl(dispInfo);
