@@ -39,4 +39,8 @@ public class NativeInterop
 	public static native void setupGsHandler(Surface surface);
 
 	public static native void notifyPreferencesChanged();
+
+    // Required only in the two-port 3.0.9 build.
+    public static native void endSession();
+    public static native int eePercent();
 }

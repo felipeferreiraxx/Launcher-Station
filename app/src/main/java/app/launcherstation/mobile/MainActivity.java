@@ -697,7 +697,7 @@ public final class MainActivity extends Activity {
     }
     void launch(Entry e){
         if(access.restrict(e))return;
-        if(PairMenu.supports(e)&&PadPair.live().size()>=2){new PairMenu(this,e).show();return;}
+        if(PairMenu.performance(this,e)||(PairMenu.supports(e)&&PadPair.live().size()>=2)){new PairMenu(this,e).show();return;}
         launcher.start(e);
     }
     void store(String id){

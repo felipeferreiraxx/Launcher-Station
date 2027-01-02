@@ -16,11 +16,11 @@ def inspect(apk,pilot=False,bt3=False):
     signer=re.search(r'Signer #1 certificate SHA-256 digest: ([0-9a-f]{64})',report).group(1)
     run('zipalign','-c','4',apk)
     badging=run('aapt2','dump','badging',apk)
-    app_id="app.launcherstation.mobile.pilot3.r8.bt3" if bt3 else "app.launcherstation.mobile.pilot3.r8" if pilot else "app.launcherstation.mobile"
+    app_id="app.launcherstation.mobile.pilot3.r9.bt3" if bt3 else "app.launcherstation.mobile.pilot3.r9" if pilot else "app.launcherstation.mobile"
     expect(f"package: name='{app_id}'" in badging,"identificador mudou")
     if pilot:
         expect("application-debuggable" not in badging,"piloto depurável")
-        expect(("application-label:'Station 3.0.8 • BT3'" if bt3 else "application-label:'Station 3.0.8'") in badging,"nome do piloto incorreto")
+        expect(("application-label:'Station 3.0.9 • BT3'" if bt3 else "application-label:'Station 3.0.9'") in badging,"nome do piloto incorreto")
     expect("launchable-activity: name='app.launcherstation.mobile.MainActivity'" in badging,"sem atividade principal")
     expect("minSdkVersion:'26'" in badging or "sdkVersion:'26'" in badging,"Android mínimo incorreto")
     expect("targetSdkVersion:'36'" in badging,"SDK alvo incorreto")
@@ -41,7 +41,7 @@ def main():
         old,previous=inspect(args.previous,args.pilot,args.bt3)
         expect(signer==old and code>previous,"certificado diferente ou versão não crescente")
         print('Mesmo certificado, código de versão',previous,'→',code)
-    if args.pilot: expect(code==38,'versão do piloto incorreta')
+    if args.pilot: expect(code==39,'versão do piloto incorreta')
     print('Certificado SHA-256',signer)
     with zipfile.ZipFile(args.apk) as pkg:
         expect(pkg.testzip() is None,"CRC inválido")
@@ -96,10 +96,10 @@ def main():
             expect({'assets/licenses/PPSSPP.txt','assets/licenses/Station.txt','assets/compat.ini'}<=files,'recursos do motor ausentes')
             print('Motor integrado, licenças e duas arquiteturas verificadas.')
         if args.bt3:
-            for abi,digest in [('arm64-v8a','9ed3f3ffecd0f40e5eb13dec2299d6ead47c5badb659e20b00cfae4b51d50a33'),
-                               ('x86_64','4054417244f57df5e2537922f410c8061ef9d089f0989468713c390dae78ab34')]:
+            for abi,digest in [('arm64-v8a','e55a9478d4d903d737aed980b24084fd8d12cb94b1916d8bc6906b042c784449'),
+                               ('x86_64','29cc3dae6675c01b8ab8e8aef73693d8430232214e1693b55136496c604b37f8')]:
                 expect(hashlib.sha256(pkg.read('lib/'+abi+'/libPlay.so')).hexdigest()==digest,'motor incorreto '+abi)
-            expect(b'SLUS_216.78' in dex and b'SLES_549.45' in dex and b'video.gshandler' in dex,'BT3 ausente')
+            expect(b'SLUS_216.78' in dex and b'SLES_549.45' in dex and b'video.gshandler' in dex and b'station.ee' in dex,'BT3 ausente')
         if code>=18:
             expect(b'Lapp/launcherstation/mobile/Ps2Player;' in dex,'atividade de PS2 ausente')
             expect({'assets/GameConfig.xml','assets/licenses/Play.txt'}<=files,'recursos de PS2 ausentes')

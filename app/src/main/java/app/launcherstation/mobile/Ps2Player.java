@@ -11,7 +11,7 @@ import com.virtualapplications.play.InputManager;
 import static android.view.KeyEvent.*;
 
 /** A separate private process keeps PS2 state away from the launcher and the PSP renderer. */
-public final class Ps2Player extends Activity implements SurfaceHolder.Callback {
+public final class Ps2Player extends Activity implements TextureView.SurfaceTextureListener {
     private PadPair pair;
     private boolean duo;
     private int keyboard,touch;
@@ -32,6 +32,7 @@ public final class Ps2Player extends Activity implements SurfaceHolder.Callback 
     }
     private void clearPort(int p){
         down[p]=directions[p]=applied[p]=0;
+        java.util.Arrays.fill(lastAxis[p],0);
         if(ready&&(p==0||PairBuild.PS2)){
             for(int i=0;i<16;i++)InputManager.setButtonState(Ps2Ports.button(p,i),false);
             for(int i=0;i<4;i++)InputManager.setAxisState(Ps2Ports.axis(p,i),0);
@@ -63,10 +64,25 @@ public final class Ps2Player extends Activity implements SurfaceHolder.Callback 
             if(!active)compatibility.onPause();
         });
     }
-    private boolean active,attached,started,ready;
+    private boolean active,started,ready;
+    private volatile boolean dead;
+    private boolean vk;
+    private Ps2Mode mode;
+    private TextView meter;
+    private Surface output;
+    private int outWidth,outHeight;
+    private int priorFrames;
+    private long sampleAt,aliveAt;
+    private boolean stalled,recorded;
+    // Only the VM executor owns these three fields. Activities can overlap briefly on relaunch.
+    private static Ps2Player owner;
+    private Surface bound;
+    private boolean running;
+    private final int[][] lastAxis={new int[4],new int[4]};
+    private static final int[] RX={0,1,12,13},Z={0,1,11,14};
     private static final java.util.concurrent.ExecutorService loader=java.util.concurrent.Executors.newSingleThreadExecutor();
     @Override public void onCreate(Bundle saved){
-        super.onCreate(saved);
+        super.onCreate(saved);sequence++;
         duo=PairBuild.PS2&&!getIntent().getBooleanExtra("solo",true);
         pair=new PadPair(this,getIntent(),this::controllersChanged);controllersChanged();pair.start();
         getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
@@ -74,6 +90,9 @@ public final class Ps2Player extends Activity implements SurfaceHolder.Callback 
         frame.setBackgroundColor(0xff050b17);
         TextView status=new TextView(this);status.setText("Iniciando PS2…");
         status.setTextSize(20);status.setGravity(Gravity.CENTER);frame.addView(status,-1,-1);setContentView(frame);
+        mode=PairBuild.PS2?Ps2Mode.resolve(getIntent().getIntExtra("speed",0)):Ps2Mode.ORIGINAL;
+        vk=getIntent().getBooleanExtra("vk",false)&&getPackageManager().hasSystemFeature(
+            android.content.pm.PackageManager.FEATURE_VULKAN_HARDWARE_VERSION,0x00400000);
         String game=getIntent().getStringExtra("game");
         if(game==null){finish();return;}
         loader.execute(()->{
@@ -81,6 +100,9 @@ public final class Ps2Player extends Activity implements SurfaceHolder.Callback 
                 if(DiscCatalog.RACING.id.equals(getIntent().getStringExtra("discKey"))){
                     runAthena(game);return;
                 }
+                if(dead)return;
+                if(owner!=null)owner.closeEngine();
+                owner=this;
                 File home=new File(getFilesDir(),"ps2");
                 if(!home.isDirectory()&&!home.mkdirs())throw new IOException();
                 if(!NativeInterop.isVirtualMachineCreated()){
@@ -90,9 +112,7 @@ public final class Ps2Player extends Activity implements SurfaceHolder.Callback 
                     NativeInterop.setContentResolver(getApplicationContext().getContentResolver());
                     NativeInterop.createVirtualMachine();
                 }
-                boolean vulkan=getIntent().getBooleanExtra("vk",false)&&getPackageManager().hasSystemFeature(
-                    android.content.pm.PackageManager.FEATURE_VULKAN_HARDWARE_VERSION,0x00400000);
-                com.virtualapplications.play.SettingsManager.setPreferenceInteger("video.gshandler",vulkan?1:0);
+                configure(mode,vk);
                 if(game.startsWith("content://"))NativeInterop.bootDiskImage(game);
                 else{
                     File f=new File(game);
@@ -118,41 +138,155 @@ public final class Ps2Player extends Activity implements SurfaceHolder.Callback 
                     }
                     NativeInterop.bootDiskImage(game);
                 }
-                runOnUiThread(()->{
-                    if(isFinishing()||isDestroyed())return;
-                    frame.removeAllViews();
-                    SurfaceView screen=new SurfaceView(this);screen.getHolder().addCallback(this);
-                    frame.addView(screen,new FrameLayout.LayoutParams(1,1,Gravity.CENTER));
-                    frame.addOnLayoutChangeListener((v,l,t,r,b,ol,ot,or,ob)->{
-                        int w=Math.min(r-l,(b-t)*4/3);
-                        if(w>0&&screen.getLayoutParams().width!=w)
-                            screen.setLayoutParams(new FrameLayout.LayoutParams(w,w*3/4,Gravity.CENTER));
-                    });
-                    pad=createPad();frame.addView(pad,-1,-1);ready=true;frame.requestLayout();
-                });
+                if(PairBuild.PS2&&NativeInterop.eePercent()!=mode.percent)throw new IOException("Perfil incompatível");
+                runOnUiThread(this::showScreen);
             }catch(Exception|LinkageError e){runOnUiThread(this::failure);}
         });
+    }
+    static void configure(Ps2Mode mode,boolean vk){
+        com.virtualapplications.play.SettingsManager.setPreferenceInteger("video.gshandler",vk?1:0);
+        if(!PairBuild.PS2)return;
+        com.virtualapplications.play.SettingsManager.setPreferenceInteger("station.ee",mode.ordinal());
+        com.virtualapplications.play.SettingsManager.setPreferenceInteger("renderer.opengl.resfactor",1);
+        com.virtualapplications.play.SettingsManager.setPreferenceBoolean("renderer.ramreads.enabled",mode.readback(vk));
+        com.virtualapplications.play.SettingsManager.setPreferenceBoolean("ps2.limitframerate",true);
+    }
+    private void showScreen(){
+        if(dead||isFinishing()||isDestroyed())return;
+        frame.removeAllViews();
+        TextureView screen=new TextureView(this);
+        screen.setSurfaceTextureListener(this);
+        frame.addView(screen,new FrameLayout.LayoutParams(-1,-1,Gravity.CENTER));
+        Runnable fit=()->{
+            int w=Ps2Mode.ORIGINAL.width(frame.getWidth(),frame.getHeight());
+            if(w>0&&screen.getLayoutParams().width!=w)
+                screen.setLayoutParams(new FrameLayout.LayoutParams(w,w*3/4,Gravity.CENTER));
+        };
+        frame.addOnLayoutChangeListener((v,l,t,r,b,ol,ot,or,ob)->fit.run());
+        fit.run();
+        pad=createPad();frame.addView(pad,-1,-1);
+        if(getIntent().getBooleanExtra("meter",false)){
+            meter=new TextView(this);
+            meter.setTextSize(11);meter.setTextColor(0xffd3fcff);
+            meter.setPadding(14,4,14,4);meter.setBackgroundColor(0xa0001020);
+            meter.setText(mode.label+" · "+(vk?"Vulkan":"OpenGL"));
+            frame.addView(meter,new FrameLayout.LayoutParams(-2,-2,Gravity.TOP|Gravity.CENTER_HORIZONTAL));
+        }
+        ready=true;sync();
     }
     @Override public void onWindowFocusChanged(boolean focus){
         super.onWindowFocusChanged(focus);
         if(focus)getWindow().getDecorView().setSystemUiVisibility(5894);
         else reset();
     }
-    @Override protected void onDestroy(){pair.stop();super.onDestroy();}
+    @Override protected void onDestroy(){
+        dead=true;pair.stop();frame.removeCallbacks(sample);
+        loader.execute(()->{closeEngine();closed=true;});
+        super.onDestroy();
+    }
+    private void closeEngine(){
+        if(owner!=this)return;
+        owner=null;
+        if(!NativeInterop.isVirtualMachineCreated())return;
+        if(running)NativeInterop.pauseVirtualMachine();
+        running=false;bound=null;
+        if(PairBuild.PS2)NativeInterop.endSession();
+        android.util.Log.i("StationPS2","Session closed");
+    }
     @Override protected void onResume(){super.onResume();active=true;if(compatibility!=null)compatibility.onResume();sync();}
     @Override protected void onPause(){active=false;reset();sync();if(compatibility!=null){if(isFinishing())compatibility.dispose();compatibility.onPause();}super.onPause();}
-    @Override public void surfaceCreated(SurfaceHolder h){}
-    @Override public void surfaceChanged(SurfaceHolder h,int fmt,int w,int height){
-        if(w<2||height<2||isFinishing()||!ready)return;
-        NativeInterop.setupGsHandler(h.getSurface());attached=true;sync();
+    @Override public void onSurfaceTextureAvailable(SurfaceTexture t,int w,int h){bind(t,w,h);}
+    @Override public void onSurfaceTextureSizeChanged(SurfaceTexture t,int w,int h){bind(t,w,h);}
+    private void bind(SurfaceTexture texture,int w,int h){
+        int width=mode.width(w,h);
+        if(width==0||dead)return;
+        outWidth=width;outHeight=width*3/4;
+        texture.setDefaultBufferSize(outWidth,outHeight);
+        if(output!=null&&output.isValid())return;
+        output=new Surface(texture);sync();
     }
-    @Override public void surfaceDestroyed(SurfaceHolder h){attached=false;sync();}
+    @Override public void onSurfaceTextureUpdated(SurfaceTexture texture){}
+    @Override public boolean onSurfaceTextureDestroyed(SurfaceTexture texture){
+        Surface old=output;output=null;
+        // Returning false transfers ownership. Pause the renderer BEFORE releasing its native window.
+        sync();
+        loader.execute(()->{
+            if(old!=null)old.release();
+            texture.release();
+        });
+        return false;
+    }
+    private int ticket;
     private void sync(){
-        boolean play=attached&&active&&ready;
-        if(started==play)return;
-        if(play)NativeInterop.resumeVirtualMachine();else NativeInterop.pauseVirtualMachine();
-        started=play;
+        if(!ready||dead)return;
+        Surface requested=active?output:null;
+        int request=++ticket;
+        started=false;
+        frame.removeCallbacks(sample);
+        if(requested!=null){
+            aliveAt=android.os.SystemClock.elapsedRealtime();
+            sampleAt=0;stalled=recorded=false;frame.postDelayed(sample,1000);
+        }
+        loader.execute(()->{
+            if(owner!=this||(dead&&requested!=null))return;
+            try{
+                if(running&&bound!=requested){NativeInterop.pauseVirtualMachine();running=false;}
+                if(requested==null)return;
+                if(!requested.isValid())return;
+                if(bound!=requested){
+                    NativeInterop.setupGsHandler(requested);
+                    bound=requested;
+                }
+                if(!running){NativeInterop.resumeVirtualMachine();running=true;}
+                runOnUiThread(()->{
+                    if(request!=ticket||dead||isFinishing())return;
+                    started=true;
+                    android.util.Log.i("StationPS2","Started EE="+mode.percent+" output="+outWidth+"x"+outHeight+" vk="+vk);
+                });
+            }catch(RuntimeException|LinkageError ex){
+                runOnUiThread(()->{if(!dead&&request==ticket)failure();});
+            }
+        });
     }
+    private final Runnable sample=new Runnable(){
+        @Override public void run(){
+            if(!active||dead||isFinishing()||output==null)return;
+            long now=android.os.SystemClock.elapsedRealtime();
+            if(started){
+                int frames=com.virtualapplications.play.StatsManager.getFrames();
+                if(sampleAt!=0){
+                    int hz=Ps2Mode.hz(frames-priorFrames,now-sampleAt);
+                    if(hz>0){
+                        if(!recorded)android.util.Log.i("StationPS2","Clock active EE="+mode.percent);
+                        recorded=true;aliveAt=now;
+                    }
+                    if(meter!=null)meter.setText(mode.label+"  ·  "+(vk?"Vulkan":"OpenGL")+"  ·  "+hz+" Hz emulados");
+                }
+                sampleAt=now;priorFrames=frames;
+            }
+            if(now-aliveAt>=15000&&!stalled&&hasWindowFocus()){
+                stalled=true;
+                new android.app.AlertDialog.Builder(Ps2Player.this)
+                  .setTitle("O PS2 parou de responder")
+                  .setMessage("Nenhum quadro novo em 15 segundos. Você pode aguardar ou sair e trocar o modo de vídeo. Ao sair, o progresso não salvo será perdido.")
+                  .setNegativeButton("Aguardar",(d,i)->{aliveAt=android.os.SystemClock.elapsedRealtime();stalled=false;})
+                  .setPositiveButton("Sair do jogo",(d,i)->exitStalled()).setCancelable(false).show();
+            }
+            frame.postDelayed(this,1000);
+        }
+    };
+    private void exitStalled(){
+        finish();
+        // Limit a user-requested forced exit to the separate PS2 process if even Pause is stuck.
+        if(android.os.Build.VERSION.SDK_INT>=28&&android.app.Application.getProcessName().equals(getPackageName()+":ps2")){
+            int session=sequence;
+            new android.os.Handler(android.os.Looper.getMainLooper()).postDelayed(()->{
+                if(sequence==session&&!closed)android.os.Process.killProcess(android.os.Process.myPid());
+            },2500);
+        }
+    }
+    private static int sequence;
+    private volatile boolean closed;
     private void reset(){
         keyboard=touch=0;
         if(pad!=null)pad.clear();
@@ -213,9 +347,14 @@ public final class Ps2Player extends Activity implements SurfaceHolder.Callback 
         if(port<0)return true;
         InputDevice device=e.getDevice();
         boolean rx=device!=null&&device.getMotionRange(MotionEvent.AXIS_Z)==null&&device.getMotionRange(MotionEvent.AXIS_RX)!=null;
-        int[] axes=rx?new int[]{0,1,12,13}:new int[]{0,1,11,14};
+        int[] axes=rx?RX:Z;
         for(int i=0;i<4;i++){
-            InputManager.setAxisState(Ps2Ports.axis(port,i),Ps2Ports.value(e.getAxisValue(axes[i])));
+            float value=Ps2Ports.value(e.getAxisValue(axes[i]));
+            int step=Math.round(value*127);
+            if(step!=lastAxis[port][i]){
+                lastAxis[port][i]=step;
+                InputManager.setAxisState(Ps2Ports.axis(port,i),value);
+            }
         }
         directions[port]=PadPair.hat(e);flush(port);return true;
     }

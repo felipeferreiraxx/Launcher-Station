@@ -1069,6 +1069,14 @@ public final class StationLab extends Instrumentation {
         ui(()->{
             PairMenu menu=new PairMenu(a,new MainActivity.Entry(Tenkaichi.USA.id(),Tenkaichi.USA.label(),null));
             menu.show();
+            for(Ps2Mode profile:Ps2Mode.values()){
+                menu.chooseMode(profile);
+                check(PairMenu.mode(a,menu.e)==profile,"profile choice");
+                Ps2Player.configure(profile,true);
+                check(com.virtualapplications.play.SettingsManager.getPreferenceInteger("station.ee")==profile.ordinal(),"native mode");
+                check(com.virtualapplications.play.SettingsManager.getPreferenceBoolean("renderer.ramreads.enabled")==profile.readback(true),"native readbacks");
+            }
+            menu.chooseMode(Ps2Mode.LIGHT);
             Seats seats=menu.pads.seats;
             seats.refresh(Collections.emptyMap());
             seats.refresh(Collections.singletonMap(71,"synthetic-A"));menu.update();
@@ -1107,10 +1115,29 @@ public final class StationLab extends Instrumentation {
         });
         line("PS2 JNI loaded, menu, reconnect, 256 pairs of synthetic buttons");
     }
+    private void bootTest()throws Exception{
+        startHome();
+        java.io.File dir=new java.io.File(a.getNoBackupFilesDir(),"psp-309");
+        check(dir.isDirectory()||dir.mkdirs(),"private test dir");
+        java.io.File iso=new java.io.File(dir,"test.ps2.iso");
+        try(java.io.InputStream in=getContext().getAssets().open("lab309.iso");java.io.OutputStream out=new java.io.FileOutputStream(iso)){
+            byte[] buf=new byte[32768];
+            for(int n;(n=in.read(buf))>0;)out.write(buf,0,n);
+        }
+        String token=args.getString("speed");
+        Intent game=new Intent(a,Ps2Player.class).putExtra("speed",Integer.parseInt(token))
+            .putExtra("game",iso.getAbsolutePath()).putExtra("discKey","@file.ps2.iso.lab309")
+            .putExtra("meter",true).putExtra("solo",true);
+        ui(()->a.startActivity(game));
+        until(()->!a.hasWindowFocus(),"enter PS2 process");
+        until(()->a.hasWindowFocus(),"return to launcher");
+        line("PS2 process returned, mode="+token);
+    }
     @Override public void onStart(){
         Bundle b=new Bundle();
         try{
             line("API "+Build.VERSION.SDK_INT+" "+Build.MODEL);
+            if(args.containsKey("speed")){bootTest();b.putString("stream","STATION_RETURN_OK\\n");finish(Activity.RESULT_OK,b);return;}
             if("yes".equals(args.getString("bt3"))){bt3Test();b.putString("stream","STATION_BT3_PASS\n");finish(Activity.RESULT_OK,b);return;}
             if("yes".equals(args.getString("duo"))){duoTest();b.putString("stream","STATION_PAIR_PASS\n");finish(Activity.RESULT_OK,b);return;}
             if("yes".equals(args.getString("online"))){

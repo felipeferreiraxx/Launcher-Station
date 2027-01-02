@@ -10,6 +10,16 @@ import java.util.Locale;
 final class PairMenu {
     static boolean psp(MainActivity.Entry e){return e.component==null&&PspDisc.isDisc(e.id);}
     static boolean ps2(MainActivity.Entry e){return e.component==null&&e.id.startsWith("@file.ps2.")&&!DiscCatalog.RACING.id.equals(e.id);}
+    static boolean performance(MainActivity h,MainActivity.Entry e){
+        return PairBuild.PS2&&ps2(e)&&(Tenkaichi.fromId(e.id)!=null||Tenkaichi.named(e.title)||h.prefs.getBoolean("bt3."+e.id,false));
+    }
+    static Ps2Mode mode(MainActivity h,MainActivity.Entry e){
+        return performance(h,e)?Ps2Mode.resolve(h.prefs.getInt("speed."+e.id,Ps2Mode.forModel(android.os.Build.MODEL).ordinal())):Ps2Mode.ORIGINAL;
+    }
+    static boolean vulkan(MainActivity h,MainActivity.Entry e){
+        return (performance(h,e)||Tenkaichi.named(e.title)) && h.prefs.getBoolean("vk."+e.id,true)
+                && h.getPackageManager().hasSystemFeature(android.content.pm.PackageManager.FEATURE_VULKAN_HARDWARE_VERSION,0x00400000);
+    }
     static boolean supports(MainActivity.Entry e){return psp(e)||ps2(e);}
     static boolean known(String title){
         String s=title.toLowerCase(Locale.ROOT).replaceAll("[^a-z0-9]","");
@@ -77,17 +87,63 @@ final class PairMenu {
     void title(String s){
         TextView t=label(s,19,0xffeaf7ff);t.setTypeface(Typeface.DEFAULT_BOLD);body.addView(t);
     }
+    private final Button[] modes=new Button[3];
+    private TextView explanation;
+    void chooseMode(Ps2Mode mode){
+        h.prefs.edit().putInt("speed."+e.id,mode.ordinal()).apply();
+        showMode(mode);
+    }
+    private void showMode(Ps2Mode mode){
+        for(Ps2Mode p:Ps2Mode.values()){
+            Button b=modes[p.ordinal()];
+            boolean chosen=p==mode;
+            b.setSelected(chosen);
+            b.setText((chosen?"✓  ":"")+p.label);
+            b.setTextColor(chosen?0xff062037:0xffe3f3ff);
+            android.graphics.drawable.GradientDrawable bg=new android.graphics.drawable.GradientDrawable();
+            bg.setCornerRadius(dp(11));
+            bg.setColor(chosen?0xff78def7:0xff1c344e);
+            bg.setStroke(dp(1),b.isFocused()?0xffffffff:0xff386282);
+            b.setBackground(bg);
+        }
+        explanation.setText(mode==Ps2Mode.ORIGINAL?"Tela cheia em 4:3 e ritmo original do PS2. Use se houver falhas no jogo.":
+                mode==Ps2Mode.LIGHT?"Saída até 640 × 480. Recomendado para o Moto G34.":
+                "Saída até 480 × 360. Pode alterar o ritmo e os efeitos. Se falhar, volte para Leve.");
+    }
+    private void profiles(){
+        LinearLayout bar=row();
+        for(Ps2Mode p:Ps2Mode.values()){
+            Button b=btn(p.label,()->chooseMode(p));
+            modes[p.ordinal()]=b;
+            b.setOnFocusChangeListener((v,focus)->{
+                if(v.getBackground() instanceof GradientDrawable)
+                    ((GradientDrawable)v.getBackground()).setStroke(dp(focus?2:1),focus?0xffffffff:0xff386282);
+            });
+            add(bar,b,41);
+        }
+        explanation=label("",12,0xffc3d8f1);
+        explanation.setSingleLine(false);explanation.setMaxLines(3);explanation.setPadding(dp(4),dp(5),dp(4),dp(4));
+        body.addView(explanation);showMode(mode(h,e));
+        LinearLayout tools=row();
+        if(h.getPackageManager().hasSystemFeature(android.content.pm.PackageManager.FEATURE_VULKAN_HARDWARE_VERSION,0x00400000)){
+            CheckBox vk=new CheckBox(h);vk.setText("Usar Vulkan");vk.setChecked(vulkan(h,e));
+            vk.setOnCheckedChangeListener((v,b)->h.prefs.edit().putBoolean("vk."+e.id,b).apply());add(tools,vk,40);
+        }
+        CheckBox meter=new CheckBox(h);meter.setText("Mostrar desempenho");meter.setTextSize(13);
+        meter.setChecked(h.prefs.getBoolean("meter."+e.id,true));
+        meter.setOnCheckedChangeListener((v,b)->h.prefs.edit().putBoolean("meter."+e.id,b).apply());add(tools,meter,40);
+        LinearLayout play=row();
+        add(play,btn("Jogar solo",()->play(false)),46);add(play,launch,46);
+    }
     void main(){
         if(launch.getParent() instanceof ViewGroup)((ViewGroup)launch.getParent()).removeView(launch);
-        body.removeAllViews();edit=selected=-1;title("Dois jogadores   •   "+e.title);
+        body.removeAllViews();edit=selected=-1;boolean tune=performance(h,e);
+        title(tune?"Tenkaichi 3    •    Desempenho":"Dois jogadores   •   "+e.title);
         if(psp(e)&&!PairBuild.PSP&&h.getPackageName().endsWith(".bt3"))info("Este piloto é para PS2. PSP disponível em modo solo.");
         else if(ps2(e)&&!PairBuild.PS2)info("Esta compilação não possui a segunda porta de PS2. Use o piloto com suporte a dois controles.");
-        else if(ps2(e)&&Tenkaichi.named(e.title)){
-            info("No jogo, abra Duel → 1P VS 2P → Single Battle. Cada jogador usa seu próprio controle.");
-            if(h.getPackageManager().hasSystemFeature(android.content.pm.PackageManager.FEATURE_VULKAN_HARDWARE_VERSION,0x00400000)){
-                CheckBox vk=new CheckBox(h);vk.setText("Usar Vulkan");vk.setChecked(h.prefs.getBoolean("vk."+e.id,true));
-                vk.setOnCheckedChangeListener((v,b)->h.prefs.edit().putBoolean("vk."+e.id,b).apply());body.addView(vk);
-            }
+        else if(tune){
+            profiles();
+            info("Para jogar em dupla, conecte os controles e escolha Duel → 1P VS 2P → Single Battle.");
         }else info(psp(e)?"PSP experimental  ·  Abra Network Battle nas duas telas. Crie uma sala em J1 e entre com J2. Use a mesma versão nos dois lados.":"PS2  ·  Selecione o modo para dois jogadores dentro do jogo.");
         for(int i=0;i<2;i++){
             int p=i;LinearLayout l=row();names[p]=label("",14,0xff91eaff);l.addView(names[p],new LinearLayout.LayoutParams(0,dp(43),1));
@@ -95,7 +151,7 @@ final class PairMenu {
         }
         LinearLayout line=row();
         add(line,btn("Trocar lados",()->{pads.seats.swap();update();}),44);
-        add(line,btn("Jogar solo",()->play(false)),44);add(line,launch,44);
+        if(!tune){add(line,btn("Jogar solo",()->play(false)),44);add(line,launch,44);}
         CheckBox badge=new CheckBox(h);badge.setText("Mostrar selo 2P na biblioteca");badge.setTextSize(13);
         badge.setChecked(!badge(h,e).isEmpty());badge.setOnCheckedChangeListener((v,b)->{h.prefs.edit().putBoolean("duo."+e.id,b).apply();h.render();});
         body.addView(badge);

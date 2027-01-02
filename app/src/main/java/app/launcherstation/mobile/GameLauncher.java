@@ -85,7 +85,9 @@ final class GameLauncher {
                             if(PairMenu.ps2(item)){
                                 PadPair pads=pair!=null?pair:new PadPair(a,null,()->{});
                                 pads.load(a.prefs);pads.put(target);target.putExtra("solo",pair==null);
-                                target.putExtra("vk",Tenkaichi.named(item.title)&&a.prefs.getBoolean("vk."+item.id,true));
+                                target.putExtra("vk",PairMenu.vulkan(a,item));
+                                target.putExtra("speed",PairMenu.mode(a,item).ordinal());
+                                target.putExtra("meter",PairMenu.performance(a,item)&&a.prefs.getBoolean("meter."+item.id,true));
                             }
                         }
                         state.prepared(id);dispatch(id);
