@@ -13,6 +13,8 @@
     <application android:label="${stationLabel}" android:icon="@drawable/station"
         android:theme="@style/Station" android:allowBackup="false" android:enableOnBackInvokedCallback="true"
         android:usesCleartextTraffic="false" android:supportsRtl="true">
+        <provider android:name=".DiscProvider" android:exported="false" android:grantUriPermissions="false"
+            android:authorities="${applicationId}.station.disc" android:process=":ps2" />
         <service android:name="app.launcherstation.mobile.ArchiveReader" android:exported="false" android:isolatedProcess="true" android:process=":unpack" />
         <activity android:name=".MainActivity" android:exported="true" android:launchMode="singleTop"
             android:screenOrientation="sensorLandscape">

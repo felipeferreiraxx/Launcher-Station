@@ -56,7 +56,7 @@ final class GameLauncher {
         }
         boolean vk=!previous&&a.getPackageManager().hasSystemFeature(
             android.content.pm.PackageManager.FEATURE_VULKAN_HARDWARE_VERSION,0x00400000);
-        String note=reason+" Próximo início em Estável com "+(vk?"Vulkan":"OpenGL")+". Seu jogo continua instalado.";
+        String note=reason+" Próximo início em Estável com "+(vk?"Vulkan":"OpenGL")+(key.startsWith(StationCatalog.PARTS)?". Abra por partes de novo no catálogo.":". Seu jogo continua instalado.");
         a.prefs.edit().putInt("speed."+key,Ps2Mode.COMPAT.ordinal()).putBoolean("vk."+key,vk)
             .putString("ps2.issue."+key,note).apply();
         a.notifyLocal(note);a.window.postDelayed(()->{if(foreground()&&!a.access.limited()&&a.userScreen==null)a.tip(note);},550);
@@ -65,7 +65,10 @@ final class GameLauncher {
     boolean busy(){return state.busy();}
     private boolean foreground(){return resumed&&!a.isFinishing()&&!a.isDestroyed()&&a.hasWindowFocus();}
     void start(MainActivity.Entry item){start(item,null);}
-    void start(MainActivity.Entry item,PadPair pair){
+    void start(MainActivity.Entry item,PadPair pair){start(item,pair,null);}
+    void start(MainActivity.Entry item,PadPair pair,StationCatalog.Item remote){
+        if(remote!=null&&(!a.room.catalog.playable(remote)||item==null||!item.id.equals(StationCatalog.PARTS+remote.id)))return;
+        int profile=a.players.storage();
         if(a.hub!=null||item==null||busy()||!foreground()||a.panel!=null||a.userScreen!=null||a.switching)return;
         if(PspDisc.isDisc(item.id)&&a.psp.offerCopy(android.net.Uri.parse(a.prefs.getString("doc."+item.id,""))))return;
         int duration=LaunchState.duration(a.option(GAME_INTRO),a.option(REDUCE)==1,ValueAnimator.areAnimatorsEnabled());
@@ -111,7 +114,10 @@ final class GameLauncher {
             },10000);
             a.worker.execute(()->{
                 try{
-                    Intent launch=a.imports.intentFor(item,read);
+                    Intent launch=remote==null?a.imports.intentFor(item,read):new Intent(a,Ps2Player.class)
+                        .putExtra("game","station:parts").putExtra("discKey",item.id)
+                        .putExtra("partOwner",profile).putExtra("partId",remote.id)
+                        .putExtra("partSha",remote.sha).putExtra("partSize",remote.size);
                     a.runOnUiThread(()->{
                         if(!state.owns(id)||!state.waiting())return;
                         if(pair!=null&&PairMenu.psp(item)){
@@ -167,7 +173,9 @@ final class GameLauncher {
             return;
         }
         if(PairMenu.ps2(game))a.room.catalog.gameplay(true);
-        a.selected=game.id;a.prefs.edit().putString("last",game.id).apply();
+        if(!game.id.startsWith(StationCatalog.PARTS)){
+            a.selected=game.id;a.prefs.edit().putString("last",game.id).apply();
+        }
         // Some external activities do not pause their caller in multi-window mode.
         timer.postDelayed(()->{if(state.owns(id)&&resumed)clear();},3000);
     }

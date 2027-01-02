@@ -4,20 +4,20 @@ android {
     namespace 'app.launcherstation.mobile'
     compileSdk 36
     defaultConfig {
-        manifestPlaceholders = [stationLabel:'Station 3.0.11']
+        manifestPlaceholders = [stationLabel:'Station 3.0.12']
         applicationId(project.hasProperty('bt3Pilot') ? 'app.launcherstation.mobile.station.bt3' : project.hasProperty('pilot3') ? 'app.launcherstation.mobile.station.single' : 'app.launcherstation.mobile')
         minSdk 26
         targetSdk 36
-        versionCode(project.hasProperty('stationPreviousTest') ? 40 : 41)
+        versionCode 42
         testInstrumentationRunner 'app.launcherstation.mobile.StationLab'
         resValue 'string', 'station_catalog_origin', providers.gradleProperty('stationOrigin').getOrElse(project.hasProperty('pilot3') ? 'https://16.59.246.64' : '')
         resValue 'string', 'station_media_origin', providers.gradleProperty('stationMedia').getOrElse('')
-        versionName(project.hasProperty('pilot3') ? (project.hasProperty('stationPreviousTest') ? '3.0.11-upgrade-test' : '3.0.11') : '3.0.11-dev')
+        versionName(project.hasProperty('pilot3') ? '3.0.12' : '3.0.12-dev')
     }
     // Only the external signer signs a release. Gradle must never choose a disposable debug key.
     if (project.hasProperty('pilot3')) {
         if(project.hasProperty('bt3Pilot')){
-            defaultConfig.manifestPlaceholders = [stationLabel:'Station 3.0.11 • BT3']
+            defaultConfig.manifestPlaceholders = [stationLabel:'Station 3.0.12 • BT3']
         }
         buildTypes.release.signingConfig = null
     }

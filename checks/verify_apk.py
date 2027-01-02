@@ -20,13 +20,14 @@ def inspect(apk,pilot=False,bt3=False):
     expect(f"package: name='{app_id}'" in badging,"identificador mudou")
     if pilot:
         expect("application-debuggable" not in badging,"piloto depurável")
-        expect(("application-label:'Station 3.0.11 • BT3'" if bt3 else "application-label:'Station 3.0.11'") in badging,"nome do piloto incorreto")
+        label="3.0.11" if "versionCode='41'" in badging else "3.0.12"
+        expect((f"application-label:'Station {label} • BT3'" if bt3 else f"application-label:'Station {label}'") in badging,"nome do piloto incorreto")
     expect("launchable-activity: name='app.launcherstation.mobile.MainActivity'" in badging,"sem atividade principal")
     expect("minSdkVersion:'26'" in badging or "sdkVersion:'26'" in badging,"Android mínimo incorreto")
     expect("targetSdkVersion:'36'" in badging,"SDK alvo incorreto")
     permissions=[line for line in run('aapt2','dump','permissions',apk).splitlines() if 'uses-permission' in line]
     expected=[] if "versionCode='9'" in badging or "versionCode='8'" in badging or "versionCode='7'" in badging else ["uses-permission: name='android.permission.INTERNET'"]
-    if "versionCode='40'" in badging or "versionCode='41'" in badging:
+    if "versionCode='40'" in badging or "versionCode='41'" in badging or "versionCode='42'" in badging:
         expected += ["uses-permission: name='android.permission."+p+"'" for p in ["FOREGROUND_SERVICE","FOREGROUND_SERVICE_DATA_SYNC","WAKE_LOCK","POST_NOTIFICATIONS"]]
     expect(sorted(permissions)==sorted(expected),"permissão inesperada "+str(permissions))
     return signer,int(re.search("versionCode='([0-9]+)'",badging).group(1))
@@ -44,7 +45,7 @@ def main():
         expect(signer==old and code>previous,"certificado diferente ou versão não crescente")
         print('Mesmo certificado, código de versão',previous,'→',code)
     if args.pilot:
-        expect(code==41,'versão do piloto incorreta')
+        expect(code==42,'versão do piloto incorreta')
         expect(signer=='e64fee08b7f7acbad827e18c596efeb2aadb2bf1ea41893e53fca1ab1bf057a7','o certificado permanente da Station mudou')
     print('Certificado SHA-256',signer)
     with zipfile.ZipFile(args.apk) as pkg:
@@ -89,6 +90,9 @@ def main():
         for name in banned:
             expect('drawable/'+name not in table and not any(f.endswith('/'+name+'.webp') for f in files),'arte descontinuada '+name)
         dex=b''.join(pkg.read(f) for f in files if re.fullmatch(r'classes[0-9]*\.dex',f))
+        if code>=42:
+            expect(b'DiscProvider;' in dex and b'PieceReader;' in dex and b'NetworkDisc;' in dex,'Leitor por partes ausente')
+            expect(b'127.0.0.1:9831' not in dex,'Servidor do laboratório na distribuição')
         if code>=40:
             for clazz in (b'CatalogDownloads',b'StationDownloadService',b'BoxArt',b'GameCover'):
                 expect(b'Lapp/launcherstation/mobile/'+clazz+b';' in dex,'componente ausente '+str(clazz))

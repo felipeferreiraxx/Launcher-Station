@@ -42,7 +42,26 @@ public final class Ps2Player extends Activity implements TextureView.SurfaceText
     private FrameLayout frame;
     private StationPad pad;
     private AthenaSurface compatibility;
+    private volatile NetworkDisc network;
+    private TextView networkInfo;
+    private boolean networkFailed;
+    private final Runnable networkMeter=new Runnable(){
+        @Override public void run(){
+            if(dead||isFinishing())return;
+            NetworkDisc n=network;
+            if(n!=null&&networkInfo!=null)networkInfo.setText(n.stats());
+            frame.postDelayed(this,450);
+        }
+    };
+    void networkError(){
+        if(networkFailed||dead||isFinishing()||isDestroyed())return;
+        networkFailed=true;
+        new android.app.AlertDialog.Builder(this).setTitle("Não foi possível ler o jogo por partes")
+            .setMessage("Confira sua internet e a disponibilidade da edição no catálogo. A Station interrompeu a leitura sem iniciar um download completo.")
+            .setPositiveButton("Voltar à Station",(d,i)->exitStalled()).setOnCancelListener(d->exitStalled()).show();
+    }
     private void failure(){
+        if(network!=null||"station:parts".equals(getIntent().getStringExtra("game"))){networkError();return;}
         if(isFinishing()||isDestroyed())return;
         new android.app.AlertDialog.Builder(this).setTitle("Station • Jogo indisponível")
             .setMessage("Não foi possível iniciar este disco. Verifique se a imagem está completa e se corresponde à versão do catálogo.")
@@ -106,6 +125,10 @@ public final class Ps2Player extends Activity implements TextureView.SurfaceText
             android.content.pm.PackageManager.FEATURE_VULKAN_HARDWARE_VERSION,0x00400000);
         String game=getIntent().getStringExtra("game");
         if(game==null){finish();return;}
+        if("station:parts".equals(game)){
+            status.setText("Conectando ao jogo…");
+            networkInfo=status;frame.post(networkMeter);
+        }
         loader.execute(()->{
             try{
                 if(DiscCatalog.RACING.id.equals(getIntent().getStringExtra("discKey"))){
@@ -133,7 +156,13 @@ public final class Ps2Player extends Activity implements TextureView.SurfaceText
                     });
                 }
                 configure(mode,vk);
-                if(game.startsWith("content://"))NativeInterop.bootDiskImage(game);
+                if("station:parts".equals(game)){
+                    NetworkDisc session=new NetworkDisc(this);network=session;
+                    if(dead||isFinishing()){session.close();return;}
+                    String uri=session.prepare();
+                    if(dead||isFinishing()){session.close();return;}
+                    NativeInterop.bootDiskImage(uri);
+                }else if(game.startsWith("content://"))NativeInterop.bootDiskImage(game);
                 else{
                     File f=new File(game);
                     if(!f.getCanonicalPath().startsWith(getNoBackupFilesDir().getCanonicalPath()+"/psp-")||
@@ -193,6 +222,13 @@ public final class Ps2Player extends Activity implements TextureView.SurfaceText
             meter.setText(mode.label+" · "+(vk?"Vulkan":"OpenGL"));
             frame.addView(meter,new FrameLayout.LayoutParams(-2,-2,Gravity.TOP|Gravity.CENTER_HORIZONTAL));
         }
+        if(network!=null){
+            networkInfo=new TextView(this);
+            networkInfo.setTextSize(11);networkInfo.setTextColor(0xffb2edff);
+            networkInfo.setPadding(12,5,12,5);networkInfo.setBackgroundColor(0x99080e1c);
+            networkInfo.setText(network.stats());
+            frame.addView(networkInfo,new FrameLayout.LayoutParams(-2,-2,Gravity.BOTTOM|Gravity.CENTER_HORIZONTAL));
+        }
         ready=true;sync();
     }
     @Override public void onWindowFocusChanged(boolean focus){
@@ -201,7 +237,8 @@ public final class Ps2Player extends Activity implements TextureView.SurfaceText
         else reset();
     }
     @Override protected void onDestroy(){
-        dead=true;pair.stop();frame.removeCallbacks(sample);
+        dead=true;pair.stop();frame.removeCallbacks(sample);frame.removeCallbacks(networkMeter);
+        NetworkDisc n=network;if(n!=null)n.close();
         loader.execute(()->{closeEngine();closed=true;});
         super.onDestroy();
     }
@@ -289,7 +326,8 @@ public final class Ps2Player extends Activity implements TextureView.SurfaceText
                 }
                 sampleAt=now;priorFrames=frames;
             }
-            if(now-aliveAt>=15000&&!stalled&&hasWindowFocus()){
+            if(network!=null&&network.waiting())aliveAt=now;
+            if(now-aliveAt>=15000&&!stalled&&!networkFailed&&hasWindowFocus()){
                 stalled=true;
                 new android.app.AlertDialog.Builder(Ps2Player.this)
                   .setTitle("O PS2 parou de responder")

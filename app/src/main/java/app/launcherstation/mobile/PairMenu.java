@@ -11,7 +11,7 @@ final class PairMenu {
     static boolean psp(MainActivity.Entry e){return e.component==null&&PspDisc.isDisc(e.id);}
     static boolean ps2(MainActivity.Entry e){return e.component==null&&e.id.startsWith("@file.ps2.")&&!DiscCatalog.RACING.id.equals(e.id);}
     static boolean performance(MainActivity h,MainActivity.Entry e){
-        return PairBuild.PS2&&ps2(e)&&(Tenkaichi.fromId(e.id)!=null||Tenkaichi.named(e.title)||h.prefs.getBoolean("bt3."+e.id,false));
+        return PairBuild.PS2&&ps2(e)&&(e.id.startsWith(StationCatalog.PARTS)||Tenkaichi.fromId(e.id)!=null||Tenkaichi.named(e.title)||h.prefs.getBoolean("bt3."+e.id,false));
     }
     static Ps2Mode mode(MainActivity h,MainActivity.Entry e){
         return performance(h,e)?Ps2Mode.resolve(h.prefs.getInt("speed."+e.id,Ps2Mode.forModel(android.os.Build.MODEL).ordinal())):Ps2Mode.ORIGINAL;
@@ -54,8 +54,10 @@ final class PairMenu {
     }
     LinearLayout row(){LinearLayout l=new LinearLayout(h);body.addView(l,MATCH_PARENT,WRAP_CONTENT);return l;}
     void info(String s){TextView t=label(s,13,0xffbfd4ec);t.setSingleLine(false);t.setMaxLines(4);t.setPadding(0,dp(4),0,dp(5));body.addView(t);}
-    PairMenu(MainActivity host,MainActivity.Entry entry){
-        h=host;e=entry;
+    private final StationCatalog.Item remote;
+    PairMenu(MainActivity host,MainActivity.Entry entry){this(host,entry,null);}
+    PairMenu(MainActivity host,MainActivity.Entry entry,StationCatalog.Item online){
+        h=host;e=entry;remote=online;
         pads=new PadPair(h,null,this::update);pads.load(h.prefs);
         dialog=new Dialog(h,android.R.style.Theme_Material_Dialog_NoActionBar){
             @Override public boolean dispatchKeyEvent(KeyEvent k){
@@ -139,7 +141,7 @@ final class PairMenu {
     void main(){
         if(launch.getParent() instanceof ViewGroup)((ViewGroup)launch.getParent()).removeView(launch);
         body.removeAllViews();edit=selected=-1;boolean tune=performance(h,e);
-        title(tune?"Tenkaichi 3    •    Desempenho":"Dois jogadores   •   "+e.title);
+        title(remote!=null?"Jogar por partes    •    Desempenho":tune?"Tenkaichi 3    •    Desempenho":"Dois jogadores   •   "+e.title);
         if(psp(e)&&!PairBuild.PSP&&h.getPackageName().endsWith(".bt3"))info("Este piloto é para PS2. PSP disponível em modo solo.");
         else if(ps2(e)&&!PairBuild.PS2)info("Esta compilação não possui a segunda porta de PS2. Use o piloto com suporte a dois controles.");
         else if(tune){
@@ -186,7 +188,11 @@ final class PairMenu {
     void play(boolean pair){
         if(pair&&(!pads.seats.ready()||!enabled()))return;
         dialog.dismiss();h.window.postDelayed(()->{
-            if(h.hasWindowFocus()&&!h.isFinishing()&&h.byId(e.id)!=null&&!h.access.restrict(e))h.launcher.start(e,pair?pads:null);
+            if(!h.hasWindowFocus()||h.isFinishing()||h.access.restrict(e))return;
+            if(remote!=null){
+                if(!h.room.catalog.playable(remote)){h.tip("O catálogo mudou. Selecione o jogo outra vez.");return;}
+                h.launcher.start(e,pair?pads:null,remote);
+            }else if(h.byId(e.id)!=null)h.launcher.start(e,pair?pads:null);
         },180);
     }
 }

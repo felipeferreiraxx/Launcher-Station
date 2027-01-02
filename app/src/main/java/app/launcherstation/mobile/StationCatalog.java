@@ -188,8 +188,28 @@ final class StationCatalog {
             });
         });
     }
+    static final String PARTS="@file.ps2.remote.";
+    private boolean eligible(Item t){
+        return PairBuild.PS2&&"PS2".equals(t.platform)&&"iso".equals(t.kind)&&
+            (t.size==Tenkaichi.USA.size||t.size==Tenkaichi.PAL.size);
+    }
+    boolean playable(Item t){
+        return t!=null&&current()&&allowed()&&!offline&&eligible(t)&&t.same(byKey.get(t.key))&&
+            !installed(t)&&!t.same(jobs.active)&&!queued(t);
+    }
+    private void parts(Item t){
+        if(!playable(t)){fetch(true);a.tip("Atualize o catálogo e confira sua conexão.");return;}
+        new android.app.AlertDialog.Builder(a).setTitle("Jogar por partes")
+            .setMessage("A Station lê a ISO da internet enquanto você joga. Pode haver pausas. Use Wi-Fi se quiser evitar dados móveis.\n\nA cada 256 MiB de jogo, pedimos confirmação. Até 512 MiB de trechos recentes ficam no celular. Este modo não instala o jogo inteiro.")
+            .setNegativeButton("Voltar",null)
+            .setPositiveButton("Continuar",(d,i)->a.window.postDelayed(()->{
+                if(!playable(t)){a.tip("O jogo ficou indisponível. Confira a conexão.");return;}
+                if(a.hub!=null)a.closeCentral();
+                new PairMenu(a,new MainActivity.Entry(PARTS+t.id,t.title,null),t).show();
+            },180)).show();
+    }
     String action(Item t){
-        return installed(t)?"Jogar":t.same(jobs.active)?jobs.busy?"Baixando":"Retomar":queued(t)?"Na fila":jobs.active==null?"Baixar":"Adicionar à fila";
+        return installed(t)?"Jogar":t.same(jobs.active)?jobs.busy?"Baixando":"Retomar":queued(t)?"Na fila":eligible(t)?"Jogar ou baixar":jobs.active==null?"Baixar":"Adicionar à fila";
     }
     private boolean queued(Item t){for(Item q:jobs.queue)if(t.same(q))return true;return false;}
     private void start(Item item){
@@ -224,6 +244,19 @@ final class StationCatalog {
         if(installed(t)){
             MainActivity.Entry e=a.byId(t.key);
             if(e!=null){if(a.hub!=null)a.closeCentral();a.launch(e);}else a.scan();
+            return;
+        }
+        if(!confirmed&&eligible(t)&&!t.same(jobs.active)&&!queued(t)){
+            boolean old=hasOldStation();
+            String[] labels={"Jogar por partes · usa internet","Baixar jogo inteiro · "+((t.size+1048575)/1048576)+" MiB",
+                "Importar ISO do celular","Abrir na 3.0.9 · usa o motor antigo"};
+            int[] icons={R.drawable.ic_play,R.drawable.ic_download,R.drawable.ic_library,R.drawable.ic_arrow};
+            new ConsoleMenu(a).options(t.title,Arrays.copyOf(labels,old?4:3),Arrays.copyOf(icons,old?4:3),choice->{
+                if(choice==0)parts(t);
+                else if(choice==1)select(t,true);
+                else if(choice==2)a.imports.importBt3();
+                else if(choice==3&&old)openOldStation();
+            });
             return;
         }
         if(!confirmed&&!t.same(jobs.active)&&!queued(t)&&"PS2".equals(t.platform)
