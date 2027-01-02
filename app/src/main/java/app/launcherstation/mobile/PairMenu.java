@@ -14,7 +14,8 @@ final class PairMenu {
         return PairBuild.PS2&&ps2(e)&&(e.id.startsWith(StationCatalog.PARTS)||Tenkaichi.fromId(e.id)!=null||Tenkaichi.named(e.title)||h.prefs.getBoolean("bt3."+e.id,false));
     }
     static Ps2Mode mode(MainActivity h,MainActivity.Entry e){
-        return performance(h,e)?Ps2Mode.resolve(h.prefs.getInt("speed."+e.id,Ps2Mode.forModel(android.os.Build.MODEL).ordinal())):Ps2Mode.ORIGINAL;
+        Ps2Mode initial=e.id.startsWith(StationCatalog.PARTS)?Ps2Mode.COMPAT:Ps2Mode.forModel(android.os.Build.MODEL);
+        return performance(h,e)?Ps2Mode.resolve(h.prefs.getInt("speed."+e.id,initial.ordinal())):Ps2Mode.ORIGINAL;
     }
     static boolean vulkan(MainActivity h,MainActivity.Entry e){
         return (performance(h,e)||Tenkaichi.named(e.title)) && h.prefs.getBoolean("vk."+e.id,true)

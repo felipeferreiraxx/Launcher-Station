@@ -26,14 +26,44 @@ sudo apt-get update -qq
 sudo apt-get install -y --no-install-recommends xorriso
 python3 checks/probe309.py
 # This is a synthetic ISO9660 filesystem and a timing loop with no game code or media.
+export STREAM_API="${1:-34}"
 python3 - <<'PY'
+import os,struct
 from pathlib import Path
 b=Path("app/src/androidTest/assets/lab309.iso").read_bytes()
 assert b.count(b"STTN_309.00")>=2
 b=b.replace(b"STTN_309.00",b"SLUS_216.78")
+data=None
+if os.environ["STREAM_API"]=="35":
+    # Make the real emulator's loader seek beyond 2 GiB for the test ELF.
+    b=bytearray(b)
+    sec=2048
+    def u32(pos):return struct.unpack_from("<I",b,pos)[0]
+    def dual(pos,x):b[pos:pos+8]=struct.pack("<I",x)+struct.pack(">I",x)
+    root=16*sec+156
+    at=u32(root+2)*sec
+    end=at+u32(root+10)
+    while at<end:
+        n=b[at]
+        if n==0:at=(at//sec+1)*sec;continue
+        if b[at+33:at+33+b[at+32]].rstrip(b";1")==b"SLUS_216.78":
+            old=u32(at+2)*sec
+            size=u32(at+10)
+            data=b[old:old+size]
+            assert data.startswith(b"\x7fELF")
+            b[old:old+size]=b'\0'*size
+            dest=2148532224
+            dual(at+2,dest//sec)
+            dual(16*sec+80,3020816384//sec)
+            break
+        at+=n
+    assert data
 with Path("lab312.iso").open("wb") as f:
     f.write(b)
     f.truncate(3020816384)
+    if data:
+        f.seek(dest)
+        f.write(data)
 PY
 gradle --max-workers=2 -PstationOrigin=https://catalog.invalid :app:assembleDebug
 python3 -u checks/parts/server.py > "$RUNNER_TEMP/requests" 2>&1 &

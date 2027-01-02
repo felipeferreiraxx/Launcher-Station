@@ -93,6 +93,8 @@ try:
         if not attempt:
             count=len(network())
             assert 1<=count<=24
+            if os.environ['STREAM_API']=='35':
+                assert any(int(l.split()[1])>2147483648 for l in network())
             print('STATION_312_RECOVERY_OK reads',count,flush=True)
         else:
             assert len(network())==count,(network(),count)
