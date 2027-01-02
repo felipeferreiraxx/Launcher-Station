@@ -6,7 +6,7 @@ on:
 permissions: {}
 jobs:
   conferir:
-    if: github.repository == 'felipeferreiraxx/Launcher-Station' && github.event.before == '4dd569e1e88bb46e55e80c20c134536749b17a41' && github.run_attempt == 1
+    if: github.repository == 'felipeferreiraxx/Launcher-Station' && github.event.before == '094fd56e18f60eb41aade0b10e70656dddf272fa' && github.run_attempt == 1
     runs-on: ubuntu-24.04
     timeout-minutes: 6
     permissions:
@@ -35,20 +35,20 @@ jobs:
             i=$((i+1))
           done
           ffmpeg -nostdin -v error -framerate 1 -start_number 0 -i shot%d.png -vf "tile=3x4:padding=4:margin=4:color=0x091629" -frames:v 1 -q:v 2 "$FILE"
-          for q in 5 8 12 16; do
-            ffmpeg -nostdin -y -v error -i "$FILE" -vf 'scale=810:-2' -frames:v 1 -q:v "$q" small.jpg
-            if (( $(stat -c %s small.jpg) < 41000 ));then break;fi
+          echo '22e216ae2398ebbfdb5c38afa05b893b4728510a97f9541a963fcbead95ee42d  Station-3.0.12-Combate.jpg' | sha256sum -c -
+          for q in 6 10 15 24 30; do
+            ffmpeg -nostdin -y -v error -i "$FILE" -vf 'scale=690:-2' -frames:v 1 -q:v "$q" small.jpg
+            if (( $(stat -c %s small.jpg) < 42000 ));then break;fi
           done
           echo "STATION_FILM_MARKERS $(stat -c %s "$FILE") $(stat -c %s small.jpg)"
-      - name: Anexar imagem somente à publicação temporária já aprovada
+      - name: Validar a imagem publicada e redimensionar a prévia temporária
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
           target="repos/$GITHUB_REPOSITORY/releases/$STAGE"
           gh api "$target" > release.json
-          jq -e --arg sha "$SRC" --arg tag "$TAG" --arg digest "sha256:$SHA" '.prerelease and .target_commitish==$sha and .tag_name==$tag and (.assets|length)==1 and .assets[0].digest==$digest and (now - (.published_at|fromdateiso8601) < 3260)' release.json
-          gh release upload "$TAG" "$FILE" --repo "$GITHUB_REPOSITORY"
+          jq -e --arg sha "$SRC" --arg tag "$TAG" --arg digest "sha256:$SHA" '.prerelease and .target_commitish==$sha and .tag_name==$tag and (.assets|length)==2 and any(.assets[]; .digest==$digest) and (now - (.published_at|fromdateiso8601) < 3260)' release.json
           dest="https://github.com/$GITHUB_REPOSITORY/releases/download/$TAG/$FILE"
           curl -q --proto '=https' --proto-redir '=https' --max-time 30 --retry 2 -fsSL "$dest" -o check.jpg
           cmp "$FILE" check.jpg
