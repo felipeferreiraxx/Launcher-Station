@@ -1,5 +1,7 @@
 # Critérios para liberação
 
+Na [3.0.12](PARTES-312.md), validar uma luta real no Moto G34, quedas prolongadas na rede móvel, latência de vídeos e carregamentos e dois controles no mesmo aparelho. Conferir com a edição do usuário o uso de dados por partida e a retomada. Confirmar com ele antes de qualquer mudança no servidor.
+
 Para a [3.0.11](ASSINATURA-311.md), preserve a chave e o perfil do Windows. Antes de mudar de PC, validar recuperação privada. Homologar a próxima atualização com a 3.0.11 real, jogos, cartões de memória e perfis com permissão. A 3.0.9 precisa continuar instalada para usar os arquivos privados dela. Ainda falta testar a luta em aparelho físico.
 
 Para a [3.0.10](DOWNLOADS-310.md), confirmar uma luta real no Moto G34 com a edição autorizada do usuário, medir taxa de transferência na rede do aparelho e verificar notificações durante bloqueio prolongado com economia de bateria e os dois controles. A partir da 3.0.11, o canal de teste tem assinatura persistente. A 3.0.9 não permite exportar o jogo privado.

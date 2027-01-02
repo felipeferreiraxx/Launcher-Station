@@ -1,5 +1,7 @@
 # Validação do cliente
 
+O [laboratório da 3.0.12](PARTES-312.md) separa a simulação do leitor, as respostas HTTP de produção sem baixar mídia, a execução do PS2 em Android 14 e 15 com disco de teste e a instalação sobre a versão anterior.
+
 O [teste de transferência entre a 3.0.9 e a 3.0.11](checks/migration/README.md) separa a recusa no Android convencional da cópia sintética no emulador com acesso administrativo.
 
 Na [Station 3.0.11](ASSINATURA-311.md), verifique a impressão digital do certificado e o aumento de versão. A prova em Android 14 usa instalação sobre uma compilação de laboratório, modo avião, biblioteca sintética, arquivo esparso e duas aberturas. É independente da verificação de coexistência com a 3.0.9.

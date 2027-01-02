@@ -1,8 +1,10 @@
 # Station • continuação
 
+A versão de teste atual é a [Station 3.0.12](PARTES-312.md), na branch `codex/station-312-por-partes`. Preserve a identidade e a chave da 3.0.11. O modo por partes é opcional. A biblioteca da 3.0.9 permanece isolada.
+
 O teste de recuperação está em [Cópia local da 3.0.9](checks/migration/README.md). A pasta privada antiga exige acesso pré-existente do proprietário. Não orientar desbloqueio nem remoção da versão original.
 
-A versão atual de teste é a [Station 3.0.11](ASSINATURA-311.md), na branch `codex/station-311-assinatura`. O APK da revisão `2ec1168` iniciou a linha de assinatura permanente. Mantenha `app.launcherstation.mobile.station.bt3`, o mesmo certificado e códigos de versão superiores a 41 nas próximas entregas. A 3.0.9 pode ser aberta sem outra transferência pelo atalho em Downloads. Os arquivos continuam nela.
+A primeira versão desta linha é a [Station 3.0.11](ASSINATURA-311.md), na branch `codex/station-311-assinatura`. O APK da revisão `2ec1168` iniciou a linha de assinatura permanente. Mantenha `app.launcherstation.mobile.station.bt3`, o mesmo certificado e códigos de versão superiores a 41 nas próximas entregas. A 3.0.9 pode ser aberta sem outra transferência pelo atalho em Downloads. Os arquivos continuam nela.
 
 A [Station 3.0.10](DOWNLOADS-310.md) fica em `codex/station-310-downloads`. Comece pelo documento para revisar a fila em segundo plano, as capas, a cópia local e a recuperação do motor de PS2. O piloto usa pacote separado da 3.0.9. Preserve as versões já instaladas.
 
