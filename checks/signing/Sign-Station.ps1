@@ -18,8 +18,8 @@ if ($actual -ne 'e64fee08b7f7acbad827e18c596efeb2aadb2bf1ea41893e53fca1ab1bf057a
 
 $req=[IO.File]::ReadAllText($RequestFile) | ConvertFrom-Json -AsHashtable
 if($req.repo -cne 'felipeferreiraxx/Launcher-Station' -or $req.run -cne $ExpectedRun -or $req.source -cne $ExpectedSource -or
-    $req.package -cne 'app.launcherstation.mobile.station.bt3' -or $req.fp -cne $actual -or $req.items.Count -ne 2 -or
-    $req.items[0].version -ne 40 -or $req.items[1].version -ne 41 -or $req.items[0].sha256 -eq $req.items[1].sha256){
+    $req.package -cne 'app.launcherstation.mobile.station.bt3' -or $req.fp -cne $actual -or $req.items.Count -ne 1 -or
+    $req.items[0].version -ne 42){
     throw 'Pedido diferente do esperado'
 }
 function Assert-StationField([byte[]]$Bytes,[int]$At,[int]$Value) {
@@ -41,7 +41,6 @@ foreach($item in $req.items){
     # Empty fourth field from the Android build-tools 35.0.0 V2 signer.
     Assert-StationField $d (60+$pub.Length) 0
 }
-if ($req.items[0].data -ceq $req.items[1].data) { throw 'Versões não podem ser idênticas' }
 $private = [System.Security.Cryptography.ProtectedData]::Unprotect([IO.File]::ReadAllBytes((Join-Path $vault 'station-v1.key.dpapi')),$null,[System.Security.Cryptography.DataProtectionScope]::CurrentUser)
 $rsa = [System.Security.Cryptography.RSA]::Create()
 $sha = [System.Security.Cryptography.HashAlgorithmName]::SHA256
@@ -59,7 +58,7 @@ try {
         if(!$verifier.VerifyData($d,$sig,$sha,$padding)){throw 'Assinatura não conferiu'}
         [ordered]@{version=$item.version;sha256=$item.sha256;signature=[Convert]::ToBase64String($sig)}
     }
-    [ordered]@{repo=$req.repo;run=$req.run;source=$req.source;package=$req.package;fp=$req.fp;items=$items} | ConvertTo-Json -Depth 5 -Compress
+    [ordered]@{repo=$req.repo;run=$req.run;source=$req.source;package=$req.package;fp=$req.fp;items=@($items)} | ConvertTo-Json -Depth 5 -Compress
 } finally {
     $rsa.Dispose()
     $verifier.Dispose()

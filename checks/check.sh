@@ -3,6 +3,8 @@ set -eu
 cd "$(dirname "$0")/.."
 out=$(mktemp -d)
 trap 'rm -rf "$out"' EXIT
+javac -d "$out" app/src/main/java/app/launcherstation/mobile/{PieceReader,RangeTransfer,TransferRules,CopyStream}.java checks/PieceReaderTest.java
+java -Xmx96m -cp "$out" app.launcherstation.mobile.PieceReaderTest "$out"
 javac -d "$out" app/src/main/java/app/launcherstation/mobile/{Seats,Ps2Ports,Ps2Disc,Tenkaichi}.java checks/{SeatsTest,TenkaichiTest}.java
 java -cp "$out" app.launcherstation.mobile.SeatsTest
 java -cp "$out" app.launcherstation.mobile.TenkaichiTest
