@@ -96,7 +96,12 @@ def main():
             expect('drawable/'+name not in table and not any(f.endswith('/'+name+'.webp') for f in files),'arte descontinuada '+name)
         dex=b''.join(pkg.read(f) for f in files if re.fullmatch(r'classes[0-9]*\.dex',f))
         if code>=44:
-            expect(b'station.fast' in dex and b'renderCounters' in dex and b'internalScale' in dex,'Perfil rápido indisponível')
+            expect(b'video314.speed.' in dex and b'renderCounters' in dex and b'internalScale' in dex,'Interface de renderização ausente')
+            if args.bt3:
+                expect(b'station.fast' in dex,'Perfil rápido indisponível no piloto')
+                for abi in ('arm64-v8a','x86_64'):
+                    so=pkg.read('lib/'+abi+'/libPlay.so')
+                    expect(b'NativeInterop_renderCounters' in so and b'NativeInterop_internalScale' in so and b'station.fast' in so,'motor de desempenho ausente '+abi)
         if code>=43:
             expect(b'DownloadIndex;' in dex and b'DownloadRecord;' in dex and b'.station-v1' in dex,'recuperação de jogos ausente')
         if code>=42:
