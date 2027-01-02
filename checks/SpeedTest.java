@@ -1,0 +1,129 @@
+package app.launcherstation.mobile;
+
+import java.io.*;
+import java.net.*;
+import java.nio.file.Files;
+import java.security.MessageDigest;
+import java.util.*;
+import java.util.concurrent.atomic.*;
+import java.util.concurrent.*;
+
+public class SpeedTest {
+    static int tests;
+    static void check(boolean v){if(!v)throw new AssertionError("case "+tests);tests++;}
+    private static final int W=128*1024;
+    static final class Watch implements CopyStream.Observer{
+        boolean pauseAfterFirst;
+        volatile boolean paused;
+        long last;
+        public boolean paused(){return paused;}
+        public void progress(long count){
+            check(count>last);last=count;if(pauseAfterFirst)paused=true;
+        }
+    }
+    static class Remote implements RangeTransfer.Origin {
+        final byte[] data;
+        int pattern;
+        final AtomicInteger readers=new AtomicInteger(),high=new AtomicInteger();
+        final CountDownLatch firstPair=new CountDownLatch(2);
+        Remote(byte[] d,int p){data=d;pattern=p;}
+        public HttpURLConnection open()throws IOException{
+            return new HttpURLConnection(new URL("https://example.invalid/test")){
+                int lo,hi,code;
+                boolean chunk;
+                public void connect(){}
+                public boolean usingProxy(){return false;}
+                public void disconnect(){}
+                public int getResponseCode(){
+                    String header=getRequestProperty("Range");
+                    hi=data.length-1;
+                    if(header==null)return code=200;
+                    String[] bits=header.substring(6).split("-");
+                    lo=Integer.parseInt(bits[0]);
+                    chunk=bits.length==2;
+                    if(chunk){
+                        hi=Integer.parseInt(bits[1]);
+                        if(pattern==1)return code=200;
+                    }
+                    return code=206;
+                }
+                public long getContentLengthLong(){return hi-lo+1;}
+                public String getHeaderField(String key){
+                    if(chunk&&pattern==2&&lo>=W)return "bytes 0-1/2";
+                    return "bytes "+lo+"-"+hi+"/"+data.length;
+                }
+                public InputStream getInputStream()throws IOException{
+                    int concurrent=readers.incrementAndGet();
+                    high.accumulateAndGet(concurrent,Math::max);
+                    try{
+                        if(chunk&&pattern==0){
+                            firstPair.countDown();
+                            if(!firstPair.await(1500,TimeUnit.MILLISECONDS))throw new IOException("no overlap");
+                            if(lo==0)Thread.sleep(18);
+                        }
+                    }catch(InterruptedException e){throw new InterruptedIOException();}
+                    finally{readers.decrementAndGet();}
+                    if(chunk&&pattern==3&&lo>=2*W)return new ByteArrayInputStream(new byte[5]);
+                    if(pattern==4)throw new javax.net.ssl.SSLException("reject");
+                    return new ByteArrayInputStream(data,lo,hi-lo+1);
+                }
+            };
+        }
+    }
+    public static void main(String[] args)throws Exception{
+        check(Ps2Mode.forModel("moto g34 5G")==Ps2Mode.LIGHT);
+        check(Ps2Mode.forModel("Moto G32")==Ps2Mode.ORIGINAL);
+        check(Ps2Mode.forModel(null)==Ps2Mode.ORIGINAL);
+        check(Ps2Mode.resolve(-1)==Ps2Mode.ORIGINAL);
+        check(Ps2Mode.LIGHT.width(1600,720)==640);
+        check(Ps2Mode.LOW.width(1600,720)==480);
+        check(Ps2Mode.ORIGINAL.width(1600,720)==960);
+        check(Ps2Mode.hz(124,2000)==62&&Ps2Mode.hz(-1,2)==0);
+        Random gen=new Random(21678);
+        for(int j=0;j<20000;j++){
+            int w=4+gen.nextInt(4000),h=4+gen.nextInt(4000);
+            for(Ps2Mode m:Ps2Mode.values()){
+                int width=m.width(w,h);
+                check(width<=w&&width%4==0&&width*3/4<=h&&width>0);
+            }
+            long total=3020816384L+gen.nextInt(1000000000);
+            long start=Math.floorMod(gen.nextLong(),total),len=Math.min(W,total-start);
+            String range="bytes "+start+"-"+(start+len-1)+"/"+total;
+            check(RangeTransfer.exact(206,start,len,total,len,range));
+            check(!RangeTransfer.exact(200,start,len,total,len,range));
+            check(!RangeTransfer.exact(206,start,len,total,len+1,range));
+            check(!RangeTransfer.exact(206,start,len,total,len,range+"0"));
+        }
+        byte[] data=new byte[11*W+11];gen.nextBytes(data);
+        String sha=CopyStream.hex(hash(data,"SHA-256")),legacy=CopyStream.hex(hash(data,"SHA-1"));
+        File part=File.createTempFile("station309",".partial");
+        try{
+            for(int pattern=0;pattern<4;pattern++){
+                for(int pre:new int[]{0,51,W+1,2*W,data.length-1,data.length}){
+                    Files.write(part.toPath(),Arrays.copyOf(data,pre));
+                    Remote remote=new Remote(data,pattern);
+                    RangeTransfer t=new RangeTransfer(part,data.length,remote,new Watch(),true,W);
+                    AtomicInteger fallback=new AtomicInteger();
+                    check(t.receive(fallback::incrementAndGet).equals(sha));
+                    check(t.revision().equals(legacy));
+                    check(Arrays.equals(data,Files.readAllBytes(part.toPath())));
+                    if(pre==0){
+                        if(pattern==0)check(remote.high.get()==2&&fallback.get()==0);
+                        else check(fallback.get()==1);
+                    }
+                }
+            }
+            Files.write(part.toPath(),new byte[0]);Watch stopped=new Watch();stopped.pauseAfterFirst=true;
+            try{new RangeTransfer(part,data.length,new Remote(data,0),stopped,true,W).receive(()->{});throw new AssertionError();}
+            catch(InterruptedIOException expected){check(part.length()==W);}
+            check(Arrays.equals(Files.readAllBytes(part.toPath()),Arrays.copyOf(data,W)));
+            try{new RangeTransfer(part,data.length,new Remote(data,4),new Watch(),true,W).receive(()->{throw new AssertionError();});throw new AssertionError();}
+            catch(javax.net.ssl.SSLException expected){check(part.length()==W);}
+            check(new RangeTransfer(part,data.length,new Remote(data,0),new Watch(),true,W).receive(()->{}).equals(sha));
+        }finally{Files.deleteIfExists(part.toPath());}
+        System.out.println("STATION_309_TRANSFER_PASS checks="+tests+" concurrent=2 pause resume fallback tls double-digest");
+    }
+    static MessageDigest hash(byte[] data,String name)throws Exception{
+        MessageDigest md=MessageDigest.getInstance(name);md.update(data);return md;
+    }
+}

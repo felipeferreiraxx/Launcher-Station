@@ -14,7 +14,15 @@ final class StationCatalog {
     private final File folder;
     private final List<Item> titles=new ArrayList<>();
     private final ArrayDeque<Item> queue=new ArrayDeque<>();
-    private volatile boolean paused;
+    private volatile boolean paused,playing;
+    void gameplay(boolean active){playing=active;}
+    private boolean shouldPause(){
+        // Keep a queued download off the CPU and storage while a PS2 session is active.
+        while(playing&&!paused){
+            try{Thread.sleep(180);}catch(InterruptedException ex){Thread.currentThread().interrupt();return true;}
+        }
+        return paused;
+    }
     private boolean busy,loading;
     private Item active;
     private String message="Buscando jogos…";
@@ -298,19 +306,24 @@ final class StationCatalog {
                 File tmp=partial(t);long offset=tmp.length();
                 if(offset>t.size){if(!tmp.delete())throw new IOException();offset=0;}
                 if(folder.getUsableSpace()<t.size-offset+67108864)throw new IOException("Espaço livre insuficiente.");
-                String sha=transfer(t,tmp,offset);
+                String[] sums=transfer(t,tmp,offset);
                 if(paused)throw new InterruptedIOException();
-                if(tmp.length()!=t.size||!sha.equals(t.sha)){
+                if(tmp.length()!=t.size||!sums[0].equals(t.sha)){
                     tmp.delete();throw new IOException("Falha de integridade.");
                 }
+                boolean recognized=false;
                 try(FileInputStream input=new FileInputStream(tmp)){
                     if(t.platform.equals("PSP"))new PspDisc(input.getChannel(),"Station."+t.kind);
                     else{
                         Tenkaichi disc=Tenkaichi.identify(Ps2Disc.boot(input.getChannel()));
-                        if(disc!=null)disc.verify(tmp,n->{if(paused)throw new InterruptedIOException();});
+                        if(disc!=null){
+                            if(tmp.length()!=disc.size||!disc.sha1.equals(sums[1]))throw new IOException("Edição incorreta");
+                            recognized=true;
+                        }
                         else if(Tenkaichi.named(t.title))throw new IOException("Disco diferente do Tenkaichi 3.");
                     }
                 }catch(IOException|RuntimeException invalid){tmp.delete();throw invalid;}
+                final boolean bt3=recognized;
                 String filename=UUID.randomUUID()+(t.platform.equals("PSP")?"."+t.kind:".ps2.iso");
                 a.runOnUiThread(()->{
                     busy=false;
@@ -319,7 +332,7 @@ final class StationCatalog {
                         message="Transferência pausada.";refresh();return;
                     }
                     a.prefs.edit().putString("doc."+t.key,PspRules.LOCAL+filename).putString("label."+t.key,t.title)
-                        .putBoolean("add."+t.key,true).remove("hide."+t.key).apply();
+                        .putBoolean("add."+t.key,true).putBoolean("bt3."+t.key,bt3).remove("hide."+t.key).apply();
                     active=null;message=t.title+" disponível offline.";a.tone(a.downloadSound);a.notifyLocal(message);a.tip(message);a.scan();next();
                 });
             }catch(Exception ex){
@@ -330,17 +343,16 @@ final class StationCatalog {
             }
         });
     }
-    private String transfer(Item t,File tmp,long initial)throws IOException{
+    private String[] transfer(Item t,File tmp,long initial)throws IOException{
         for(int attempt=0;;attempt++){
             long offset=attempt==0?initial:tmp.length();
             if(paused||offset>t.size)throw new InterruptedIOException();
             CopyStream.Observer observer=new CopyStream.Observer(){
-                long begin,last,mark=offset;
+                long last=SystemClock.elapsedRealtime(),mark=offset;
                 double rate;
-                public boolean paused(){return paused;}
+                public boolean paused(){return shouldPause();}
                 public void progress(long pos){
                     long now=SystemClock.elapsedRealtime();
-                    if(begin==0){begin=last=now;return;}
                     if(now-last<400&&pos!=t.size)return;
                     double instant=(pos-mark)*1000d/Math.max(1,now-last);
                     rate=rate==0?instant:rate*.65+instant*.35;
@@ -349,22 +361,18 @@ final class StationCatalog {
                     report(t,note);
                 }
             };
-            java.security.MessageDigest digest=CopyStream.prefix(tmp,offset,observer);
-            if(offset==t.size)return CopyStream.hex(digest);
-            HttpsURLConnection c=open(media+"/download/"+t.id);
+            boolean bt3=t.platform.equals("PS2")&&(t.size==Tenkaichi.USA.size||t.size==Tenkaichi.PAL.size);
+            int window=attempt==0&&t.size-offset>=(64L<<20)&&Runtime.getRuntime().maxMemory()>=(96L<<20)
+                ?(Runtime.getRuntime().maxMemory()>=(256L<<20)?8:4)*RangeTransfer.MIB:0;
+            if(offset>0)report(t,"Conferindo os dados já baixados…");
             try{
-                if(offset>0)c.setRequestProperty("Range","bytes="+offset+"-");
-                int code=c.getResponseCode();
-                if(!TransferRules.response(code,offset,c.getContentLengthLong(),t.size,c.getHeaderField("Content-Range")))
-                    throw new java.net.ProtocolException("Intervalo inesperado");
-                try(InputStream in=c.getInputStream()){
-                    CopyStream.copy(in,tmp,offset,t.size,digest,observer);
-                }
-                return CopyStream.hex(digest);
+                RangeTransfer stream=new RangeTransfer(tmp,t.size,()->open(media+"/download/"+t.id),observer,bt3,window);
+                String digest=stream.receive(()->report(t,"Continuando em uma conexão…"));
+                return new String[]{digest,stream.revision()};
             }catch(java.net.ProtocolException|javax.net.ssl.SSLException ex){throw ex;}
             catch(IOException ex){
                 if(paused||attempt>=2||tmp.length()>=t.size)throw ex;
-            }finally{c.disconnect();}
+            }
             report(t,"Reconectando sem perder o progresso…");
             try{Thread.sleep(500L<<attempt);}catch(InterruptedException ex){Thread.currentThread().interrupt();throw new InterruptedIOException();}
         }

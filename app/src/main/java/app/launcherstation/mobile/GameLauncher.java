@@ -123,6 +123,7 @@ final class GameLauncher {
             if(!file)a.scan();
             return;
         }
+        if(PairMenu.ps2(game))a.room.catalog.gameplay(true);
         a.selected=game.id;a.prefs.edit().putString("last",game.id).apply();
         // Some external activities do not pause their caller in multi-window mode.
         timer.postDelayed(()->{if(state.owns(id)&&resumed)clear();},3000);
@@ -139,6 +140,7 @@ final class GameLauncher {
     }
     void stop(){if(state.busy())clear();}
     void resume(){
+        a.room.catalog.gameplay(false);
         resumed=true;
         if(state.launched())clear();
         if(!returning)return;
