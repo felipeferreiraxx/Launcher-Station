@@ -20,6 +20,7 @@ final class MediaFixture {
     final AtomicInteger ranges=new AtomicInteger();
     final byte[] image=new byte[2048*32];
     volatile byte[] list;
+    volatile boolean hold,waiting;
     final String sha;
     final byte[] poster;
     final AtomicInteger previews=new AtomicInteger();
@@ -112,7 +113,15 @@ final class MediaFixture {
         public String getHeaderField(String h){
             return "Content-Range".equalsIgnoreCase(h)&&partial?"bytes "+(preview?0:START)+"-"+(image.length-1)+"/"+image.length:null;
         }
-        public InputStream getInputStream(){return new ByteArrayInputStream(body);}
+        public InputStream getInputStream()throws IOException{
+            if(partial&&!preview&&hold){
+                waiting=true;
+                long end=android.os.SystemClock.elapsedRealtime()+90000;
+                while(hold&&android.os.SystemClock.elapsedRealtime()<end)android.os.SystemClock.sleep(50);
+                if(hold)throw new IOException("Test timed out with display on");
+            }
+            return new ByteArrayInputStream(body);
+        }
         public void connect(){}
         public void disconnect(){}
         public boolean usingProxy(){return false;}

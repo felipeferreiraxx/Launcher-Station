@@ -1171,10 +1171,68 @@ public final class StationLab extends Instrumentation {
         // finishInstrumentation force-stops all target processes. Give the VM executor time to exit.
         SystemClock.sleep(8000);
     }
+    private boolean hasNotice(String channel,int id){
+        for(android.service.notification.StatusBarNotification n:getTargetContext()
+            .getSystemService(NotificationManager.class).getActiveNotifications())
+            if(n.getId()==id&&channel.equals(n.getNotification().getChannelId()))return true;
+        return false;
+    }
+    private void asleep()throws Exception{
+        MediaFixture fixture=new MediaFixture();
+        fixture.hold=true;fixture.install();startHome();
+        until(()->!a.room.catalog.unavailable(),"index");
+        java.io.File folder=new java.io.File(a.getNoBackupFilesDir(),"psp-"+a.players.storage());
+        check(folder.isDirectory()||folder.mkdirs(),"directory");
+        java.io.File part=new java.io.File(folder,MediaFixture.ID+"-"+fixture.sha+".part");
+        try(java.io.FileOutputStream out=new java.io.FileOutputStream(part)){
+            out.write(fixture.image,0,MediaFixture.START);
+        }
+        String key=MediaFixture.KEY+MediaFixture.ID;
+        ui(()->a.central(9));
+        until(()->row(MediaFixture.TITLE)!=null,"download row");
+        until(()->a.art.covers.get(key)!=null,"art visible in downloads");
+        check(a.art.savedCover(key,fixture.sha)!=null,"offline cover");
+        line("STATION_COVER_BEFORE_DOWNLOAD_OK");
+        ui(()->check(row(MediaFixture.TITLE).performClick(),"download click"));
+        until(()->fixture.waiting&&hasNotice(StationDownloadService.PROGRESS,310),"progress notice");
+        check(!a.prefs.contains("doc."+key)&&!hasNotice(StationDownloadService.READY,311),"no premature ready");
+        boolean finish=Build.VERSION.SDK_INT>=35;
+        if(finish){ui(()->a.finish());until(()->a.isDestroyed(),"exit screen");}
+        PowerManager power=getTargetContext().getSystemService(PowerManager.class);
+        line("STATION_SCREEN_READY destroyed="+finish);
+        until(()->!power.isInteractive(),"display off");
+        SystemClock.sleep(1400);
+        check(!power.isInteractive()&&fixture.waiting,"hold until display blank");
+        fixture.hold=false;
+        until(()->a.prefs.contains("doc."+key)&&hasNotice(StationDownloadService.READY,311)&&
+            !hasNotice(StationDownloadService.PROGRESS,310),"ready notice and progress removed");
+        check(!power.isInteractive(),"installed before wake");
+        String saved=a.prefs.getString("doc."+key,"");
+        check(PspRules.privateCopy(saved)&&!part.exists()&&!a.prefs.contains("catalog.queue.1"),"atomic import");
+        check(fixture.ranges.get()==1&&TransferRules.digest(new java.io.File(folder,saved.substring(PspRules.LOCAL.length()))).equals(fixture.sha),"verified prefix and bytes");
+        line("STATION_ASLEEP_VERIFIED ready=1 progress=0 interactive=false");
+        until(power::isInteractive,"wake");
+        if(finish)startHome();
+        else ui(()->{if(a.hub!=null)a.closeCentral();a.tab(0);});
+        until(()->a.byId(key)!=null&&!a.games.isEmpty()&&a.games.get(0).id.equals(key)&&a.home.hasRail(),"installed at front");
+        check(a.prefs.getLong("downloaded."+key,0)>0,"creation time");
+        until(()->a.art.covers.get(key)!=null,"offline tile");
+        line("STATION_HOME_DOWNLOAD_OK first=1 cover=1");
+        ui(()->{
+            a.central(9);
+            check(row("Teste de corrupção").performClick(),"request invalid file");
+        });
+        until(()->row("Retomar")!=null,"bad content rejected");
+        check(!a.prefs.contains("doc."+MediaFixture.KEY+MediaFixture.CORRUPT),"invalid rejected");
+        ui(()->check(row("Descartar download").performClick(),"clear failed"));
+        check(!a.prefs.contains("catalog.queue.1"),"discard failed item");
+        line("STATION_CORRUPT_REJECTED");
+    }
     @Override public void onStart(){
         Bundle b=new Bundle();
         try{
             line("API "+Build.VERSION.SDK_INT+" "+Build.MODEL);
+            if(args.containsKey("screen310")){asleep();b.putString("stream","STATION_SCREEN_PASS\\n");finish(Activity.RESULT_OK,b);return;}
             if(args.containsKey("repeatPS2")){repeatPs2();b.putString("stream","STATION_REPEAT_OK\n");finish(Activity.RESULT_OK,b);return;}
             if(args.containsKey("speed")){bootTest();b.putString("stream","STATION_RETURN_OK\n");finish(Activity.RESULT_OK,b);return;}
             if("yes".equals(args.getString("bt3"))){bt3Test();b.putString("stream","STATION_BT3_PASS\n");finish(Activity.RESULT_OK,b);return;}

@@ -130,6 +130,7 @@ adb shell settings put system screen_off_timeout 10800000
 sleep 4
 adb logcat -c
 if [[ "${SESSION:-}" == bt3 ]];then
+  if [[ "${SCREEN_310:-}" == yes ]];then bash checks/screen310.sh;exit 0;fi
   if [[ "${SIGNED_309:-}" == yes ]];then bash checks/install309.sh;exit 0;fi
   if [[ "${REPEAT_PS2:-}" == yes ]];then bash checks/roundtrip309.sh;else bash checks/bt3.sh;fi
   exit 0
