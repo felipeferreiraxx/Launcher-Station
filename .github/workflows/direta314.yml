@@ -1,0 +1,99 @@
+name: Station 314 da 312
+on:
+  push:
+    branches: [codex/station-314-g34]
+    paths: ['.github/workflows/direta314.yml']
+permissions:
+  actions: read
+  contents: read
+jobs:
+  atualizacao:
+    if: github.repository == 'felipeferreiraxx/Launcher-Station'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 22
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+          ref: 0400db77e9e738d5767763f1e62c7ac69dad37e9
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+        with:
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+          run-id: 53293006437
+          pattern: motor309-*
+          path: native
+      - name: Check motor and prepare Android
+        run: |
+          set -euo pipefail
+          for abi in arm64-v8a x86_64; do
+            mkdir -p pair308/$abi
+            cp native/motor309-$abi/libPlay.so pair308/$abi/
+          done
+          echo 'e55a9478d4d903d737aed980b24084fd8d12cb94b1916d8bc6906b042c784449  pair308/arm64-v8a/libPlay.so' | sha256sum -c -
+          echo '29cc3dae6675c01b8ab8e8aef73693d8430232214e1693b55136496c604b37f8  pair308/x86_64/libPlay.so' | sha256sum -c -
+          curl -fLsS --retry 3 https://services.gradle.org/distributions/gradle-8.13-bin.zip -o "$RUNNER_TEMP/gradle.zip"
+          echo "20f1b1176237254a6fc204d8434196fa11a4cfb387567519c61556e8710aed78  $RUNNER_TEMP/gradle.zip" | sha256sum -c -
+          unzip -q "$RUNNER_TEMP/gradle.zip" -d "$RUNNER_TEMP"
+          echo "$RUNNER_TEMP/gradle-8.13/bin" >> "$GITHUB_PATH"
+      - name: Comparar com a versão assinada e distribuída
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "0400db77e9e738d5767763f1e62c7ac69dad37e9"
+          bt="$ANDROID_HOME/build-tools/35.0.0"
+          tmp="$RUNNER_TEMP"
+          gradle --max-workers=2 -Ppilot3 -Pbt3Pilot :app:assembleRelease
+          "$bt/zipalign" -P 16 -f 4 app/build/outputs/apk/release/app-release-unsigned.apk "$tmp/42.apk"
+          sha256sum "$tmp/42.apk"
+          echo 'd5ada0932957b0b1c17fc6d42fd2f09f61133a5d94d7665d60fd127f6c717653  '"$tmp/42.apk" | sha256sum -c -
+          gh api -X GET "repos/$GITHUB_REPOSITORY/contents/checks/signing/approvals/53306454141.json" -f ref=13c4272d5a4ba15d56f75fef63891ecb11704a99 --jq .content | base64 -d > "$tmp/public.json"
+          jq -er '.items[0].signature' "$tmp/public.json" | base64 -d > "$tmp/42.sig"
+          javac -cp "$bt/lib/apksigner.jar" -d "$tmp" checks/signing/StationSigner.java
+          java -cp "$tmp:$bt/lib/apksigner.jar" StationSigner "$tmp/42.apk" "$tmp/42.temp" "$tmp/42.tbs"
+          java -cp "$tmp:$bt/lib/apksigner.jar" StationSigner "$tmp/42.apk" "$tmp/previous.apk" "$tmp/42.tbs" "$tmp/42.sig"
+          echo '7da900e22924ab7ee5fef02f547cda2185cfcc66eab1a91b675f5e60e77a7230  '"$tmp/previous.apk" | sha256sum -c -
+          "$bt/apksigner" verify "$tmp/previous.apk"
+          echo STATION_BASE_312_OK
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+        with:
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+          run-id: 53323173392
+          pattern: motor314-*
+          path: native
+      - name: Check motor and prepare Android
+        run: |
+          set -euo pipefail
+          for abi in arm64-v8a x86_64; do
+            mkdir -p pair308/$abi
+            cp native/motor314-$abi/libPlay.so pair308/$abi/
+          done
+          echo '3bfd47efd4e7475813a8123b4d258f51f27fc7720cf07e25f0d2c2126f67e110  pair308/arm64-v8a/libPlay.so' | sha256sum -c -
+          echo '1d72b88ad02d4c44a0db8be2bb4f3af694b08dfac4a3ba78d84cb755a40252f2  pair308/x86_64/libPlay.so' | sha256sum -c -
+      - name: Reconstruir a 3.0.14 assinada e verificar o certificado
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          bt="$ANDROID_HOME/build-tools/35.0.0"
+          tmp="$RUNNER_TEMP"
+          mkdir pilot
+          cp "$tmp/previous.apk" pilot/
+          gradle --max-workers=2 -Ppilot3 -Pbt3Pilot :app:assembleRelease
+          "$bt/zipalign" -P 16 -f 4 app/build/outputs/apk/release/app-release-unsigned.apk "$tmp/44.apk"
+          echo '07444ae09aa0569a3b98bc42524b5f2eabecae11d74f699eefee263e0347cf6c  '"$tmp/44.apk" | sha256sum -c -
+          gh api -X GET "repos/$GITHUB_REPOSITORY/contents/checks/signing/approvals/53324412380.json" -f ref=abfe5e5870aa876d39139f47175e1516f0c60a09 --jq .content | base64 -d > "$tmp/public44.json"
+          jq -er 'select(.source=="c4c0cc664ae0a3b39265ba59de1dea1722b12fd5" and .items[0].version==44) | .items[0].signature' "$tmp/public44.json" | base64 -d > "$tmp/44.sig"
+          javac -cp "$bt/lib/apksigner.jar" -d "$tmp" checks/signing/StationSigner.java
+          java -cp "$tmp:$bt/lib/apksigner.jar" StationSigner "$tmp/44.apk" "$tmp/44.temp" "$tmp/44.tbs"
+          java -cp "$tmp:$bt/lib/apksigner.jar" StationSigner "$tmp/44.apk" "pilot/Station-3.0.14.apk" "$tmp/44.tbs" "$tmp/44.sig"
+          sha256sum pilot/*.apk
+          "$bt/apksigner" verify pilot/Station-3.0.14.apk
+      - name: Atualizar direto da 3.0.12 e testar a recuperação offline no Android 15
+        run: |
+          set -euo pipefail
+          sudo chmod a+rw /dev/kvm
+          FROM_VERSION=42 SIGNED_314=yes SESSION=bt3 bash checks/avd.sh 35

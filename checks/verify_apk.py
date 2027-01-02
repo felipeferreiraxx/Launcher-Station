@@ -49,8 +49,10 @@ def main():
         expect(code==44,'versão do piloto incorreta')
         if args.bt3:
             expect(args.previous is not None,'APK anterior obrigatório para testar a atualização')
-            expect(previous==43 and hashlib.sha256(args.previous.read_bytes()).hexdigest()=='9e3adbd5aa1d37df5ab73c5c943dc988473d30e47ec789e208f53db52e02b9b3',
-                   'a versão anterior precisa ser a 3.0.13 distribuída')
+            known={42:'7da900e22924ab7ee5fef02f547cda2185cfcc66eab1a91b675f5e60e77a7230',
+                   43:'9e3adbd5aa1d37df5ab73c5c943dc988473d30e47ec789e208f53db52e02b9b3'}
+            expect(previous in known and hashlib.sha256(args.previous.read_bytes()).hexdigest()==known[previous],
+                   'a instalação anterior deve corresponder à 3.0.12 ou à 3.0.13 distribuída')
         expect(signer=='e64fee08b7f7acbad827e18c596efeb2aadb2bf1ea41893e53fca1ab1bf057a7','o certificado permanente da Station mudou')
     print('Certificado SHA-256',signer)
     with zipfile.ZipFile(args.apk) as pkg:

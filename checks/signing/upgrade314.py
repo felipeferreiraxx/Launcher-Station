@@ -24,7 +24,9 @@ def start():
 def stop():sh('am','force-stop',pkg)
 def version(number):assert 'versionCode='+str(number)+' ' in sh('dumpsys','package',pkg)
 assert 'Success' in adb('install','pilot/previous.apk')
-version(43)
+old=int(os.environ.get('FROM_VERSION','43'))
+assert old in (42,43)
+version(old)
 start();stop()
 sh('pm','grant',pkg,'android.permission.POST_NOTIFICATIONS')
 user=sh('stat','-c','%u',base)
@@ -119,10 +121,13 @@ def check():
         assert 'doc.'+foreign not in values
 check()
 start()
-assert sh('stat','-c','%s',left+'.station-v1').isdigit()
-if full:assert sh('stat','-c','%s',real+'.station-v1').isdigit()
+if old==43:
+    assert sh('stat','-c','%s',left+'.station-v1').isdigit()
+    if full:assert sh('stat','-c','%s',real+'.station-v1').isdigit()
+else:
+    assert sh('ls','-A',str(Path(left).parent)).find('.station-v1')==-1
 stop();check()
-print('STATION_314_PREVIOUS_OK version=43 simulated_bytes=',big,flush=True)
+print(f'STATION_314_PREVIOUS_OK version={old} simulated_bytes=',big,flush=True)
 adb('logcat','-c')
 assert 'Success' in adb('install','-r','pilot/Station-3.0.14.apk')
 version(44);check()
@@ -130,7 +135,7 @@ def receipt(file):
     assert 0<int(sh('stat','-c','%s',file+'.station-v1'))<=2048
 start();check();receipt(left);stop()
 active(1);start();check();receipt(right);stop()
-print('STATION_314_UPGRADE_OK versions=43,44 same_uid=1 media_inodes=2 profiles=2 partial=preserved save_marker=preserved notification=preserved offline=1',flush=True)
+print(f'STATION_314_UPGRADE_OK versions={old},44 same_uid=1 media_inodes=2 profiles=2 partial=preserved save_marker=preserved notification=preserved offline=1',flush=True)
 # Remove only synthetic metadata. Startup must validate the existing 2.81 GiB file by SHA-256.
 active(0)
 put('library',{'last':id1,'catalog.queue.1':queue,**extra})
