@@ -1,0 +1,14 @@
+{
+  "run": "53306454141",
+  "source": "0400db77e9e738d5767763f1e62c7ac69dad37e9",
+  "fp": "e64fee08b7f7acbad827e18c596efeb2aadb2bf1ea41893e53fca1ab1bf057a7",
+  "repo": "felipeferreiraxx/Launcher-Station",
+  "package": "app.launcherstation.mobile.station.bt3",
+  "items": [
+    {
+      "version": 42,
+      "sha256": "d5ada0932957b0b1c17fc6d42fd2f09f61133a5d94d7665d60fd127f6c717653",
+      "signature": "F4cgeJvPJZrhu2UMs31/lZt3XsYV2WoGA+WxfFvQMpsM4ee0nzki6qd4ZlCHwTZgcA7p7qzVGBHXI5CIyk06llHNr0gsk4J2ZuFl/gQJVL45hjIhnn/hVgvp+q/VVIsZR/uIYLV/X9yxFL+4I0lTc8mnJinbCVMYokilioz+ei0v8pdPtjjWrwCYprp2TvPXt0KPQlUmlXQ7HeJxjgDJgY2sCaLu0+zmQ7dYOKAEU9qR5f921OUhYnnRM9CTVibSvH34/Oo4EylmWR525Eg4iOeF+7eHhf13PpZv2o/flee31H6GgIRAC/ANLg+0VTzOY406VBR/1IAE8ZwwQdGSEzhLV2w42FLD5pkpzoIL1Dv8gO3R+DC6X1eFLU5H9m+zSxy1qqL0+RV+37eL9x4KT3QeoKz52HtuTBuhW2g+vMdtgWXn3Q4UooQ1LaYQN2U9j54egF+vcJXEQgrPlGWLu25EKJ47DZJ9Q+sXWvRLqg5qL4VdOqUEbL+yyhO/OzZ+"
+    }
+  ]
+}
