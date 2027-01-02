@@ -23,6 +23,7 @@ for pair in '3 100' '1 75'; do
     cat "$out"; adb logcat -d -t 130; exit 1
   fi
   grep -F "Started EE=$pct output=640x480 vk=true" "$out-clock"
+  sleep 4
   adb shell input keyevent KEYCODE_BACK
   wait "$job"
   cat "$out"
