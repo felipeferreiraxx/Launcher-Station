@@ -1,0 +1,42 @@
+# Station 3.0.10 · downloads, biblioteca e PS2
+
+Piloto na branch `codex/station-310-downloads`. O código do Android é 40. O pacote `app.launcherstation.mobile.pilot3.r10.bt3` pode ser instalado ao lado do r9. O código do aplicativo testado está na revisão `904fb8f`. A compilação usa uma chave de teste descartável. A 3.0.9 recebeu outra assinatura e não oferece exportação de sua pasta privada. Mantenha a 3.0.9 se quiser continuar usando o jogo baixado nela. O APK não contém jogos, BIOS ou dados do painel.
+
+## Como usar
+
+- Em **Biblioteca → Disponíveis para baixar**, selecione a capa. No Android 13 ou superior, permita notificações para ver o andamento e receber o aviso de conclusão. A fila pode continuar sem a permissão. Para reativar os avisos, use **Downloads → Ativar notificações**.
+- Você pode apagar a tela durante o download. Para pausar, use a notificação ou a Central. Se o Android encerrar o processo ou se a rede continuar indisponível, reabra o mesmo perfil e toque em **Retomar**. Remover os dados ou desinstalar o app apaga arquivos privados. O Android pode limitar a execução prolongada em segundo plano.
+- Os fixados permanecem na frente. Os jogos baixados aparecem em seguida por data, do mais recente ao mais antigo, com o selo do sistema. Os jogos restantes continuam na ordem de atividade. A imagem local escolhida pelo jogador tem prioridade. Depois vêm a capa cadastrada, uma miniatura de edição conhecida e a arte do PSP. Um cartão com as iniciais cobre a espera ou a falta de imagem na loja.
+- Para criar uma cópia de um jogo do catálogo, mantenha pressionado o cartão em **Jogos** e escolha **Salvar cópia no celular**. Selecione um destino local com espaço suficiente e aguarde a confirmação. A ação copia a mídia do jogo. Não copia cartões de memória, perfis, fotos ou preferências. Para reutilizar a cópia, escolha **Adicionar jogo** e importe o arquivo. O Tenkaichi 3 tem uma opção de importação específica.
+- Para o Moto G34, o modo **Estável** mantém o relógio do PS2 em 100% e a saída em até 640 × 480. O app tenta usar Vulkan quando o aparelho anuncia o suporte. O código nativo em `checks/vulkan310.c` abre uma instância e um dispositivo temporários no processo de PS2, verifica extensões e recursos, libera os dois e só então entrega a escolha ao Play!. Se a verificação falhar, o jogo usa OpenGL. O número de Hz mostra o relógio emulado. Ele não mede quadros distintos. Se o processo do PS2 terminar inesperadamente, a Station prepara um novo início em Estável, trocando o renderizador quando possível. O aviso fica na Central. O jogo continua instalado e os dados da partida que não foram salvos podem se perder.
+- Na 3.0.9 já instalada, é possível usar **Original** e marcar **Usar Vulkan** na tela de desempenho do Tenkaichi 3. Essa troca dispensa qualquer reinstalação.
+
+## Implementação
+
+O serviço privado `StationDownloadService` só é iniciado pela ação de baixar ou retomar. A fila `CatalogDownloads` usa os arquivos e preferências do perfil e não depende do ciclo de vida da tela. Há uma notificação de andamento e outra de conclusão após verificar a mídia, renomear o arquivo e registrar o título. O bloqueio parcial de CPU é temporário e liberado com o serviço. A reprodução de PS2 mantém o download em espera para reduzir competição por CPU e armazenamento. A fila é invalidada ao trocar de perfil.
+
+`RangeTransfer` usa até quatro requisições em paralelo e reduz o paralelismo se houver pouca memória. Os primeiros blocos têm até 512 KiB. Os seguintes têm até 8 MiB cada. Um único gravador mantém um prefixo contínuo no arquivo parcial. Ele valida intervalos HTTP e calcula os resumos à medida que grava. A retomada lê e verifica o prefixo local. A resposta que recusa intervalos pode acionar o modo de uma conexão. Falhas TLS não autorizam trocar para HTTP. O fluxo não cria uma segunda ISO na instalação.
+
+`BoxArt` mantém cinco endereços de imagens em revisões fixas de [PS2](https://github.com/libretro-thumbnails/Sony_-_PlayStation_2) e [PSP](https://github.com/libretro-thumbnails/Sony_-_PlayStation_Portable). O app não remete a busca ou os identificadores do perfil ao serviço de imagens. A consulta externa é feita quando falta uma foto local ou publicada e a edição é reconhecida. A imagem é guardada separadamente da escolha manual.
+
+## Falhas encontradas e correções
+
+- O teste em Android 15 tentou clicar em um título antes de o catálogo estar pronto depois da recriação da tela. O laboratório agora aguarda a sincronização antes de tocar na linha.
+- No Android 14 com SwiftShader, a máquina virtual do laboratório encerrou durante a inicialização do aplicativo. No Android 13 com SwANGLE, o teste voltou ao menu sem registrar o fechamento da sessão dentro do tempo de observação. Em [nova rodada com Lavapipe](https://github.com/felipeferreiraxx/Launcher-Station/actions/runs/53299552104), as duas versões concluíram abertura e fechamento com Vulkan em 100% e 75%. Os drivers de software não reproduzem a GPU física do telefone.
+- A interrupção simulada no laboratório inicialmente não encontrou o processo pelo comando de shell. A instrumentação agora identifica apenas o processo de PS2 do próprio aplicativo de teste. Ao derrubá-lo, o jogo permaneceu na biblioteca. [A segunda abertura abortou nos dois emuladores](https://github.com/felipeferreiraxx/Launcher-Station/actions/runs/53299266313) porque o Android anunciava suporte a Vulkan com o driver desligado. Esse caso motivou a verificação nativa. Não foi obtido um relatório de falha do Moto G34.
+- Os testes barraram as primeiras compilações. Na primeira publicação após os testes, o GitHub recusou criar a versão a partir de uma revisão anterior. A entrega associa o rótulo temporário à ponta da branch e compila os arquivos da revisão que passou nos testes. Uma execução de compilação de desenvolvimento teve um timeout na origem do motor. A soma dos binários permanece obrigatória.
+
+## Verificação e limites
+
+O teste de transferência usa um atraso controlado por requisição. A revisão `eca3ab4` levou 665, 367 e 184 ms com uma, duas e quatro conexões no mesmo cenário. Essa medida não indica a velocidade da VPS nem do aparelho. O script `checks/check.sh` inclui reordenação de blocos, retomada, recusa de intervalos, resposta 429, integridade, validação do manifesto e perfis de vídeo.
+
+Os testes do PS2 usam o programa de diagnóstico próprio de `checks/probe309.py` e entradas simuladas. Não medem velocidade nem estabilidade de uma luta real. É necessário conferir o carregamento da arena no Moto G34, áudio, controles reais, aquecimento e consumo de bateria. Os arquivos de diagnóstico e o catálogo sintético existem apenas na instrumentação.
+
+Antes de uma distribuição permanente, configurar uma identidade de assinatura persistente em armazenamento seguro, manter o mesmo identificador nas versões seguintes e validar a atualização com um download instalado. Não enviar chaves ao repositório ou aos artefatos de teste.
+
+### Evidências da revisão 904fb8f
+
+- [Compilação, assinatura de desenvolvimento, manifesto, lint e 160.547 verificações no conjunto de transferência e perfis](https://github.com/felipeferreiraxx/Launcher-Station/actions/runs/53299837116). A rodada final mediu 665, 366 e 185 ms na simulação. O código nativo de validação foi compilado para arm64-v8a e x86_64.
+- [Testes completos nos Androids 13, 14 e 15](https://github.com/felipeferreiraxx/Launcher-Station/actions/runs/53299837090). Em 13 e 15, a instalação de uma mídia de teste retomou pelo byte 31.007. A notificação chegou com a tela apagada. Em 15, a atividade já havia sido destruída. O primeiro jogo tinha sua capa. O teste de cópia verificou os bytes em memória. O seletor de documentos de cada fabricante ainda exige teste em aparelho. A mídia adulterada foi recusada.
+- No Android 13 o laboratório interrompeu o processo de PS2. A mídia continuou instalada. Na reabertura, a criação da instância Vulkan retornou -7 e o processo selecionou OpenGL antes de iniciar o PS2. O encerramento normal foi confirmado. No Android 14 com Lavapipe, a verificação retornou zero e a instrumentação confirmou inicialização e saída com Vulkan em Estável e Leve.
+- [Instalação isolada em Android 14](https://github.com/felipeferreiraxx/Launcher-Station/actions/runs/53299914098). Os dois pacotes apareceram instalados ao mesmo tempo. O caminho da 3.0.9 permaneceu idêntico. O piloto assinado abriu duas vezes em modo avião. A publicação dessa execução recebeu HTTP 403 antes de liberar um arquivo.

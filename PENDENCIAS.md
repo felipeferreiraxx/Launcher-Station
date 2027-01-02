@@ -1,5 +1,7 @@
 # Critérios para liberação
 
+Para a [3.0.10](DOWNLOADS-310.md), confirmar uma luta real no Moto G34 com a edição autorizada do usuário, medir taxa de transferência na rede do aparelho e verificar notificações durante bloqueio prolongado com economia de bateria e os dois controles. O próximo canal de atualizações precisará de uma assinatura persistente. A 3.0.9 não permite exportar o jogo privado.
+
 Antes de liberar a [3.0.9](DESEMPENHO-309.md), medir abertura, menu, luta e aquecimento no Moto G34 físico com mídia própria. Conferir áudio, troca de modo, dois controles Bluetooth, retomada dos downloads em rede real e recuperação após suspensão.
 
 A versão 3.0.4 está disponível para teste local em paralelo às anteriores. Consulte [os testes de toque](CONTROLES-3.0.4.md) e [a validação do login](ENTRADA-3.0.3.md). Antes de distribuir uma versão de produção, confira os itens abaixo.

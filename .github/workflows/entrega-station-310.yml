@@ -6,11 +6,12 @@ on:
 permissions: {}
 env:
   TAG: station-310-teste-${{ github.run_id }}
-  SOURCE: '904fb8fc7a28c654e1ad00c4938114216c3ea544'
+  SOURCE: ${{ github.sha }}
+  VERIFIED: '904fb8fc7a28c654e1ad00c4938114216c3ea544'
   APK: Station-3.0.10-BT3.apk
 jobs:
   entrega:
-    if: github.repository == 'felipeferreiraxx/Launcher-Station' && github.event.before == '904fb8fc7a28c654e1ad00c4938114216c3ea544' && github.run_attempt == 1
+    if: github.repository == 'felipeferreiraxx/Launcher-Station' && github.event.before == '0211824aee0eb16b0c600d876bf2db0ad025287e' && github.run_attempt == 1
     runs-on: ubuntu-24.04
     timeout-minutes: 24
     permissions:
@@ -22,7 +23,7 @@ jobs:
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
-          ref: ${{ env.SOURCE }}
+          ref: ${{ env.VERIFIED }}
           persist-credentials: false
       - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
         with:
@@ -52,7 +53,12 @@ jobs:
       - name: Check pilot APK
         run: |
           set -euo pipefail
-          gradle --no-daemon --max-workers=2 -Ppilot3 -Pbt3Pilot :app:assembleRelease
+          test "$(git rev-parse HEAD)" = "$VERIFIED"
+          for attempt in 1 2 3; do
+            if gradle --no-daemon --max-workers=2 -Ppilot3 -Pbt3Pilot :app:assembleRelease; then break; fi
+            if [ "$attempt" = 3 ]; then exit 1; fi
+            sleep 5
+          done
           apk=app/build/outputs/apk/release/app-release.apk
           python3 checks/verify_apk.py "$apk" --pilot --bt3
           mkdir pilot
@@ -72,7 +78,7 @@ jobs:
             gh api "repos/$GITHUB_REPOSITORY/actions/runs/53299837090" > avd.json
             gh api "repos/$GITHUB_REPOSITORY/actions/runs/53299837116" > lint.json
             for result in avd.json lint.json;do
-              jq -e '.head_sha==env.SOURCE and .head_branch=="codex/station-310-downloads"' "$result" >/dev/null
+              jq -e '.head_sha==env.VERIFIED and .head_branch=="codex/station-310-downloads"' "$result" >/dev/null
             done
             if jq -e -s 'all(.conclusion=="success")' avd.json lint.json >/dev/null;then
               echo 'STATION_310_TEST_GATE_PASS'

@@ -1,6 +1,8 @@
 # Station • continuação
 
-O piloto de teste atual da branch `codex/station-309-desempenho` é a [3.0.9 para PS2](DESEMPENHO-309.md), instalação r9 independente e sem migração. Veja o documento antes de alterar a VM, a fila ou o laboratório.
+A [Station 3.0.10](DOWNLOADS-310.md) fica em `codex/station-310-downloads`. Comece pelo documento para revisar a fila em segundo plano, as capas, a cópia local e a recuperação do motor de PS2. O piloto usa pacote separado da 3.0.9. Preserve as versões já instaladas.
+
+O piloto anterior da branch `codex/station-309-desempenho` é a [3.0.9 para PS2](DESEMPENHO-309.md), instalação r9 independente e sem migração. Veja o documento antes de alterar a VM, a fila ou o laboratório.
 
 A versão 3.0.7 está em [Fotos e controles](FOTOS-307.md). Piloto r7 independente, sem migração.
 
