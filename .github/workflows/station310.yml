@@ -44,7 +44,7 @@ jobs:
       - name: Tela apagada, aviso, biblioteca, controles e PS2
         run: |
           if [[ "${{ matrix.api }}" == 34 ]]; then
-            VK_310=yes SESSION=bt3 STATION_GPU=swiftshader bash checks/avd.sh 34
+            VK_310=yes SESSION=bt3 STATION_GPU=lavapipe bash checks/avd.sh 34
           else
             SCREEN_310=yes SESSION=bt3 bash checks/avd.sh ${{ matrix.api }}
           fi

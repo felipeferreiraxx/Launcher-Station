@@ -28,6 +28,9 @@ cat "$out"
 grep -F STATION_REPEAT_OK "$out"
 adb logcat -d -s StationPS2:I | tee "$out-clock"
 grep -F STATION_310_RECOVERED "$out"
-grep -F 'Started EE=100 output=640x480' "$out-clock"
+grep -F 'Started EE=100 output=640x480 vk=false' "$out-clock"
+if adb shell pm list features | grep -Fq 'android.hardware.vulkan.version';then
+  grep -F 'Vulkan unavailable, switching to OpenGL before boot' "$out-clock"
+fi
 grep -F 'Session closed' "$out-clock"
 echo STATION_310_RELAUNCH_OK

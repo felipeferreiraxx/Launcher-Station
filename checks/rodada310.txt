@@ -1,1 +1,1 @@
-3.0.10 / Testar recuperação após fechar o PS2, cópia offline e instalação após recriar a tela.
+3.0.10 / Validação nativa de Vulkan nos dois ABIs, perfil Estável e fallback OpenGL.

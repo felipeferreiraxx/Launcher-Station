@@ -22,6 +22,7 @@ for pair in '3 100' '1 75'; do
   if ! grep -q "Clock active EE=$pct" "$out-clock"; then
     cat "$out"; adb logcat -d -t 130; exit 1
   fi
+  grep -F 'Vulkan probe=0' "$out-clock"
   grep -F "Started EE=$pct output=640x480 vk=true" "$out-clock"
   sleep 4
   adb shell input keyevent KEYCODE_BACK

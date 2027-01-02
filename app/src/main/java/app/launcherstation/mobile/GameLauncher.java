@@ -25,11 +25,13 @@ final class GameLauncher {
     private String launchedKey;
     private boolean enteredVulkan;
     private long enteredAt;
-    void returnedPs2(int result){
+    void returnedPs2(int result,Intent data){
         String key=launchedKey;launchedKey=null;
         if(key==null)return;
         if(result==android.app.Activity.RESULT_OK){
-            a.prefs.edit().remove("ps2.issue."+key).apply();
+            android.content.SharedPreferences.Editor save=a.prefs.edit().remove("ps2.issue."+key);
+            if(data!=null&&data.getBooleanExtra("glFallback",false))save.putBoolean("vk."+key,false);
+            save.apply();
             return;
         }
         boolean previous=enteredVulkan;

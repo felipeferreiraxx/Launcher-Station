@@ -235,7 +235,7 @@ public final class MainActivity extends Activity {
         super.onActivityResult(request,result,data);
         switch(request){
             case GameImports.EXPORT:imports.exportResult(result,data);break;
-            case GameLauncher.PS2_RESULT:launcher.returnedPs2(result);break;
+            case GameLauncher.PS2_RESULT:launcher.returnedPs2(result,data);break;
             case PspStore.CLOUD:psp.result(result,data);break;
             case Album.PICK:album.result(result,data);break;
             case GameImports.PS2:case GameImports.PSP:case GameImports.ART:case GameImports.GAME:

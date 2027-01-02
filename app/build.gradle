@@ -43,6 +43,7 @@ dependencies {
 def player = tasks.register('prepareStationPlayer', Exec) {
     inputs.files rootProject.fileTree('local308'),rootProject.fileTree('pair308')
     inputs.file rootProject.file('checks/prepare_player.py')
+    inputs.file rootProject.file('checks/vulkan310.c')
     inputs.dir rootProject.file("checks/play")
     inputs.dir rootProject.file("checks/runtime")
     outputs.file layout.buildDirectory.file('player/quickjs.jar')

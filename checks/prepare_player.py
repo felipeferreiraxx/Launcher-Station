@@ -2,7 +2,7 @@
 All downloads are build-time dependencies. No game, BIOS or private signing key.
 """
 from pathlib import Path
-import hashlib, re, shutil, sys, urllib.request, zipfile
+import hashlib, re, shutil, sys, urllib.request, zipfile, subprocess, os
 
 base=Path(__file__).resolve().parents[1]/'app'/'build'/'player'
 base.mkdir(parents=True,exist_ok=True)
@@ -148,6 +148,21 @@ for abi in ('arm64-v8a','x86_64'):
     write('lib/'+abi+'/lib7-Zip-JBinding.so',archive.read('jni/'+abi+'/lib7-Zip-JBinding.so'))
 for name in ('LGPL.txt','Archive.txt'):
     write('assets/licenses/'+name,(runtime/name).read_bytes())
+
+# Tiny JNI probe. Use the SDK's installed NDK on Linux runners.
+source=Path(__file__).resolve().parent/'vulkan310.c'
+ndks=Path(os.environ.get('ANDROID_HOME',os.environ.get('ANDROID_SDK_ROOT','')))/'ndk'
+compilers=sorted(ndks.glob('*/toolchains/llvm/prebuilt/linux-x86_64/bin/clang'))
+if compilers:
+    clang=compilers[-1]
+    for abi,target in [('arm64-v8a','aarch64'),('x86_64','x86_64')]:
+        dest=out/'lib'/abi/'libstationgpu.so'
+        subprocess.run([str(clang),'--target='+target+'-linux-android26','-std=c11','-O2','-Wall','-Werror',
+            '-shared','-fPIC','-fvisibility=hidden','-Wl,-z,max-page-size=16384','-Wl,-z,now','-Wl,-z,relro',
+            '-Wl,-soname,libstationgpu.so',str(source),'-lvulkan','-o',str(dest)],check=True)
+        print('STATION_GPU_PROBE',abi,dest.stat().st_size)
+else:
+    print('NDK unavailable, Vulkan disabled for this local build. Pilot verification requires the JNI probe.')
 
 # Patched sources are compiled for both ABIs. Baseline builds may run UI tests only.
 pair=Path(__file__).resolve().parents[1]

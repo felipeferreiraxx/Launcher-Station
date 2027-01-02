@@ -67,6 +67,15 @@ public final class Ps2Player extends Activity implements TextureView.SurfaceText
     private boolean active,started,ready;
     private volatile boolean dead;
     private boolean vk;
+    private static native int probeVulkan();
+    private static boolean usableVulkan(){
+        try{
+            System.loadLibrary("stationgpu");
+            int result=probeVulkan();
+            android.util.Log.i("StationPS2","Vulkan probe="+result);
+            return result==0;
+        }catch(LinkageError|RuntimeException missing){return false;}
+    }
     private Ps2Mode mode;
     private TextView meter;
     private Surface output;
@@ -113,6 +122,15 @@ public final class Ps2Player extends Activity implements TextureView.SurfaceText
                     NativeInterop.setAssetManager(getApplicationContext().getAssets());
                     NativeInterop.setContentResolver(getApplicationContext().getContentResolver());
                     NativeInterop.createVirtualMachine();
+                }
+                if(vk&&!usableVulkan()){
+                    vk=false;
+                    android.util.Log.i("StationPS2","Vulkan unavailable, switching to OpenGL before boot");
+                    runOnUiThread(()->{
+                        if(dead||isFinishing())return;
+                        setResult(RESULT_OK,new android.content.Intent().putExtra("glFallback",true));
+                        Toast.makeText(this,"Vulkan indisponível. Iniciando com OpenGL.",Toast.LENGTH_SHORT).show();
+                    });
                 }
                 configure(mode,vk);
                 if(game.startsWith("content://"))NativeInterop.bootDiskImage(game);
