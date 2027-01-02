@@ -6,11 +6,11 @@ on:
 permissions: {}
 env:
   TAG: station-310-teste-${{ github.run_id }}
-  SOURCE: 'bc8c6184e6c90b6c989cf7524b3aa1d4dcbe0188'
+  SOURCE: '904fb8fc7a28c654e1ad00c4938114216c3ea544'
   APK: Station-3.0.10-BT3.apk
 jobs:
   entrega:
-    if: github.repository == 'felipeferreiraxx/Launcher-Station' && github.event.before == 'bc8c6184e6c90b6c989cf7524b3aa1d4dcbe0188' && github.run_attempt == 1
+    if: github.repository == 'felipeferreiraxx/Launcher-Station' && github.event.before == '904fb8fc7a28c654e1ad00c4938114216c3ea544' && github.run_attempt == 1
     runs-on: ubuntu-24.04
     timeout-minutes: 24
     permissions:
@@ -63,24 +63,23 @@ jobs:
         run: |
           sudo chmod a+rw /dev/kvm
           SIGNED_310=yes SESSION=bt3 bash checks/avd.sh 34
-      - name: Conferir os testes dos componentes antes de liberar o link
+      - name: Validar o Android e os testes com e sem Vulkan antes de liberar
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
-          for check in {1..42}; do
-            gh api "repos/$GITHUB_REPOSITORY/actions/runs/53299266313/jobs" > transfer.json
-            gh api "repos/$GITHUB_REPOSITORY/actions/runs/53298911431/jobs" > graphics.json
-            gh api "repos/$GITHUB_REPOSITORY/actions/runs/53299266212" > lint.json
-            if jq -e '.jobs|length==2 and all(.conclusion=="success")' transfer.json >/dev/null &&
-               jq -e '.jobs|any(.conclusion=="success")' graphics.json >/dev/null &&
-               jq -e '.conclusion=="success" and .head_sha==env.SOURCE' lint.json >/dev/null;then
+          for check in {1..54}; do
+            gh api "repos/$GITHUB_REPOSITORY/actions/runs/53299837090" > avd.json
+            gh api "repos/$GITHUB_REPOSITORY/actions/runs/53299837116" > lint.json
+            for result in avd.json lint.json;do
+              jq -e '.head_sha==env.SOURCE and .head_branch=="codex/station-310-downloads"' "$result" >/dev/null
+            done
+            if jq -e -s 'all(.conclusion=="success")' avd.json lint.json >/dev/null;then
               echo 'STATION_310_TEST_GATE_PASS'
               exit 0
             fi
-            if jq -e '.jobs|all(.status=="completed")' transfer.json >/dev/null &&
-               jq -e '.jobs|all(.status=="completed")' graphics.json >/dev/null;then
-              jq -c '.jobs[]|[.name,.conclusion]' transfer.json graphics.json
+            if jq -e -s 'any(.status=="completed" and .conclusion!="success")' avd.json lint.json >/dev/null;then
+              jq -c '[.name,.conclusion]' avd.json lint.json
               exit 1
             fi
             sleep 10
