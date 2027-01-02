@@ -91,10 +91,21 @@ one['catalog.queue.1']=queue
 two=metadata(id2,'Offline B',small,sha2)
 full=os.environ.get('TEST_LOCAL_DISC')=='314'
 extra={}
-if full:
-    from local314 import provision
-    real,filename,actual,identity=provision(adb,sh,prepare,base)
-    extra=metadata(identity,"Tenkaichi 3",filename,actual)
+demo=os.environ.get('OFFLINE_DRAW')=='yes'
+assert not (full and demo)
+if full or demo:
+    if full:
+        from local314 import provision
+        real,filename,actual,identity=provision(adb,sh,prepare,base)
+    else:
+        synthetic=Path('app/src/androidTest/assets/lab309.iso')
+        assert b'STTN_309.00' in synthetic.read_bytes()
+        actual=hashlib.sha256(synthetic.read_bytes()).hexdigest()
+        filename='31403140-0000-0000-0000-000000000005.ps2.iso'
+        real=base+'/no_backup/psp-0/'+filename
+        adb('push',synthetic,real);prepare(real)
+        identity='@file.ps2.iso.store.'+'4'*32
+    extra=metadata(identity,"Tenkaichi 3" if full else "Station Lab 314",filename,actual)
     extra['downloaded.'+identity]=901234567
     extra['bt3.'+identity]=True
     extra['vk.'+identity]=False
@@ -104,7 +115,7 @@ if full:
 active(0);put('library',one);put('library.user.7',two)
 ids={file:stat(file) for file in (left,right,partial,save)}
 assert ids[left].endswith(':'+str(big))
-if full:ids[real]=stat(real)
+if full or demo:ids[real]=stat(real)
 def check():
     assert sh('stat','-c','%u',base)==user
     assert sh('settings','get','global','airplane_mode_on')=='1'
@@ -146,8 +157,9 @@ for _ in range(140):
 check()
 stop();start();check()
 assert pkg not in adb('logcat','-b','events','-d','-s','am_crash','am_anr')
-if full:
+if full or demo:
     receipt(real)
     assert sh('sha256sum',real).split()[0]==actual
-    print('STATION_314_REAL_UPGRADE_OK same_inode=1 sha256=verified airplane=1')
+    if full:print('STATION_314_REAL_UPGRADE_OK same_inode=1 sha256=verified airplane=1')
+    if demo:print('STATION_314_DRAW_UPGRADE_OK same_inode=1 sha256=verified airplane=1')
 print('STATION_314_REPAIR_OK bytes=3020816384 sha256=verified offline=1 indexed=1 reopened=1 old_version_uninstalled=0',flush=True)

@@ -153,6 +153,7 @@ adb logcat -c
 if [[ "${SESSION:-}" == bt3 ]];then
   if [[ "${SIGNED_314:-}" == yes ]];then
     python3 -u checks/signing/upgrade314.py
+    if [[ "${OFFLINE_DRAW:-}" == yes ]];then python3 -u checks/signing/local-load314.py;fi
     if [[ "${TEST_LOCAL_DISC:-}" == 314 ]];then python3 -u checks/duel/continuous314.py;fi
     exit 0
   fi
