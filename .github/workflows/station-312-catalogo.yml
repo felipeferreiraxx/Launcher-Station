@@ -1,0 +1,32 @@
+name: Station 312 catalogo
+on:
+  push:
+    branches: [codex/station-312-por-partes]
+    paths: ['.github/workflows/station-312-catalogo.yml']
+permissions: {}
+jobs:
+  compatibilidade:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 3
+    steps:
+      - name: Conferir apenas catálogo e cabeçalhos HTTP, sem baixar mídia
+        run: |
+          python3 - <<'PY'
+          import http.client, ssl, json, re
+          ctx=ssl.create_default_context()
+          def request(method,path,headers):
+              c=http.client.HTTPSConnection("16.59.246.64",timeout=12,context=ctx)
+              c.request(method,path,headers=headers)
+              return c,c.getresponse()
+          c,r=request("GET","/api/catalog",{"Accept-Encoding":"identity"})
+          assert r.status==200
+          data=json.loads(r.read(768*1024))
+          c.close()
+          assert data.get("schema")==1
+          items=[v for v in data["games"] if v.get("platform")=="PS2" and v.get("bytes") in (3020816384,3199631360) and re.fullmatch(r"[0-9a-f]{32}",v.get("id",""))]
+          print("STATION_312_CANDIDATES",len(items))
+          for item in items[:2]:
+              c,r=request("HEAD","/download/"+item["id"],{"Accept-Encoding":"identity","Range":"bytes=0-0"})
+              print("STATION_312_HEADERS",r.status,"range",r.getheader("Content-Range")==f"bytes 0-0/{item['bytes']}","length",r.getheader("Content-Length")=="1","etag",bool(r.getheader("ETag")),"modified",bool(r.getheader("Last-Modified")))
+              c.close()
+          PY
