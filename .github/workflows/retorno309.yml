@@ -1,0 +1,45 @@
+name: Station retorno 309
+on:
+  push:
+    branches: [codex/station-309-desempenho]
+    paths: ['checks/roundtrip309.sh','.github/workflows/retorno309.yml']
+permissions:
+  contents: read
+  actions: read
+jobs:
+  verify:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 28
+    strategy:
+      fail-fast: false
+      matrix:
+        api: [34]
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+        with:
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+          run-id: 53293006437
+          pattern: motor309-*
+          path: native
+      - name: Check motor and prepare Android
+        run: |
+          set -euo pipefail
+          for abi in arm64-v8a x86_64; do
+            mkdir -p pair308/$abi
+            cp native/motor309-$abi/libPlay.so pair308/$abi/
+          done
+          echo 'e55a9478d4d903d737aed980b24084fd8d12cb94b1916d8bc6906b042c784449  pair308/arm64-v8a/libPlay.so' | sha256sum -c -
+          echo '29cc3dae6675c01b8ab8e8aef73693d8430232214e1693b55136496c604b37f8  pair308/x86_64/libPlay.so' | sha256sum -c -
+          curl -fLsS --retry 3 https://services.gradle.org/distributions/gradle-8.13-bin.zip -o "$RUNNER_TEMP/gradle.zip"
+          echo "20f1b1176237254a6fc204d8434196fa11a4cfb387567519c61556e8710aed78  $RUNNER_TEMP/gradle.zip" | sha256sum -c -
+          unzip -q "$RUNNER_TEMP/gradle.zip" -d "$RUNNER_TEMP"
+          echo "$RUNNER_TEMP/gradle-8.13/bin" >> "$GITHUB_PATH"
+          sudo apt-get update -qq
+          sudo apt-get install -y --no-install-recommends xorriso
+          python3 checks/probe309.py
+          sudo chmod a+rw /dev/kvm
+      - name: Android launch and controls
+        run: REPEAT_PS2=yes SESSION=bt3 bash checks/avd.sh ${{ matrix.api }}

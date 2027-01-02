@@ -1115,6 +1115,42 @@ public final class StationLab extends Instrumentation {
         });
         line("PS2 JNI loaded, menu, reconnect, 256 pairs of synthetic buttons");
     }
+    // Exercise the same menu, preference lookup and off-line launch as a library download.
+    private void repeatPs2()throws Exception{
+        startHome();
+        String key="@file.ps2.iso.store.30930930930930930930930930930930";
+        java.io.File dir=new java.io.File(a.getNoBackupFilesDir(),"psp-"+a.players.storage());
+        check(dir.isDirectory()||dir.mkdirs(),"create profile directory");
+        java.io.File iso=new java.io.File(dir,UUID.randomUUID()+".ps2.iso");
+        try(java.io.InputStream in=getContext().getAssets().open("lab309.iso");java.io.OutputStream out=new java.io.FileOutputStream(iso)){
+            byte[] buf=new byte[32768];
+            for(int n;(n=in.read(buf))>0;)out.write(buf,0,n);
+        }
+        ui(()->{
+            a.prefs.edit().putString("doc."+key,PspRules.LOCAL+iso.getName()).putString("label."+key,"Station Lab")
+              .putBoolean("add."+key,true).putBoolean("bt3."+key,true).putBoolean("vk."+key,false)
+              .putInt("speed."+key,0).apply();
+            a.scan();
+        });
+        until(()->a.byId(key)!=null&&a.atHome()&&a.hasWindowFocus(),"offline entry");
+        int lap=0;
+        for(Ps2Mode next:new Ps2Mode[]{Ps2Mode.LIGHT,Ps2Mode.LOW,Ps2Mode.ORIGINAL,Ps2Mode.LIGHT}){
+            waitForShelf("ready to launch");
+            ui(()->a.launch(a.byId(key)));
+            until(()->a.dialog!=null&&a.dialog.isShowing()&&a.dialog.getWindow().getDecorView().hasWindowFocus(),"performance dialog");
+            ui(()->{
+                click(next.label);
+                check(PairMenu.mode(a,a.byId(key))==next,"saved profile");
+                click("Jogar solo");
+            });
+            until(()->a.launcher.busy(),"start triggered");
+            until(()->!a.hasWindowFocus(),"player window");
+            until(()->a.hasWindowFocus()&&a.atHome(),"back at library");
+            line("Library returned lap "+(++lap)+" EE="+next.percent);
+            SystemClock.sleep(3100);
+        }
+        waitForShelf("final");
+    }
     private void bootTest()throws Exception{
         startHome();
         java.io.File dir=new java.io.File(a.getNoBackupFilesDir(),"psp-309");
@@ -1139,6 +1175,7 @@ public final class StationLab extends Instrumentation {
         Bundle b=new Bundle();
         try{
             line("API "+Build.VERSION.SDK_INT+" "+Build.MODEL);
+            if(args.containsKey("repeatPS2")){repeatPs2();b.putString("stream","STATION_REPEAT_OK\n");finish(Activity.RESULT_OK,b);return;}
             if(args.containsKey("speed")){bootTest();b.putString("stream","STATION_RETURN_OK\n");finish(Activity.RESULT_OK,b);return;}
             if("yes".equals(args.getString("bt3"))){bt3Test();b.putString("stream","STATION_BT3_PASS\n");finish(Activity.RESULT_OK,b);return;}
             if("yes".equals(args.getString("duo"))){duoTest();b.putString("stream","STATION_PAIR_PASS\n");finish(Activity.RESULT_OK,b);return;}

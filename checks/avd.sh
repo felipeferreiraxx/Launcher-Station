@@ -128,7 +128,7 @@ adb shell settings put system screen_off_timeout 10800000
 sleep 4
 adb logcat -c
 if [[ "${SESSION:-}" == bt3 ]];then
-  bash checks/bt3.sh
+  if [[ "${REPEAT_PS2:-}" == yes ]];then bash checks/roundtrip309.sh;else bash checks/bt3.sh;fi
   exit 0
 fi
 if [[ "${SESSION:-}" == duo308 ]];then
