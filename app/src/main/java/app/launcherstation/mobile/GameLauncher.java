@@ -21,6 +21,44 @@ final class GameLauncher {
     private boolean resumed,animated,returning;
     private int stream;
     private CancellationSignal fileRead;
+    static final int PS2_RESULT=731;
+    private String launchedKey;
+    private boolean enteredVulkan;
+    private long enteredAt;
+    void returnedPs2(int result){
+        String key=launchedKey;launchedKey=null;
+        if(key==null)return;
+        if(result==android.app.Activity.RESULT_OK){
+            a.prefs.edit().remove("ps2.issue."+key).apply();
+            return;
+        }
+        boolean previous=enteredVulkan;
+        long since=enteredAt;
+        String reason="O emulador fechou durante o jogo.";
+        if(Build.VERSION.SDK_INT>=30){
+            try{
+                for(android.app.ApplicationExitInfo info:a.getSystemService(android.app.ActivityManager.class)
+                    .getHistoricalProcessExitReasons(a.getPackageName(),0,12)){
+                    if(info.getTimestamp()<since||!(a.getPackageName()+":ps2").equals(info.getProcessName()))continue;
+                    switch(info.getReason()){
+                        case android.app.ApplicationExitInfo.REASON_LOW_MEMORY:reason="O Android encerrou o PS2 por falta de memória.";break;
+                        case android.app.ApplicationExitInfo.REASON_CRASH_NATIVE:reason="O motor de PS2 falhou.";break;
+                        case android.app.ApplicationExitInfo.REASON_ANR:reason="O emulador parou de responder.";break;
+                        case android.app.ApplicationExitInfo.REASON_CRASH:reason="A tela de PS2 falhou.";break;
+                        case android.app.ApplicationExitInfo.REASON_USER_REQUESTED:return;
+                        default:break;
+                    }
+                    break;
+                }
+            }catch(RuntimeException ignored){/* Android may not provide an exit reason. */}
+        }
+        boolean vk=!previous&&a.getPackageManager().hasSystemFeature(
+            android.content.pm.PackageManager.FEATURE_VULKAN_HARDWARE_VERSION,0x00400000);
+        String note=reason+" Próximo início em Estável com "+(vk?"Vulkan":"OpenGL")+". Seu jogo continua instalado.";
+        a.prefs.edit().putInt("speed."+key,Ps2Mode.COMPAT.ordinal()).putBoolean("vk."+key,vk)
+            .putString("ps2.issue."+key,note).apply();
+        a.notifyLocal(note);a.window.postDelayed(()->{if(foreground()&&!a.access.limited()&&a.userScreen==null)a.tip(note);},550);
+    }
     GameLauncher(MainActivity host){a=host;}
     boolean busy(){return state.busy();}
     private boolean foreground(){return resumed&&!a.isFinishing()&&!a.isDestroyed()&&a.hasWindowFocus();}
@@ -114,11 +152,14 @@ final class GameLauncher {
         if(screen!=null)screen.opening();
         boolean file=game.component==null;
         try{
-            if(animated){
-                Bundle transition=ActivityOptions.makeCustomAnimation(a,android.R.anim.fade_in,android.R.anim.fade_out).toBundle();
-                a.startActivity(target,transition);
-            }else a.startActivity(target);
+            Bundle transition=animated?ActivityOptions.makeCustomAnimation(a,android.R.anim.fade_in,android.R.anim.fade_out).toBundle():null;
+            if(PairMenu.performance(a,game)){
+                launchedKey=game.id;enteredVulkan=target.getBooleanExtra("vk",false);enteredAt=System.currentTimeMillis();
+                a.startActivityForResult(target,PS2_RESULT,transition);
+                a.scenery.evictAll();a.art.covers.evictAll();
+            }else a.startActivity(target,transition);
         }catch(RuntimeException ex){
+            launchedKey=null;
             fail(file?"Nenhum aplicativo compatível conseguiu abrir este formato.":"Jogo indisponível. Atualizando a biblioteca.");
             if(!file)a.scan();
             return;

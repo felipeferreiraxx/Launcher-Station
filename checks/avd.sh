@@ -89,7 +89,9 @@ elif [[ "${STATION_AUDIO:-}" == yes ]]; then
   audio=()
   export QEMU_AUDIO_DRV=pa PULSE_SINK=station
 fi
-emulator @station -port 5580 -accel on -no-window -no-boot-anim "${audio[@]}" -no-snapshot -gpu "$gpu" -feature -Vulkan -cores 2 -memory "$ram" > "$out/avd.log" 2>&1 &
+feature=-Vulkan
+if [[ "${VK_310:-}" == yes ]];then feature=Vulkan;fi
+emulator @station -port 5580 -accel on -no-window -no-boot-anim "${audio[@]}" -no-snapshot -gpu "$gpu" -feature "$feature" -cores 2 -memory "$ram" > "$out/avd.log" 2>&1 &
 pid=$!
 cleanup() {
   if [ "$?" != 0 ]; then
@@ -130,6 +132,7 @@ adb shell settings put system screen_off_timeout 10800000
 sleep 4
 adb logcat -c
 if [[ "${SESSION:-}" == bt3 ]];then
+  if [[ "${VK_310:-}" == yes ]];then bash checks/vk310.sh;exit 0;fi
   if [[ "${SCREEN_310:-}" == yes ]];then bash checks/screen310.sh;exit 0;fi
   if [[ "${SIGNED_309:-}" == yes ]];then bash checks/install309.sh;exit 0;fi
   if [[ "${REPEAT_PS2:-}" == yes ]];then bash checks/roundtrip309.sh;else bash checks/bt3.sh;fi

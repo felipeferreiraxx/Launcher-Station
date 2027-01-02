@@ -234,6 +234,7 @@ public final class MainActivity extends Activity {
     @Override protected void onActivityResult(int request,int result,Intent data){
         super.onActivityResult(request,result,data);
         switch(request){
+            case GameLauncher.PS2_RESULT:launcher.returnedPs2(result);break;
             case PspStore.CLOUD:psp.result(result,data);break;
             case Album.PICK:album.result(result,data);break;
             case GameImports.PS2:case GameImports.PSP:case GameImports.ART:case GameImports.GAME:

@@ -17,7 +17,7 @@ final class PairMenu {
         return performance(h,e)?Ps2Mode.resolve(h.prefs.getInt("speed."+e.id,Ps2Mode.forModel(android.os.Build.MODEL).ordinal())):Ps2Mode.ORIGINAL;
     }
     static boolean vulkan(MainActivity h,MainActivity.Entry e){
-        return (performance(h,e)||Tenkaichi.named(e.title)) && h.prefs.getBoolean("vk."+e.id,Ps2Mode.forModel(android.os.Build.MODEL)!=Ps2Mode.LIGHT)
+        return (performance(h,e)||Tenkaichi.named(e.title)) && h.prefs.getBoolean("vk."+e.id,true)
                 && h.getPackageManager().hasSystemFeature(android.content.pm.PackageManager.FEATURE_VULKAN_HARDWARE_VERSION,0x00400000);
     }
     static boolean supports(MainActivity.Entry e){return psp(e)||ps2(e);}
@@ -87,7 +87,7 @@ final class PairMenu {
     void title(String s){
         TextView t=label(s,19,0xffeaf7ff);t.setTypeface(Typeface.DEFAULT_BOLD);body.addView(t);
     }
-    private final Button[] modes=new Button[3];
+    private final Button[] modes=new Button[Ps2Mode.values().length];
     private TextView explanation;
     void chooseMode(Ps2Mode mode){
         h.prefs.edit().putInt("speed."+e.id,mode.ordinal()).apply();
@@ -107,8 +107,9 @@ final class PairMenu {
             b.setBackground(bg);
         }
         explanation.setText(mode==Ps2Mode.ORIGINAL?"Tela cheia em 4:3 e ritmo original do PS2. Use se houver falhas no jogo.":
-                mode==Ps2Mode.LIGHT?"Saída até 640 × 480. Recomendado para o Moto G34.":
-                "Saída até 480 × 360. Pode alterar o ritmo e os efeitos. Se falhar, volte para Leve.");
+                mode==Ps2Mode.COMPAT?"Até 640 × 480, com o ritmo original do PS2. Recomendado quando a luta fecha no Moto G34.":
+                mode==Ps2Mode.LIGHT?"Até 640 × 480, com o processador emulado a 75%.":
+                "Até 480 × 360, com o processador emulado a 60%. Se a partida fechar, use Estável.");
     }
     private void profiles(){
         LinearLayout bar=row();
@@ -142,6 +143,8 @@ final class PairMenu {
         if(psp(e)&&!PairBuild.PSP&&h.getPackageName().endsWith(".bt3"))info("Este piloto é para PS2. PSP disponível em modo solo.");
         else if(ps2(e)&&!PairBuild.PS2)info("Esta compilação não possui a segunda porta de PS2. Use o piloto com suporte a dois controles.");
         else if(tune){
+            String last=h.prefs.getString("ps2.issue."+e.id,"");
+            if(!last.isEmpty())info(last);
             profiles();
             info("Para jogar em dupla, conecte os controles e escolha Duel → 1P VS 2P → Single Battle.");
         }else info(psp(e)?"PSP experimental  ·  Abra Network Battle nas duas telas. Crie uma sala em J1 e entre com J2. Use a mesma versão nos dois lados.":"PS2  ·  Selecione o modo para dois jogadores dentro do jogo.");

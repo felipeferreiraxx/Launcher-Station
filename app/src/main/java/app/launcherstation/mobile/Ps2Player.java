@@ -83,6 +83,8 @@ public final class Ps2Player extends Activity implements TextureView.SurfaceText
     private static final java.util.concurrent.ExecutorService loader=java.util.concurrent.Executors.newSingleThreadExecutor();
     @Override public void onCreate(Bundle saved){
         super.onCreate(saved);sequence++;
+        // Android only delivers this result on normal finish, never on a native process crash.
+        setResult(RESULT_OK);
         duo=PairBuild.PS2&&!getIntent().getBooleanExtra("solo",true);
         pair=new PadPair(this,getIntent(),this::controllersChanged);controllersChanged();pair.start();
         getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
@@ -146,7 +148,8 @@ public final class Ps2Player extends Activity implements TextureView.SurfaceText
     static void configure(Ps2Mode mode,boolean vk){
         com.virtualapplications.play.SettingsManager.setPreferenceInteger("video.gshandler",vk?1:0);
         if(!PairBuild.PS2)return;
-        com.virtualapplications.play.SettingsManager.setPreferenceInteger("station.ee",mode.ordinal());
+        // The compatibility mode changes only the size of the output. Never underclock it.
+        com.virtualapplications.play.SettingsManager.setPreferenceInteger("station.ee",mode==Ps2Mode.COMPAT?0:mode.ordinal());
         com.virtualapplications.play.SettingsManager.setPreferenceInteger("renderer.opengl.resfactor",1);
         com.virtualapplications.play.SettingsManager.setPreferenceBoolean("renderer.ramreads.enabled",mode.readback(vk));
         com.virtualapplications.play.SettingsManager.setPreferenceBoolean("ps2.limitframerate",true);

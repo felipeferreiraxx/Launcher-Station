@@ -73,7 +73,9 @@ public class SpeedTest {
         }
     }
     public static void main(String[] args)throws Exception{
-        check(Ps2Mode.forModel("moto g34 5G")==Ps2Mode.LIGHT);
+        check(Ps2Mode.forModel("moto g34 5G")==Ps2Mode.COMPAT);
+        check(Ps2Mode.resolve(3).percent==100&&Ps2Mode.resolve(3).width(1600,720)==640);
+        check(Ps2Mode.COMPAT.readback(true)&&Ps2Mode.COMPAT.readback(false));
         check(Ps2Mode.forModel("Moto G32")==Ps2Mode.ORIGINAL);
         check(Ps2Mode.forModel(null)==Ps2Mode.ORIGINAL);
         check(Ps2Mode.resolve(-1)==Ps2Mode.ORIGINAL);

@@ -6,7 +6,7 @@ adb install -r app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk
 timeout 135 adb shell am instrument -w -r -e bt3 yes "$base.test/$base.StationLab" | tee "$RUNNER_TEMP/bt3.log"
 grep -F STATION_BT3_PASS "$RUNNER_TEMP/bt3.log"
 
-for pair in '1 75' '2 60' '0 100'; do
+for pair in '1 75' '2 60' '0 100' '3 100'; do
   read -r mode pct <<< "$pair"
   adb logcat -c
   out="$RUNNER_TEMP/boot-$mode"
@@ -36,4 +36,4 @@ for pair in '1 75' '2 60' '0 100'; do
   fi
   if adb logcat -d -b events -s am_anr am_crash | grep -F "$base";then exit 1;fi
 done
-echo STATION_309_BOOT_PASS
+echo STATION_310_BOOT_PASS

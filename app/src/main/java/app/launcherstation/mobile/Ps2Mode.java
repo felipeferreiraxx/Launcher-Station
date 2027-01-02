@@ -6,17 +6,18 @@ import java.util.Locale;
 enum Ps2Mode {
     ORIGINAL("Original",100,0),
     LIGHT("Leve",75,640),
-    LOW("Mais leve",60,480);
+    LOW("Mais leve",60,480),
+    COMPAT("Estável",100,640);
 
     final String label;
     final int percent,maxWidth;
     Ps2Mode(String s,int ratio,int limit){label=s;percent=ratio;maxWidth=limit;}
     static Ps2Mode forModel(String name){
         String id=name==null?"":name.toLowerCase(Locale.ROOT).replaceAll("[^a-z0-9]","");
-        return id.contains("motog34")?LIGHT:ORIGINAL;
+        return id.contains("motog34")?COMPAT:ORIGINAL;
     }
     static Ps2Mode resolve(int index){
-        return index==1?LIGHT:index==2?LOW:ORIGINAL;
+        return index==1?LIGHT:index==2?LOW:index==3?COMPAT:ORIGINAL;
     }
     int width(int w,int h){
         int cap=maxWidth==0?w:Math.min(w,maxWidth);

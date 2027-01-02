@@ -1073,7 +1073,7 @@ public final class StationLab extends Instrumentation {
                 menu.chooseMode(profile);
                 check(PairMenu.mode(a,menu.e)==profile,"profile choice");
                 Ps2Player.configure(profile,true);
-                check(com.virtualapplications.play.SettingsManager.getPreferenceInteger("station.ee")==profile.ordinal(),"native mode");
+                check(com.virtualapplications.play.SettingsManager.getPreferenceInteger("station.ee")==(profile==Ps2Mode.COMPAT?0:profile.ordinal()),"native mode");
                 check(com.virtualapplications.play.SettingsManager.getPreferenceBoolean("renderer.ramreads.enabled")==profile.readback(true),"native readbacks");
             }
             menu.chooseMode(Ps2Mode.LIGHT);
@@ -1161,7 +1161,7 @@ public final class StationLab extends Instrumentation {
             for(int n;(n=in.read(buf))>0;)out.write(buf,0,n);
         }
         String token=args.getString("speed");
-        Intent game=new Intent(a,Ps2Player.class).putExtra("speed",Integer.parseInt(token))
+        Intent game=new Intent(a,Ps2Player.class).putExtra("speed",Integer.parseInt(token)).putExtra("vk",args.containsKey("vk310"))
             .putExtra("game",iso.getAbsolutePath()).putExtra("discKey","@file.ps2.iso.lab309")
             .putExtra("meter",true).putExtra("solo",true);
         ui(()->a.startActivity(game));

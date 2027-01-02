@@ -13,7 +13,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        api: [33, 35]
+        api: [33, 34, 35]
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
@@ -42,7 +42,12 @@ jobs:
           python3 checks/probe309.py
           sudo chmod a+rw /dev/kvm
       - name: Tela apagada, aviso, biblioteca, controles e PS2
-        run: SCREEN_310=yes SESSION=bt3 bash checks/avd.sh ${{ matrix.api }}
+        run: |
+          if [[ "${{ matrix.api }}" == 34 ]]; then
+            VK_310=yes SESSION=bt3 STATION_GPU=swiftshader bash checks/avd.sh 34
+          else
+            SCREEN_310=yes SESSION=bt3 bash checks/avd.sh ${{ matrix.api }}
+          fi
 
   art:
     runs-on: ubuntu-24.04
