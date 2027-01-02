@@ -10,7 +10,7 @@ public final class PieceReaderTest {
     static void check(boolean ok){assertions++;if(!ok)throw new AssertionError(assertions);}
     static byte value(long x){return (byte)(x^(x>>>11)^(x>>>21)^(x>>>30));}
     static class Endpoint implements PieceReader.Source,PieceReader.Signal {
-        int method,attempts,reads,prompts,retries;long network,hits;boolean resume=true;
+        int scenario,attempts,reads,prompts,retries;long network,hits;boolean resume=true;
         public void show(long used,long reused,boolean wait){network=used;hits=reused;}
         public boolean allow(boolean budget,long used){if(budget)prompts++;else retries++;return resume;}
         PieceReader session(Path path,int profile)throws IOException{
@@ -26,21 +26,21 @@ public final class PieceReaderTest {
                     if(getRequestMethod().equals("HEAD"))return 206;
                     check("\"station\"".equals(getRequestProperty("If-Range")));
                     check(last-first<PieceReader.PART);attempts++;
-                    if(method==5&&attempts<=2||method==6)return 503;
-                    return method==1?200:206;
+                    if(scenario==5&&attempts<=2||scenario==6)return 503;
+                    return scenario==1?200:206;
                 }
                 public String getHeaderField(String k){
                     boolean get=getRequestMethod().equals("GET");
-                    if(k.equals("ETag"))return get&&method==2?"\"stale\"":"\"station\"";
-                    if(k.equals("Content-Range"))return "bytes "+(first+(get&&method==3?1:0))+"-"+last+"/"+SIZE;
-                    if(k.equals("Content-Encoding")&&get&&method==4)return "gzip";
+                    if(k.equals("ETag"))return get&&scenario==2?"\"stale\"":"\"station\"";
+                    if(k.equals("Content-Range"))return "bytes "+(first+(get&&scenario==3?1:0))+"-"+last+"/"+SIZE;
+                    if(k.equals("Content-Encoding")&&get&&scenario==4)return "gzip";
                     return null;
                 }
                 public long getContentLengthLong(){return last-first+1;}
                 public InputStream getInputStream(){
                     reads++;byte[] body=new byte[(int)(last-first+1)];
                     for(int i=0;i<body.length;i++)body[i]=value(first+i);
-                    return new ByteArrayInputStream(body,0,method==7?128:body.length);
+                    return new ByteArrayInputStream(body,0,scenario==7?128:body.length);
                 }
                 public void connect(){}public void disconnect(){}public boolean usingProxy(){return false;}
             };
@@ -66,11 +66,11 @@ public final class PieceReaderTest {
         probe(good.session(tmp,0),0,20);check(good.reads==reads+1);
         probe(good.session(tmp,1),0,20);check(good.reads==reads+2);
         for(int bad:new int[]{1,2,3,4,6,7}){
-            Endpoint e=new Endpoint();e.method=bad;e.resume=false;
+            Endpoint e=new Endpoint();e.scenario=bad;e.resume=false;
             try{probe(e.session(tmp,10+bad),100,64);throw new AssertionError();}
             catch(IOException expected){check(bad==7||e.reads==0);}
         }
-        Endpoint down=new Endpoint();down.method=5;probe(down.session(tmp,99),128,88);
+        Endpoint down=new Endpoint();down.scenario=5;probe(down.session(tmp,99),128,88);
         check(down.retries==1&&down.reads==1);
         Endpoint cap=new Endpoint();cap.resume=false;
         PieceReader limited=cap.session(tmp,92);
