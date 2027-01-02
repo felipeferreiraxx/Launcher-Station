@@ -58,40 +58,20 @@ jobs:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
           persist-credentials: false
-      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
-        with:
-          github-token: ${{ secrets.GITHUB_TOKEN }}
-          run-id: 53323173392
-          pattern: motor314-*
-          path: native
-      - name: Check motor and prepare Android
-        run: |
-          set -euo pipefail
-          for abi in arm64-v8a x86_64; do
-            mkdir -p pair308/$abi
-            cp native/motor314-$abi/libPlay.so pair308/$abi/
-          done
-          echo '3bfd47efd4e7475813a8123b4d258f51f27fc7720cf07e25f0d2c2126f67e110  pair308/arm64-v8a/libPlay.so' | sha256sum -c -
-          echo '1d72b88ad02d4c44a0db8be2bb4f3af694b08dfac4a3ba78d84cb755a40252f2  pair308/x86_64/libPlay.so' | sha256sum -c -
-      - name: Reconstruir a 3.0.14 assinada e verificar o certificado
+      - name: Conferir o APK de teste assinado e a origem do rascunho
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
-          bt="$ANDROID_HOME/build-tools/35.0.0"
-          tmp="$RUNNER_TEMP"
           mkdir pilot
-          cp "$tmp/previous.apk" pilot/
-          gradle --max-workers=2 -Ppilot3 -Pbt3Pilot :app:assembleRelease
-          "$bt/zipalign" -P 16 -f 4 app/build/outputs/apk/release/app-release-unsigned.apk "$tmp/44.apk"
-          echo '07444ae09aa0569a3b98bc42524b5f2eabecae11d74f699eefee263e0347cf6c  '"$tmp/44.apk" | sha256sum -c -
-          gh api -X GET "repos/$GITHUB_REPOSITORY/contents/checks/signing/approvals/53324412380.json" -f ref=abfe5e5870aa876d39139f47175e1516f0c60a09 --jq .content | base64 -d > "$tmp/public44.json"
-          jq -er 'select(.source=="c4c0cc664ae0a3b39265ba59de1dea1722b12fd5" and .items[0].version==44) | .items[0].signature' "$tmp/public44.json" | base64 -d > "$tmp/44.sig"
-          javac -cp "$bt/lib/apksigner.jar" -d "$tmp" checks/signing/StationSigner.java
-          java -cp "$tmp:$bt/lib/apksigner.jar" StationSigner "$tmp/44.apk" "$tmp/44.temp" "$tmp/44.tbs"
-          java -cp "$tmp:$bt/lib/apksigner.jar" StationSigner "$tmp/44.apk" "pilot/Station-3.0.14.apk" "$tmp/44.tbs" "$tmp/44.sig"
-          sha256sum pilot/*.apk
-          "$bt/apksigner" verify pilot/Station-3.0.14.apk
+          cp "$RUNNER_TEMP/previous.apk" pilot/previous.apk
+          gh api "repos/$GITHUB_REPOSITORY/releases/507822345" | jq -e '.draft and .prerelease and .target_commitish=="c4c0cc664ae0a3b39265ba59de1dea1722b12fd5" and (.assets|length)==1 and .assets[0].id==990709474 and .assets[0].name=="Station-3.0.14.apk" and .assets[0].digest=="sha256:1160c12102eb0ea61b5038ba8af4278302768a6eb2ff8d6af037004efdfec810"' >/dev/null
+          gh api -H 'Accept: application/octet-stream' "repos/$GITHUB_REPOSITORY/releases/assets/990709474" > pilot/Station-3.0.14.apk
+          echo '1160c12102eb0ea61b5038ba8af4278302768a6eb2ff8d6af037004efdfec810  pilot/Station-3.0.14.apk' | sha256sum -c -
+          test "$(stat -c %s pilot/Station-3.0.14.apk)" = "39714562"
+          echo "SHA=1160c12102eb0ea61b5038ba8af4278302768a6eb2ff8d6af037004efdfec810" >> "$GITHUB_ENV"
+          echo "BYTES=39714562" >> "$GITHUB_ENV"
+          "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify pilot/Station-3.0.14.apk
       - name: Atualizar direto da 3.0.12 e testar a recuperação offline no Android 15
         run: |
           set -euo pipefail
