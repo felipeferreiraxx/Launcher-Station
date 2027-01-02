@@ -8,6 +8,8 @@ O atalho abre a atividade inicial da outra Station. A execução do jogo continu
 
 Na 3.0.10 ou na 3.0.11, para jogos de catálogo já instalados, mantenha o cartão pressionado em **Jogos**, escolha **Salvar cópia no celular** e indique uma pasta local com espaço. Para usar a cópia em outra versão, escolha **Adicionar jogo** e selecione o arquivo. A cópia da mídia não leva os cartões de memória nem as preferências. Consulte [Downloads, capas, notificações e recuperação do PS2](DOWNLOADS-310.md).
 
+O Android padrão não permite a transferência privada. Consulte o [teste de acesso e cópia local](checks/migration/README.md) antes de tentar recuperar a mídia. O procedimento de cópia exige que o usuário já tenha acesso administrativo ao aparelho.
+
 ## Identidade permanente
 
 - Branch de teste `codex/station-311-assinatura`. O APK usa `app.launcherstation.mobile.station.bt3` e código de versão 41. Mantenha esse identificador e a mesma chave em todas as atualizações desta linha. Aumente o código a cada nova versão.
