@@ -24,6 +24,7 @@ for ext in ('cpp','h'):
     p.write_text(s)
 PY
 python3 ../checks/play309.py
+python3 ../checks/play314.py
 ndk="$ANDROID_HOME/ndk/27.2.12479018"
 if [ ! -d "$ndk" ];then "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" 'ndk;27.2.12479018';fi
 export CMAKE_POLICY_VERSION_MINIMUM=3.5

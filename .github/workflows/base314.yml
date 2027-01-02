@@ -49,6 +49,7 @@ jobs:
           gh api -X GET "repos/$GITHUB_REPOSITORY/contents/checks/signing/approvals/53313608454.json" -f ref=13c4272d5a4ba15d56f75fef63891ecb11704a99 --jq .content | base64 -d > "$tmp/public.json"
           jq -er '.items[0].signature' "$tmp/public.json" | base64 -d > "$tmp/43.sig"
           javac -cp "$bt/lib/apksigner.jar" -d "$tmp" checks/signing/StationSigner.java
+          java -cp "$tmp:$bt/lib/apksigner.jar" StationSigner "$tmp/43.apk" "$tmp/43.temp" "$tmp/43.tbs"
           java -cp "$tmp:$bt/lib/apksigner.jar" StationSigner "$tmp/43.apk" "$tmp/previous.apk" "$tmp/43.tbs" "$tmp/43.sig"
           echo '9e3adbd5aa1d37df5ab73c5c943dc988473d30e47ec789e208f53db52e02b9b3  '"$tmp/previous.apk" | sha256sum -c -
           "$bt/apksigner" verify "$tmp/previous.apk"
