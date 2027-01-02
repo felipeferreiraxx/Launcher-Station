@@ -27,6 +27,10 @@ sudo apt-get install -y --no-install-recommends xorriso
 python3 checks/probe309.py
 # This is a synthetic ISO9660 filesystem and a timing loop with no game code or media.
 export STREAM_API="${1:-34}"
+if [[ "$STREAM_API" == 35 ]];then
+  # Exercise only the model selection branch on the Android 15 emulator. Its GPU remains virtual.
+  sed -i 's/Ps2Mode.g34(android.os.Build.MODEL)/Ps2Mode.g34("moto g34 5G")/g' app/src/main/java/app/launcherstation/mobile/{PairMenu,Ps2Player}.java
+fi
 python3 - <<'PY'
 import os,struct
 from pathlib import Path

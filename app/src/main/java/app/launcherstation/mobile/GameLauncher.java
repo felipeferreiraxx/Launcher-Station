@@ -30,11 +30,13 @@ final class GameLauncher {
         if(key==null)return;
         if(result==android.app.Activity.RESULT_OK){
             android.content.SharedPreferences.Editor save=a.prefs.edit().remove("ps2.issue."+key);
-            if(data!=null&&data.getBooleanExtra("glFallback",false))save.putBoolean("vk."+key,false);
+            if(data!=null&&data.getBooleanExtra("glFallback",false))save.putBoolean(Ps2Mode.videoKey(PairMenu.g34(),key),false);
             save.apply();
             return;
         }
         boolean previous=enteredVulkan;
+        boolean g34=PairMenu.g34();
+        String diagnostic="";
         long since=enteredAt;
         String reason="O emulador fechou durante o jogo.";
         if(Build.VERSION.SDK_INT>=30){
@@ -42,6 +44,7 @@ final class GameLauncher {
                 for(android.app.ApplicationExitInfo info:a.getSystemService(android.app.ActivityManager.class)
                     .getHistoricalProcessExitReasons(a.getPackageName(),0,12)){
                     if(info.getTimestamp()<since||!(a.getPackageName()+":ps2").equals(info.getProcessName()))continue;
+                    diagnostic=" Código Android "+info.getReason()+", status "+info.getStatus()+".";
                     switch(info.getReason()){
                         case android.app.ApplicationExitInfo.REASON_LOW_MEMORY:reason="O Android encerrou o PS2 por falta de memória.";break;
                         case android.app.ApplicationExitInfo.REASON_CRASH_NATIVE:reason="O motor de PS2 falhou.";break;
@@ -54,10 +57,11 @@ final class GameLauncher {
                 }
             }catch(RuntimeException ignored){/* Android may not provide an exit reason. */}
         }
-        boolean vk=!previous&&a.getPackageManager().hasSystemFeature(
+        // A failure on this model should not silently select the slow Vulkan path.
+        boolean vk=!g34&&!previous&&a.getPackageManager().hasSystemFeature(
             android.content.pm.PackageManager.FEATURE_VULKAN_HARDWARE_VERSION,0x00400000);
-        String note=reason+" Próximo início em Estável com "+(vk?"Vulkan":"OpenGL")+(key.startsWith(StationCatalog.PARTS)?". Abra por partes de novo no catálogo.":". Seu jogo continua instalado.");
-        a.prefs.edit().putInt("speed."+key,Ps2Mode.COMPAT.ordinal()).putBoolean("vk."+key,vk)
+        String note=reason+diagnostic+" Próximo início em Estável com "+(vk?"Vulkan":"OpenGL compatível")+(key.startsWith(StationCatalog.PARTS)?". Abra por partes de novo no catálogo.":". Seu jogo continua instalado.");
+        a.prefs.edit().putInt(Ps2Mode.speedKey(g34,key),Ps2Mode.COMPAT.ordinal()).putBoolean(Ps2Mode.videoKey(g34,key),vk)
             .putString("ps2.issue."+key,note).apply();
         a.notifyLocal(note);a.window.postDelayed(()->{if(foreground()&&!a.access.limited()&&a.userScreen==null)a.tip(note);},550);
     }

@@ -86,7 +86,8 @@ try:
         waitfor('Clock active EE=100',40)
         time.sleep(4)
         state=logs()
-        assert 'Started EE=100 output=640x480' in state and 'Fatal signal' not in state
+        output="480x360" if os.environ["STREAM_API"]=="35" else "640x480"
+        assert 'Started EE=100 output='+output+' vk=false direct=true safeGL=true' in state and 'Fatal signal' not in state
         print('STATION_312_STARTED',attempt,state[-1500:],flush=True)
         sh('input','keyevent','KEYCODE_BACK')
         waitfor('Session closed',16)

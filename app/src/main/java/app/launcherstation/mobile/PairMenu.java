@@ -13,12 +13,13 @@ final class PairMenu {
     static boolean performance(MainActivity h,MainActivity.Entry e){
         return PairBuild.PS2&&ps2(e)&&(e.id.startsWith(StationCatalog.PARTS)||Tenkaichi.fromId(e.id)!=null||Tenkaichi.named(e.title)||h.prefs.getBoolean("bt3."+e.id,false));
     }
+    static boolean g34(){return Ps2Mode.g34(android.os.Build.MODEL);}
     static Ps2Mode mode(MainActivity h,MainActivity.Entry e){
         Ps2Mode initial=e.id.startsWith(StationCatalog.PARTS)?Ps2Mode.COMPAT:Ps2Mode.forModel(android.os.Build.MODEL);
-        return performance(h,e)?Ps2Mode.resolve(h.prefs.getInt("speed."+e.id,initial.ordinal())):Ps2Mode.ORIGINAL;
+        return performance(h,e)?Ps2Mode.resolve(h.prefs.getInt(Ps2Mode.speedKey(g34(),e.id),initial.ordinal())):Ps2Mode.ORIGINAL;
     }
     static boolean vulkan(MainActivity h,MainActivity.Entry e){
-        return (performance(h,e)||Tenkaichi.named(e.title)) && h.prefs.getBoolean("vk."+e.id,true)
+        return (performance(h,e)||Tenkaichi.named(e.title)) && h.prefs.getBoolean(Ps2Mode.videoKey(g34(),e.id),!g34())
                 && h.getPackageManager().hasSystemFeature(android.content.pm.PackageManager.FEATURE_VULKAN_HARDWARE_VERSION,0x00400000);
     }
     static boolean supports(MainActivity.Entry e){return psp(e)||ps2(e);}
@@ -93,7 +94,7 @@ final class PairMenu {
     private final Button[] modes=new Button[Ps2Mode.values().length];
     private TextView explanation;
     void chooseMode(Ps2Mode mode){
-        h.prefs.edit().putInt("speed."+e.id,mode.ordinal()).apply();
+        h.prefs.edit().putInt(Ps2Mode.speedKey(g34(),e.id),mode.ordinal()).apply();
         showMode(mode);
     }
     private void showMode(Ps2Mode mode){
@@ -110,7 +111,7 @@ final class PairMenu {
             b.setBackground(bg);
         }
         explanation.setText(mode==Ps2Mode.ORIGINAL?"Tela cheia em 4:3 e ritmo original do PS2. Use se houver falhas no jogo.":
-                mode==Ps2Mode.COMPAT?"Até 640 × 480, com o ritmo original do PS2. Recomendado quando a luta fecha no Moto G34.":
+                mode==Ps2Mode.COMPAT?(g34()?"Moto G34 · 480 × 360. Desmarque Vulkan para usar OpenGL compatível e saída direta.":"Até 640 × 480. Com Vulkan desmarcado, usa OpenGL compatível e saída direta."):
                 mode==Ps2Mode.LIGHT?"Até 640 × 480, com o processador emulado a 75%.":
                 "Até 480 × 360, com o processador emulado a 60%. Se a partida fechar, use Estável.");
     }
@@ -131,7 +132,7 @@ final class PairMenu {
         LinearLayout tools=row();
         if(h.getPackageManager().hasSystemFeature(android.content.pm.PackageManager.FEATURE_VULKAN_HARDWARE_VERSION,0x00400000)){
             CheckBox vk=new CheckBox(h);vk.setText("Usar Vulkan");vk.setChecked(vulkan(h,e));
-            vk.setOnCheckedChangeListener((v,b)->h.prefs.edit().putBoolean("vk."+e.id,b).apply());add(tools,vk,40);
+            vk.setOnCheckedChangeListener((v,b)->h.prefs.edit().putBoolean(Ps2Mode.videoKey(g34(),e.id),b).apply());add(tools,vk,40);
         }
         CheckBox meter=new CheckBox(h);meter.setText("Mostrar desempenho");meter.setTextSize(13);
         meter.setChecked(h.prefs.getBoolean("meter."+e.id,true));
@@ -147,7 +148,7 @@ final class PairMenu {
         else if(ps2(e)&&!PairBuild.PS2)info("Esta compilação não possui a segunda porta de PS2. Use o piloto com suporte a dois controles.");
         else if(tune){
             String last=h.prefs.getString("ps2.issue."+e.id,"");
-            if(!last.isEmpty())info(last);
+            if(!last.isEmpty()&&(!g34()||h.prefs.contains(Ps2Mode.speedKey(true,e.id))))info(last);
             profiles();
             info("Para jogar em dupla, conecte os controles e escolha Duel → 1P VS 2P → Single Battle.");
         }else info(psp(e)?"PSP experimental  ·  Abra Network Battle nas duas telas. Crie uma sala em J1 e entre com J2. Use a mesma versão nos dois lados.":"PS2  ·  Selecione o modo para dois jogadores dentro do jogo.");

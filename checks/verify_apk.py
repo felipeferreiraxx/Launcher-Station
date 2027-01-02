@@ -116,8 +116,8 @@ def main():
             expect({'assets/licenses/PPSSPP.txt','assets/licenses/Station.txt','assets/compat.ini'}<=files,'recursos do motor ausentes')
             print('Motor integrado, licenças e duas arquiteturas verificadas.')
         if args.bt3:
-            for abi,digest in [('arm64-v8a','e55a9478d4d903d737aed980b24084fd8d12cb94b1916d8bc6906b042c784449'),
-                               ('x86_64','29cc3dae6675c01b8ab8e8aef73693d8430232214e1693b55136496c604b37f8')]:
+            for abi,digest in [('arm64-v8a','7e82b7f980771e3982e5816a356a5249301880c9ba675fafec14c7f73668b3da'),
+                               ('x86_64','5b5229785bc8c4ea650f7d1131ad4c8d21ff91371e1b7763aa5601b563a099c4')]:
                 expect(pkg.read('lib/'+abi+'/libstationgpu.so')[:4]==bytes.fromhex('7f454c46'),'verificação Vulkan ausente')
                 expect(hashlib.sha256(pkg.read('lib/'+abi+'/libPlay.so')).hexdigest()==digest,'motor incorreto '+abi)
             expect(b'SLUS_216.78' in dex and b'SLES_549.45' in dex and b'video.gshandler' in dex and b'station.ee' in dex,'BT3 ausente')

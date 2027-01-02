@@ -12,9 +12,21 @@ enum Ps2Mode {
     final String label;
     final int percent,maxWidth;
     Ps2Mode(String s,int ratio,int limit){label=s;percent=ratio;maxWidth=limit;}
-    static Ps2Mode forModel(String name){
+    static boolean g34(String name){
         String id=name==null?"":name.toLowerCase(Locale.ROOT).replaceAll("[^a-z0-9]","");
-        return id.contains("motog34")?COMPAT:ORIGINAL;
+        return id.contains("motog34");
+    }
+    static Ps2Mode forModel(String name){return g34(name)?COMPAT:ORIGINAL;}
+    boolean compatibleGl(boolean vulkan){return this==COMPAT&&!vulkan;}
+    int surfaceWidth(int w,int h,boolean phone){
+        return this==COMPAT&&phone?LOW.width(w,h):width(w,h);
+    }
+    static String videoKey(boolean phone,String id){
+        // Old builds flipped vk on any interruption, even low-memory exits.
+        return (phone?"video313.vk.":"vk.")+id;
+    }
+    static String speedKey(boolean phone,String id){
+        return (phone?"video313.speed.":"speed.")+id;
     }
     static Ps2Mode resolve(int index){
         return index==1?LIGHT:index==2?LOW:index==3?COMPAT:ORIGINAL;

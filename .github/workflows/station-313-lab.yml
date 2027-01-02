@@ -21,18 +21,18 @@ jobs:
       - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
         with:
           github-token: ${{ secrets.GITHUB_TOKEN }}
-          run-id: 53293006437
-          pattern: motor309-*
+          run-id: 53312434863
+          pattern: motor313-*
           path: native
       - name: Check motor and prepare Android
         run: |
           set -euo pipefail
           for abi in arm64-v8a x86_64; do
             mkdir -p pair308/$abi
-            cp native/motor309-$abi/libPlay.so pair308/$abi/
+            cp native/motor313-$abi/libPlay.so pair308/$abi/
           done
-          echo 'e55a9478d4d903d737aed980b24084fd8d12cb94b1916d8bc6906b042c784449  pair308/arm64-v8a/libPlay.so' | sha256sum -c -
-          echo '29cc3dae6675c01b8ab8e8aef73693d8430232214e1693b55136496c604b37f8  pair308/x86_64/libPlay.so' | sha256sum -c -
+          echo '7e82b7f980771e3982e5816a356a5249301880c9ba675fafec14c7f73668b3da  pair308/arm64-v8a/libPlay.so' | sha256sum -c -
+          echo '5b5229785bc8c4ea650f7d1131ad4c8d21ff91371e1b7763aa5601b563a099c4  pair308/x86_64/libPlay.so' | sha256sum -c -
           curl -fLsS --retry 3 https://services.gradle.org/distributions/gradle-8.13-bin.zip -o "$RUNNER_TEMP/gradle.zip"
           echo "20f1b1176237254a6fc204d8434196fa11a4cfb387567519c61556e8710aed78  $RUNNER_TEMP/gradle.zip" | sha256sum -c -
           unzip -q "$RUNNER_TEMP/gradle.zip" -d "$RUNNER_TEMP"

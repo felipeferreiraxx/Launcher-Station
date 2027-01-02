@@ -78,6 +78,13 @@ public class SpeedTest {
         check(Ps2Mode.resolve(3).percent==100&&Ps2Mode.resolve(3).width(1600,720)==640);
         check(Ps2Mode.COMPAT.readback(true)&&Ps2Mode.COMPAT.readback(false));
         check(Ps2Mode.forModel("Moto G32")==Ps2Mode.ORIGINAL);
+        check(Ps2Mode.g34("motorola moto g34 5G")&&Ps2Mode.g34("MOTO-G34")&&!Ps2Mode.g34(null));
+        check(Ps2Mode.COMPAT.surfaceWidth(1600,720,true)==480);
+        check(Ps2Mode.COMPAT.surfaceWidth(1600,720,false)==640);
+        check(Ps2Mode.COMPAT.compatibleGl(false)&&!Ps2Mode.COMPAT.compatibleGl(true));
+        check(!Ps2Mode.LIGHT.compatibleGl(false)&&!Ps2Mode.LOW.compatibleGl(false));
+        check(Ps2Mode.videoKey(false,"a").equals("vk.a")&&!Ps2Mode.videoKey(true,"a").equals("vk.a"));
+        check(Ps2Mode.speedKey(false,"a").equals("speed.a")&&!Ps2Mode.speedKey(true,"a").equals("speed.a"));
         check(Ps2Mode.forModel(null)==Ps2Mode.ORIGINAL);
         check(Ps2Mode.resolve(-1)==Ps2Mode.ORIGINAL);
         check(Ps2Mode.LIGHT.width(1600,720)==640);
