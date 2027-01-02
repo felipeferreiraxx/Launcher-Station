@@ -1,0 +1,52 @@
+name: Station 314 identificar gravação
+on:
+  push:
+    branches: [codex/station-314-g34]
+    paths: ['.github/workflows/identificar-video314.yml']
+permissions:
+  contents: write
+jobs:
+  identificar:
+    if: github.repository == 'felipeferreiraxx/Launcher-Station' && github.event.before == '40f27103d6e17159ca90c923ca51fddbccb23271' && github.run_attempt == 1
+    runs-on: ubuntu-24.04
+    timeout-minutes: 34
+    steps:
+      - name: Manter o nome do rascunho da sessão até a verificação do vídeo
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          import os,time,json,urllib.request
+          repo='felipeferreiraxx/Launcher-Station'
+          tag='station-314-video-53325735412'
+          source='40f27103d6e17159ca90c923ca51fddbccb23271'
+          where='releases/507827608'
+          def api(path,method='GET',body=None):
+              headers={'Authorization':'Bearer '+os.environ['GH_TOKEN'],'Content-Type':'application/json','Accept':'application/vnd.github+json'}
+              req=urllib.request.Request('https://api.github.com/repos/'+repo+'/'+path,method=method,headers=headers,data=json.dumps(body).encode() if body else None)
+              with urllib.request.urlopen(req,timeout=10) as r:return json.load(r)
+          def validate(r):
+              assert r['id']==507827608 and r['target_commitish']==source and r['prerelease']
+              assert r['name']=='Station 3.0.14 · Teste de luta no Android'
+              assert r['tag_name']==tag or (r['draft'] and r['tag_name'].startswith('untagged-'))
+          r=api(where);validate(r)
+          assert r['draft'] and not r['assets']
+          refs=api('git/matching-refs/tags/'+tag)
+          assert not refs
+          # Only the temporary video ref. Both cleanup jobs already own this specific ref.
+          api('git/refs','POST',{'ref':'refs/tags/'+tag,'sha':source})
+          start=time.monotonic()
+          done='Gravação contínua, sem áudio e sem aceleração.'
+          while time.monotonic()-start<1800:
+              r=api(where)
+              validate(r)
+              if not r['draft']:break
+              if r['tag_name']!=tag:
+                  r=api(where,'PATCH',{'tag_name':tag,'target_commitish':source})
+                  validate(r)
+                  assert r['tag_name']==tag
+                  print('STATION_314_VIDEO_NAME_OK',flush=True)
+              if done in r['body']:break
+              time.sleep(0.45 if 'cortes=[' in r['body'] and ', 1)' in r['body'] else 3)
+          PY
