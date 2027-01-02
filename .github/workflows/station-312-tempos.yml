@@ -1,0 +1,60 @@
+name: Station 312 conferir os tempos
+on:
+  push:
+    branches: [codex/station-312-duelo]
+    paths: ['.github/workflows/station-312-tempos.yml']
+permissions: {}
+jobs:
+  conferir:
+    if: github.repository == 'felipeferreiraxx/Launcher-Station' && github.event.before == '4dd569e1e88bb46e55e80c20c134536749b17a41' && github.run_attempt == 1
+    runs-on: ubuntu-24.04
+    timeout-minutes: 6
+    permissions:
+      contents: write
+    env:
+      SRC: '4dd569e1e88bb46e55e80c20c134536749b17a41'
+      TAG: station-312-video-53308127083
+      STAGE: '507683115'
+      SHA: '8326cdd877efbe953bc3bcb23958d641f415c7c1d568e4c66d34190752f296b5'
+      FILE: Station-3.0.12-Combate.jpg
+    steps:
+      - name: Verificar todos os quadros e extrair as marcações do vídeo sem som
+        run: |
+          set -euo pipefail
+          curl -q --proto '=https' --proto-redir '=https' --max-time 80 --retry 2 -fsSL 'https://github.com/felipeferreiraxx/Launcher-Station/releases/download/station-312-video-53308127083/Station-3.0.12-Teste-PS2.mp4' -o video.mp4
+          echo "$SHA  video.mp4" | sha256sum -c -
+          sudo apt-get update -qq
+          sudo apt-get install -y --no-install-recommends ffmpeg fonts-dejavu-core
+          test -z "$(ffprobe -v error -select_streams a -show_entries stream=codec_name -of csv=p=0 video.mp4)"
+          ffmpeg -nostdin -loglevel error -xerror -i video.mp4 -map 0:v:0 -f null -
+          echo STATION_FULL_DECODE_OK
+          i=0
+          for s in 5 31 57 75 225 258 267 275 297 312 327 355; do
+            title=$(printf '%02d\\:%02d' "$((s/60))" "$((s%60))")
+            ffmpeg -nostdin -v error -ss "$s" -i video.mp4 -frames:v 1 -vf "scale=480:216,pad=480:246:0:0:0x091629,drawtext=fontfile=/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf:fontsize=17:fontcolor=0x9ae7ff:x=(w-text_w)/2:y=222:text='$title'" "shot$i.png"
+            i=$((i+1))
+          done
+          ffmpeg -nostdin -v error -framerate 1 -start_number 0 -i shot%d.png -vf "tile=3x4:padding=4:margin=4:color=0x091629" -frames:v 1 -q:v 2 "$FILE"
+          for q in 5 8 12 16; do
+            ffmpeg -nostdin -y -v error -i "$FILE" -vf 'scale=810:-2' -frames:v 1 -q:v "$q" small.jpg
+            if (( $(stat -c %s small.jpg) < 41000 ));then break;fi
+          done
+          echo "STATION_FILM_MARKERS $(stat -c %s "$FILE") $(stat -c %s small.jpg)"
+      - name: Anexar imagem somente à publicação temporária já aprovada
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          target="repos/$GITHUB_REPOSITORY/releases/$STAGE"
+          gh api "$target" > release.json
+          jq -e --arg sha "$SRC" --arg tag "$TAG" --arg digest "sha256:$SHA" '.prerelease and .target_commitish==$sha and .tag_name==$tag and (.assets|length)==1 and .assets[0].digest==$digest and (now - (.published_at|fromdateiso8601) < 3260)' release.json
+          gh release upload "$TAG" "$FILE" --repo "$GITHUB_REPOSITORY"
+          dest="https://github.com/$GITHUB_REPOSITORY/releases/download/$TAG/$FILE"
+          curl -q --proto '=https' --proto-redir '=https' --max-time 30 --retry 2 -fsSL "$dest" -o check.jpg
+          cmp "$FILE" check.jpg
+          echo STATION_JPG_OK
+          test "$(stat -c %s small.jpg)" -lt 49000
+          printf 'Station 3.0.12 · Android 14 · Estável / OpenGL · Gravação temporária sem áudio\n\nO JPG reúne 12 quadros do vídeo com o tempo de cada um. A velocidade observada é a do emulador.\n\n<details><summary>Prévia de diagnóstico</summary>\n\n![Marcas de tempo](data:image/jpeg;base64,' > report.txt
+          base64 -w0 small.jpg >> report.txt
+          printf ')\n\n</details>\n' >> report.txt
+          jq -n --rawfile body report.txt '{body:$body}' | gh api "$target" -X PATCH --input - --silent
