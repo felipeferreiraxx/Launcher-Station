@@ -141,6 +141,7 @@ adb logcat -c
 if [[ "${SESSION:-}" == bt3 ]];then
   if [[ "${SIGNED_310:-}" == yes ]];then bash checks/install310.sh;exit 0;fi
   if [[ "${VK_310:-}" == yes ]];then bash checks/vk310.sh;exit 0;fi
+  if [[ "${RESUME_310:-}" == yes ]];then bash checks/recover310.sh;exit 0;fi
   if [[ "${SCREEN_310:-}" == yes ]];then bash checks/screen310.sh;exit 0;fi
   if [[ "${SIGNED_309:-}" == yes ]];then bash checks/install309.sh;exit 0;fi
   if [[ "${REPEAT_PS2:-}" == yes ]];then bash checks/roundtrip309.sh;else bash checks/bt3.sh;fi

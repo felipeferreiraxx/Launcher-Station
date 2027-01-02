@@ -21,16 +21,9 @@ for pct in 75 100;do
     adb logcat -d -t 150 | tail -120
     exit 1
   fi
-  if ((lap==1)); then
-    # Simulate loss of only the test app's child process on a disposable emulator.
-    child=$(adb shell pidof "$base:ps2" | tr -d '\r')
-    [[ "$child" =~ ^[0-9]+$ ]]
-    adb shell run-as "$base" kill -9 "$child"
-  else
-    adb shell input keyevent KEYCODE_BACK
-  fi
+  if ((lap==2)); then adb shell input keyevent KEYCODE_BACK;fi
 done
-wait "$job"
+wait "$job" || { cat "$out";exit 1; }
 cat "$out"
 grep -F STATION_REPEAT_OK "$out"
 adb logcat -d -s StationPS2:I | tee "$out-clock"

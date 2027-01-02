@@ -1146,6 +1146,17 @@ public final class StationLab extends Instrumentation {
             });
             until(()->a.launcher.busy(),"start triggered");
             until(()->!a.hasWindowFocus(),"player window");
+            if(recovery&&lap==0){
+                // Instrumentation only. Simulate loss of our own PS2 process after boot.
+                SystemClock.sleep(9000);
+                int child=-1;
+                for(ActivityManager.RunningAppProcessInfo proc:a.getSystemService(ActivityManager.class).getRunningAppProcesses()){
+                    if(proc.uid==android.os.Process.myUid()&&proc.processName.equals(a.getPackageName()+":ps2"))child=proc.pid;
+                }
+                check(child>0&&child!=android.os.Process.myPid(),"child is active");
+                line("STATION_310_LOSS_SIMULATION");
+                android.os.Process.killProcess(child);
+            }
             until(()->a.hasWindowFocus()&&a.atHome(),"back at library");
             if(recovery){
                 check(iso.isFile()&&a.prefs.contains("doc."+key),"file preserved");
@@ -1249,7 +1260,7 @@ public final class StationLab extends Instrumentation {
         Bundle b=new Bundle();
         try{
             line("API "+Build.VERSION.SDK_INT+" "+Build.MODEL);
-            if(args.containsKey("screen310")){asleep();b.putString("stream","STATION_SCREEN_PASS\\n");finish(Activity.RESULT_OK,b);return;}
+            if(args.containsKey("screen310")){asleep();b.putString("stream","STATION_SCREEN_PASS\n");finish(Activity.RESULT_OK,b);return;}
             if(args.containsKey("repeatPS2")){repeatPs2();b.putString("stream","STATION_REPEAT_OK\n");finish(Activity.RESULT_OK,b);return;}
             if(args.containsKey("speed")){bootTest();b.putString("stream","STATION_RETURN_OK\n");finish(Activity.RESULT_OK,b);return;}
             if("yes".equals(args.getString("bt3"))){bt3Test();b.putString("stream","STATION_BT3_PASS\n");finish(Activity.RESULT_OK,b);return;}
