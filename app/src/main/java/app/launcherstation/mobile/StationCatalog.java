@@ -203,13 +203,39 @@ final class StationCatalog {
             }
         }
     }
-    void select(Item item){
+    private static final String OLD="app.launcherstation.mobile.pilot3.r9.bt3";
+    private boolean hasOldStation(){
+        return allowed()&&a.getPackageManager().getLaunchIntentForPackage(OLD)!=null;
+    }
+    private void openOldStation(){
+        if(!current()||!allowed())return;
+        android.content.Intent open=a.getPackageManager().getLaunchIntentForPackage(OLD);
+        // Open its ordinary launcher only, with no file paths, grants or private data.
+        if(open!=null&&open.getComponent()!=null&&OLD.equals(open.getComponent().getPackageName())){
+            try{a.startActivity(open);return;}catch(RuntimeException unavailable){}
+        }
+        a.tip("Não encontrei a Station 3.0.9 neste aparelho.");
+    }
+    void select(Item item){select(item,false);}
+    private void select(Item item,boolean confirmed){
         if(!allowed()||!current())return;
         Item t=byKey.get(item.key);
         if(!item.same(t)){a.tip("A lista mudou. Escolha o jogo novamente.");return;}
         if(installed(t)){
             MainActivity.Entry e=a.byId(t.key);
             if(e!=null){if(a.hub!=null)a.closeCentral();a.launch(e);}else a.scan();
+            return;
+        }
+        if(!confirmed&&!t.same(jobs.active)&&!queued(t)&&"PS2".equals(t.platform)
+                &&(Tenkaichi.named(t.title)||t.size==Tenkaichi.USA.size||t.size==Tenkaichi.PAL.size)&&hasOldStation()){
+            new ConsoleMenu(a).options("Já baixou na Station 3.0.9?",
+                new String[]{"Abrir a 3.0.9 e escolher o jogo","Importar uma ISO do celular",
+                    "Baixar nesta versão · "+((t.size+1048575)/1048576)+" MiB"},
+                new int[]{R.drawable.ic_play,R.drawable.ic_library,R.drawable.ic_download},choice->{
+                    if(choice==0)openOldStation();
+                    else if(choice==1)a.imports.importBt3();
+                    else if(choice==2)select(t,true);
+                });
             return;
         }
         if(offline){fetch(true);a.tip("Reconectando ao catálogo…");return;}
@@ -230,6 +256,8 @@ final class StationCatalog {
             return;
         }
         entered();
+        if(hasOldStation())h.row("Abrir a Station 3.0.9","Escolha lá o jogo já baixado. Os arquivos ficam na versão antiga.",
+            R.drawable.ic_play,this::openOldStation);
         if(jobs.active==null)h.row("Atualizar catálogo","Sincronização automática   ·   PSP e PS2",R.drawable.ic_refresh,()->fetch(true));
         if(jobs.active!=null){
             Item selected=jobs.active;

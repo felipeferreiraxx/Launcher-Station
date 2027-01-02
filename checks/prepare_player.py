@@ -10,9 +10,16 @@ def artifact(file,url,digest):
     p=base/file
     if not p.exists():
         request=urllib.request.Request(url,headers={'User-Agent':'Launcher-Station/0.12.0 (Android build; +https://github.com/felipeferreiraxx/Launcher-Station)'})
-        with urllib.request.urlopen(request,timeout=120) as conn,p.with_suffix('.tmp').open('wb') as stream:
-            shutil.copyfileobj(conn,stream)
-        p.with_suffix('.tmp').replace(p)
+        import time
+        for attempt in range(3):
+            try:
+                with urllib.request.urlopen(request,timeout=75) as conn,p.with_suffix('.tmp').open('wb') as stream:
+                    shutil.copyfileobj(conn,stream)
+                p.with_suffix('.tmp').replace(p)
+                break
+            except (TimeoutError, urllib.error.URLError):
+                if attempt==2:raise
+                time.sleep(3*(attempt+1))
     if hashlib.sha256(p.read_bytes()).hexdigest()!=digest:
         raise ValueError("Wrong input hash: "+file)
     return zipfile.ZipFile(p)
@@ -174,4 +181,4 @@ for engine,so in [('local308','libppsspp_jni.so'),('pair308','libPlay.so')]:
         for abi in ('arm64-v8a','x86_64'):
             write('lib/'+abi+'/'+so,(pair/engine/abi/so).read_bytes())
 write('java/app/launcherstation/mobile/PairBuild.java',('package app.launcherstation.mobile; final class PairBuild {static final boolean PSP=%s,PS2=%s;}'%tuple(str(b).lower() for b in both)).encode())
-write('assets/licenses/Station308.txt',b'Station 3.0.10. PPSSPP 1.19.3 and Play! 0.72. Local network and two-port changes: checks/build308.sh, checks/play308.sh, checks/play309.py in Launcher-Station on codex/station-310-downloads. See bundled licenses.')
+write('assets/licenses/Station308.txt',b'Station 3.0.11. PPSSPP 1.19.3 and Play! 0.72. Local network and two-port changes: checks/build308.sh, checks/play308.sh, checks/play309.py in Launcher-Station on codex/station-311-assinatura. See bundled licenses.')

@@ -16,17 +16,17 @@ def inspect(apk,pilot=False,bt3=False):
     signer=re.search(r'Signer #1 certificate SHA-256 digest: ([0-9a-f]{64})',report).group(1)
     run('zipalign','-c','4',apk)
     badging=run('aapt2','dump','badging',apk)
-    app_id="app.launcherstation.mobile.pilot3.r10.bt3" if bt3 else "app.launcherstation.mobile.pilot3.r10" if pilot else "app.launcherstation.mobile"
+    app_id="app.launcherstation.mobile.station.bt3" if bt3 else "app.launcherstation.mobile.station.single" if pilot else "app.launcherstation.mobile"
     expect(f"package: name='{app_id}'" in badging,"identificador mudou")
     if pilot:
         expect("application-debuggable" not in badging,"piloto depurável")
-        expect(("application-label:'Station 3.0.10 • BT3'" if bt3 else "application-label:'Station 3.0.10'") in badging,"nome do piloto incorreto")
+        expect(("application-label:'Station 3.0.11 • BT3'" if bt3 else "application-label:'Station 3.0.11'") in badging,"nome do piloto incorreto")
     expect("launchable-activity: name='app.launcherstation.mobile.MainActivity'" in badging,"sem atividade principal")
     expect("minSdkVersion:'26'" in badging or "sdkVersion:'26'" in badging,"Android mínimo incorreto")
     expect("targetSdkVersion:'36'" in badging,"SDK alvo incorreto")
     permissions=[line for line in run('aapt2','dump','permissions',apk).splitlines() if 'uses-permission' in line]
     expected=[] if "versionCode='9'" in badging or "versionCode='8'" in badging or "versionCode='7'" in badging else ["uses-permission: name='android.permission.INTERNET'"]
-    if "versionCode='40'" in badging:
+    if "versionCode='40'" in badging or "versionCode='41'" in badging:
         expected += ["uses-permission: name='android.permission."+p+"'" for p in ["FOREGROUND_SERVICE","FOREGROUND_SERVICE_DATA_SYNC","WAKE_LOCK","POST_NOTIFICATIONS"]]
     expect(sorted(permissions)==sorted(expected),"permissão inesperada "+str(permissions))
     return signer,int(re.search("versionCode='([0-9]+)'",badging).group(1))
@@ -43,7 +43,9 @@ def main():
         old,previous=inspect(args.previous,args.pilot,args.bt3)
         expect(signer==old and code>previous,"certificado diferente ou versão não crescente")
         print('Mesmo certificado, código de versão',previous,'→',code)
-    if args.pilot: expect(code==40,'versão do piloto incorreta')
+    if args.pilot:
+        expect(code==41,'versão do piloto incorreta')
+        expect(signer=='e64fee08b7f7acbad827e18c596efeb2aadb2bf1ea41893e53fca1ab1bf057a7','o certificado permanente da Station mudou')
     print('Certificado SHA-256',signer)
     with zipfile.ZipFile(args.apk) as pkg:
         expect(pkg.testzip() is None,"CRC inválido")

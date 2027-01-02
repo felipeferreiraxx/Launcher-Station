@@ -20,6 +20,10 @@ final class GameImports {
     GameImports(MainActivity host){a=host;own=new PrivateDisc(host);}
     void infinite(){target=DiscCatalog.INFINITE.id;mode=0;pick(PS2);}
     void ps2(){target="";mode=0;pick(PS2);}
+    void importBt3(){
+        if(a.access.limited())return;
+        target=Tenkaichi.PREFIX;mode=0;pick(PS2);
+    }
     void psp(){target="";mode=0;pick(PSP);}
     void browse(){if(a.access.limited()){a.tip("Arquivos bloqueados.");return;}target="";mode=0;pick(GAME);}
     void addMenu(){if(a.access.limited()){a.tip("Importação bloqueada.");return;}
@@ -33,7 +37,7 @@ final class GameImports {
                         if(n==0)browse();
                         else a.tip("Para Ghost of Sparta, use o cartão de PSP na Biblioteca. Outros atalhos exigem um leitor compatível.");
                     });
-                else if(i==3){target=Tenkaichi.PREFIX;mode=0;pick(PS2);}
+                else if(i==3)importBt3();
                 else a.tab(2);
             });
     }
