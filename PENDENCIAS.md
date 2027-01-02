@@ -1,6 +1,6 @@
 # Critérios para liberação
 
-Na [3.0.12](PARTES-312.md), validar uma luta real no Moto G34, quedas prolongadas na rede móvel, latência de vídeos e carregamentos e dois controles no mesmo aparelho. Conferir com a edição do usuário o uso de dados por partida e a retomada. Confirmar com ele antes de qualquer mudança no servidor.
+Na [3.0.12](PARTES-312.md), validar uma luta real no Moto G34, quedas prolongadas na rede móvel, latência de vídeos e carregamentos e dois controles no mesmo aparelho. O teste de um duelo com cache vazio no emulador chegou a 54,0 MiB de rede durante os primeiros ataques. Medir o uso em uma partida completa, a retomada e o desempenho durante os ataques no aparelho físico. Confirmar com ele antes de qualquer mudança no servidor.
 
 Para a [3.0.11](ASSINATURA-311.md), preserve a chave e o perfil do Windows. Antes de mudar de PC, validar recuperação privada. Homologar a próxima atualização com a 3.0.11 real, jogos, cartões de memória e perfis com permissão. A 3.0.9 precisa continuar instalada para usar os arquivos privados dela. Ainda falta testar a luta em aparelho físico.
 

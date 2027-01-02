@@ -1,5 +1,7 @@
 # Validação do cliente
 
+O [teste de duelo com o APK da 3.0.12](PARTES-312.md#duelo-no-emulador) registrou a entrada em combate e acertos dos dois lados em Android 14 x86_64. As capturas são temporárias. O teste não estabelece a velocidade nem a estabilidade em ARM64.
+
 O [laboratório da 3.0.12](PARTES-312.md) separa a simulação do leitor, as respostas HTTP de produção sem baixar mídia, a execução do PS2 em Android 14 e 15 com disco de teste e a instalação sobre a versão anterior.
 
 O [teste de transferência entre a 3.0.9 e a 3.0.11](checks/migration/README.md) separa a recusa no Android convencional da cópia sintética no emulador com acesso administrativo.
