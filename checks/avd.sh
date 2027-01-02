@@ -143,6 +143,7 @@ adb shell settings put system screen_off_timeout 10800000
 sleep 4
 adb logcat -c
 if [[ "${SESSION:-}" == bt3 ]];then
+  if [[ "${COPY_311:-}" == yes ]];then python3 -u checks/migration/verify.py;exit 0;fi
   if [[ "${LEGACY_311:-}" == yes ]];then python3 -u checks/signing/legacy.py;exit 0;fi
   if [[ "${SIGNED_311:-}" == yes ]];then bash checks/signing/upgrade.sh;exit 0;fi
   if [[ "${SIGNED_310:-}" == yes ]];then bash checks/install310.sh;exit 0;fi
