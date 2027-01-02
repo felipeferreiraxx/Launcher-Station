@@ -1,0 +1,55 @@
+name: Station base 314
+on:
+  push:
+    branches: [codex/station-314-g34]
+    paths: ['.github/workflows/base314.yml']
+permissions:
+  contents: read
+  actions: read
+jobs:
+  base:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 14
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+          ref: 04b72ad2e6ce1986bb01d2c67159f40f328136f3
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+        with:
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+          run-id: 53312434863
+          pattern: motor313-*
+          path: native
+      - name: Check motor and prepare Android
+        run: |
+          set -euo pipefail
+          for abi in arm64-v8a x86_64; do
+            mkdir -p pair308/$abi
+            cp native/motor313-$abi/libPlay.so pair308/$abi/
+          done
+          echo '7e82b7f980771e3982e5816a356a5249301880c9ba675fafec14c7f73668b3da  pair308/arm64-v8a/libPlay.so' | sha256sum -c -
+          echo '5b5229785bc8c4ea650f7d1131ad4c8d21ff91371e1b7763aa5601b563a099c4  pair308/x86_64/libPlay.so' | sha256sum -c -
+          curl -fLsS --retry 3 https://services.gradle.org/distributions/gradle-8.13-bin.zip -o "$RUNNER_TEMP/gradle.zip"
+          echo "20f1b1176237254a6fc204d8434196fa11a4cfb387567519c61556e8710aed78  $RUNNER_TEMP/gradle.zip" | sha256sum -c -
+          unzip -q "$RUNNER_TEMP/gradle.zip" -d "$RUNNER_TEMP"
+          echo "$RUNNER_TEMP/gradle-8.13/bin" >> "$GITHUB_PATH"
+      - name: Comparar com a versão assinada e distribuída
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "04b72ad2e6ce1986bb01d2c67159f40f328136f3"
+          bt="$ANDROID_HOME/build-tools/35.0.0"
+          tmp="$RUNNER_TEMP"
+          gradle --max-workers=2 -Ppilot3 -Pbt3Pilot :app:assembleRelease
+          "$bt/zipalign" -P 16 -f 4 app/build/outputs/apk/release/app-release-unsigned.apk "$tmp/43.apk"
+          sha256sum "$tmp/43.apk"
+          echo '4640bed4d9357b0601fd30c5fc3212ab13a961cdaed66c69bff806cc62b36e1c  '"$tmp/43.apk" | sha256sum -c -
+          gh api -X GET "repos/$GITHUB_REPOSITORY/contents/checks/signing/approvals/53313608454.json" -f ref=13c4272d5a4ba15d56f75fef63891ecb11704a99 --jq .content | base64 -d > "$tmp/public.json"
+          jq -er '.items[0].signature' "$tmp/public.json" | base64 -d > "$tmp/43.sig"
+          javac -cp "$bt/lib/apksigner.jar" -d "$tmp" checks/signing/StationSigner.java
+          java -cp "$tmp:$bt/lib/apksigner.jar" StationSigner "$tmp/43.apk" "$tmp/previous.apk" "$tmp/43.tbs" "$tmp/43.sig"
+          echo '9e3adbd5aa1d37df5ab73c5c943dc988473d30e47ec789e208f53db52e02b9b3  '"$tmp/previous.apk" | sha256sum -c -
+          "$bt/apksigner" verify "$tmp/previous.apk"
+          echo STATION_BASE_313_OK
