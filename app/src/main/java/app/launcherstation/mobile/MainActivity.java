@@ -234,6 +234,7 @@ public final class MainActivity extends Activity {
     @Override protected void onActivityResult(int request,int result,Intent data){
         super.onActivityResult(request,result,data);
         switch(request){
+            case GameImports.EXPORT:imports.exportResult(result,data);break;
             case GameLauncher.PS2_RESULT:launcher.returnedPs2(result);break;
             case PspStore.CLOUD:psp.result(result,data);break;
             case Album.PICK:album.result(result,data);break;
@@ -521,10 +522,16 @@ public final class MainActivity extends Activity {
         if(access.restrict(e))return;
         boolean file=e.component==null;
         boolean offline=file&&PspRules.privateCopy(prefs.getString("doc."+e.id,""));
-        new ConsoleMenu(this).options(e.title,new String[]{"Capa e fundo","Configurar acessórios",
+        String[] items={"Capa e fundo","Configurar acessórios",
                 "Acessório preferido · "+profileName(e),flag("star.",e.id)?"Desfavoritar":"Favoritar",
-                "Organizar em pasta",offline?"Remover cópia baixada":file?"Remover atalho":"Ocultar da biblioteca",PairMenu.supports(e)?"Dois jogadores":"Selo 2P na biblioteca"},
-                new int[]{R.drawable.ic_display,R.drawable.ic_gear,R.drawable.ic_pad,R.drawable.ic_heart,R.drawable.ic_library,R.drawable.ic_close,R.drawable.ic_pad},i->{
+                "Organizar em pasta",offline?"Remover cópia baixada":file?"Remover atalho":"Ocultar da biblioteca",PairMenu.supports(e)?"Dois jogadores":"Selo 2P na biblioteca"};
+        int[] icons={R.drawable.ic_display,R.drawable.ic_gear,R.drawable.ic_pad,R.drawable.ic_heart,R.drawable.ic_library,R.drawable.ic_close,R.drawable.ic_pad};
+        if(offline&&downloaded(e.id)&&!access.limited()){
+            items=Arrays.copyOf(items,8);items[7]="Salvar cópia no celular";
+            icons=Arrays.copyOf(icons,8);icons[7]=R.drawable.ic_download;
+        }
+        new ConsoleMenu(this).options(e.title,items,icons,i->{
+                    if(i==7){imports.export(e);return;}
                     if(i==6){if(PairMenu.supports(e))new PairMenu(this,e).show();else{boolean mark=PairMenu.badge(this,e).isEmpty();prefs.edit().putBoolean("duo."+e.id,mark).apply();render();tip(mark?"Marcado como 2P. O jogo externo controla os jogadores.":"Selo removido");}return;}
                     if(i==0)imports.design(e);
                     else if(i==1)showSettings(e.id,e.title);

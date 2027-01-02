@@ -58,6 +58,7 @@ public class SpeedTest {
                     int concurrent=readers.incrementAndGet();
                     high.accumulateAndGet(concurrent,Math::max);
                     try{
+                        if(pattern==6)Thread.sleep(60L*(hi-lo+1)/W);
                         if(chunk&&pattern==0){
                             firstPair.countDown();
                             if(!firstPair.await(1500,TimeUnit.MILLISECONDS))throw new IOException("no overlap");
@@ -117,6 +118,21 @@ public class SpeedTest {
                     }
                 }
             }
+            // Deterministic independent per-request transport delay. Not a benchmark of any real server.
+            for(int lanes:new int[]{1,2,4}){
+                Files.write(part.toPath(),new byte[0]);
+                long start=System.nanoTime();
+                Remote limited=new Remote(data,6,lanes);
+                RangeTransfer t=new RangeTransfer(part,data.length,limited,new Watch(),true,lanes==1?0:W,lanes);
+                check(t.receive(()->{throw new AssertionError();}).equals(sha)&&sha.equals(TransferRules.digest(part)));
+                System.out.println("STATION_SIMULATED per_stream_delay lanes="+lanes+" ms="+((System.nanoTime()-start)/1000000));
+            }
+            byte[] large=new byte[9*RangeTransfer.MIB+71];gen.nextBytes(large);
+            Files.write(part.toPath(),Arrays.copyOf(large,129));
+            Remote batch=new Remote(large,0,4);
+            RangeTransfer ramp=new RangeTransfer(part,large.length,batch,new Watch(),false,2*RangeTransfer.MIB,4);
+            check(ramp.receive(()->{throw new AssertionError();}).equals(CopyStream.hex(hash(large,"SHA-256"))));
+            check(batch.high.get()==4&&Arrays.equals(large,Files.readAllBytes(part.toPath())));
             Files.write(part.toPath(),new byte[0]);Watch stopped=new Watch();stopped.pauseAfterFirst=true;
             try{new RangeTransfer(part,data.length,new Remote(data,0),stopped,true,W).receive(()->{});throw new AssertionError();}
             catch(InterruptedIOException expected){check(part.length()==W);}

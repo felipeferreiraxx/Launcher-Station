@@ -1,0 +1,1 @@
+3.0.10 / Testar recuperação após fechar o PS2, cópia offline e instalação após recriar a tela.

@@ -31,3 +31,7 @@ grep -F STATION_SCREEN_PASS "$log" || { diagnose;exit 1; }
 if adb logcat -d -b events -s am_anr am_crash | grep -F "$base";then exit 1;fi
 adb shell pm clear "$base"
 bash checks/bt3.sh
+if [[ "$(adb shell getprop ro.build.version.sdk | tr -d '\r')" == 33 ]];then
+  adb shell pm clear "$base"
+  bash checks/recover310.sh
+fi

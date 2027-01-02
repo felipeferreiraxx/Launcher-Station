@@ -192,7 +192,7 @@ final class CatalogDownloads {
                     }
                     String history=prefs.getString("inbox","");
                     String note=t.title+" disponível offline.";
-                    prefs.edit().putLong("downloaded."+t.key,System.currentTimeMillis())
+                    prefs.edit().putLong("downloaded."+t.key,System.currentTimeMillis()).putString("download.digest."+t.key,t.sha)
                         .putString("inbox",note+"\n"+history.substring(0,Math.min(1600,history.length())))
                         .putString("doc."+t.key,PspRules.LOCAL+filename).putString("label."+t.key,t.title)
                         .putBoolean("add."+t.key,true).putBoolean("bt3."+t.key,bt3).remove("hide."+t.key).apply();

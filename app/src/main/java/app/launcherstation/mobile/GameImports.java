@@ -12,7 +12,7 @@ import static app.launcherstation.mobile.MainActivity.Entry;
 /** Only documents explicitly selected in Android's picker. Never installs packages. */
 final class GameImports {
     final MainActivity a;
-    static final int GAME=702, ART=703, PSP=705, PS2=710;
+    static final int GAME=702, ART=703, PSP=705, PS2=710, EXPORT=732;
     private static final int READ=Intent.FLAG_GRANT_READ_URI_PERMISSION;
     String target="";
     int mode;
@@ -36,6 +36,69 @@ final class GameImports {
                 else if(i==3){target=Tenkaichi.PREFIX;mode=0;pick(PS2);}
                 else a.tab(2);
             });
+    }
+    // Export is always user initiated. The Android picker grants access to one new document.
+    void export(Entry e){
+        if(a.access.limited()||!MainActivity.downloaded(e.id))return;
+        String doc=a.prefs.getString("doc."+e.id,"");
+        if(!PspRules.privateCopy(doc))return;
+        target=e.id;mode=a.players.storage();
+        String name=e.title.replaceAll("[^\\p{L}\\p{N} ()._-]"," ").trim();
+        if(name.isEmpty())name="Station";
+        String ext=doc.substring(doc.lastIndexOf('.'));
+        if(!name.toLowerCase(Locale.ROOT).endsWith(ext))name+=ext;
+        Intent create=new Intent(Intent.ACTION_CREATE_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE)
+            .setType("application/octet-stream").putExtra(Intent.EXTRA_TITLE,name).putExtra(Intent.EXTRA_LOCAL_ONLY,true);
+        try{a.startActivityForResult(create,EXPORT);}
+        catch(RuntimeException ex){target="";a.tip("O seletor de arquivos não está disponível.");}
+    }
+    void exportResult(int code,Intent data){
+        final String key=target;target="";
+        if(code!=Activity.RESULT_OK||data==null||a.access.limited()||a.players.storage()!=mode||!MainActivity.downloaded(key))return;
+        Uri out=data.getData();
+        if(out==null||!"content".equals(out.getScheme()))return;
+        String doc=a.prefs.getString("doc."+key,"");
+        if(!PspRules.privateCopy(doc))return;
+        File folder=new File(a.getNoBackupFilesDir(),"psp-"+mode);
+        File src=new File(folder,doc.substring(PspRules.LOCAL.length()));
+        String expected=a.prefs.getString("download.digest."+key,"");
+        android.widget.ProgressBar bar=new android.widget.ProgressBar(a,null,android.R.attr.progressBarStyleHorizontal);
+        bar.setMax(100);
+        android.app.AlertDialog dialog=new android.app.AlertDialog.Builder(a).setTitle("Salvando cópia no celular")
+            .setMessage("O jogo original fica na Station. Aguarde a confirmação antes de fechar.")
+            .setView(bar).setCancelable(false).create();
+        dialog.show();
+        a.worker.execute(()->{
+            boolean complete=false;
+            try{
+                if(!src.isFile()||src.length()<=0||expected.isEmpty())throw new IOException();
+                try(InputStream input=new FileInputStream(src);
+                    OutputStream output=a.getContentResolver().openOutputStream(out,"wt")){
+                    if(output==null)throw new IOException();
+                    copyOffline(input,output,src.length(),expected,n->a.runOnUiThread(()->bar.setProgress(n)));
+                }
+                complete=true;
+            }catch(IOException|RuntimeException ignored){/* A failed destination never removes the private original. */}
+            boolean ok=complete;
+            a.runOnUiThread(()->{
+                if(a.isDestroyed()||a.isFinishing())return;
+                dialog.dismiss();
+                String note=ok?"Cópia salva. Para reutilizar, escolha Adicionar jogo e importe o arquivo.":"Cópia incompleta. Confira o espaço livre. O jogo original foi mantido.";
+                a.notifyLocal(note);a.tip(note);
+            });
+        });
+    }
+    static void copyOffline(InputStream in,OutputStream out,long length,String expected,java.util.function.IntConsumer notify)throws IOException{
+        java.security.MessageDigest digest=CopyStream.sha256();
+        byte[] bytes=new byte[256*1024];long done=0;int last=-1;
+        for(int n;(n=in.read(bytes))!=-1;){
+            if(n==0||n>length-done)throw new IOException();
+            out.write(bytes,0,n);digest.update(bytes,0,n);done+=n;
+            int progress=(int)(done*100/length);
+            if(progress!=last){last=progress;notify.accept(progress);}
+        }
+        if(done!=length||!CopyStream.hex(digest).equals(expected))throw new IOException();
+        out.flush();
     }
     void design(Entry e){
         new ConsoleMenu(a).options("Capa e fundo",
@@ -179,7 +242,7 @@ final class GameImports {
         String path=a.prefs.getString("doc."+e.id,"");
         if(!path.isEmpty()&&!a.usedByAnotherPlayer(e.id,path))a.psp.release(path);
         SharedPreferences.Editor edit=a.prefs.edit();
-        for(String prefix:new String[]{"doc.","label.","downloaded.","bt3.","add.","star.","pin.","hide.","input.","own."})edit.remove(prefix+e.id);
+        for(String prefix:new String[]{"doc.","label.","downloaded.","download.digest.","bt3.","add.","star.","pin.","hide.","input.","own."})edit.remove(prefix+e.id);
         for(InputRules.Option o:InputRules.Option.values())if(o.group<3)edit.remove(a.controls.key(e.id,o));
         if(a.prefs.getString("last","").equals(e.id))edit.remove("last");
         edit.remove("art.version."+e.id).apply();a.worker.execute(()->{a.art.erase(e.id);a.art.erase("catalog-auto."+e.id);});

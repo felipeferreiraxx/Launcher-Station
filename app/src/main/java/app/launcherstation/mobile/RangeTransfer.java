@@ -67,9 +67,8 @@ final class RangeTransfer {
         return status==206&&first>=0&&first<total&&count>0&&count<=total-first&&count==length
             &&("bytes "+first+"-"+(first+count-1)+"/"+total).equals(contentRange);
     }
-    private int range(long first,byte[] buffer)throws IOException{
+    private int range(long first,byte[] buffer,int n)throws IOException{
         check();
-        int n=(int)Math.min(buffer.length,size-first);
         HttpURLConnection c=source.open();
         try{
             c.setRequestProperty("Range","bytes="+first+"-"+(first+n-1));
@@ -94,13 +93,17 @@ final class RangeTransfer {
         java.util.ArrayDeque<Future<Integer>> pending=new java.util.ArrayDeque<>();
         try{
             long next=pos;
-            int slot=0;
+            int slot=0,issued=0;
             while(pos<size){
                 check();
                 while(next<size&&pending.size()<lanes){
-                    long first=next;next+=window;
+                    // Return first verified ranges quickly on slower mobile links, then amortize RTT.
+                    int request=issued++<lanes?Math.min(window,512*1024):window;
+                    long first=next;
+                    int count=(int)Math.min(request,size-first);
+                    next+=count;
                     byte[] dst=buffers[(slot+pending.size())%lanes];
-                    pending.add(pool.submit(()->range(first,dst)));
+                    pending.add(pool.submit(()->range(first,dst,count)));
                 }
                 int count=pending.remove().get();
                 append(out,buffers[slot],count);

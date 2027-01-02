@@ -1134,18 +1134,26 @@ public final class StationLab extends Instrumentation {
         });
         until(()->a.byId(key)!=null&&a.atHome()&&a.hasWindowFocus(),"offline entry");
         int lap=0;
-        for(Ps2Mode next:new Ps2Mode[]{Ps2Mode.LIGHT,Ps2Mode.LOW,Ps2Mode.ORIGINAL,Ps2Mode.LIGHT}){
+        boolean recovery=args.containsKey("recover310");
+        for(Ps2Mode next:recovery?new Ps2Mode[]{Ps2Mode.LIGHT,Ps2Mode.COMPAT}:new Ps2Mode[]{Ps2Mode.LIGHT,Ps2Mode.LOW,Ps2Mode.ORIGINAL,Ps2Mode.LIGHT}){
             waitForShelf("ready to launch");
             ui(()->a.launch(a.byId(key)));
             until(()->a.dialog!=null&&a.dialog.isShowing()&&a.dialog.getWindow().getDecorView().hasWindowFocus(),"performance dialog");
             ui(()->{
-                click(next.label);
+                if(!recovery||next!=Ps2Mode.COMPAT)click(next.label);
                 check(PairMenu.mode(a,a.byId(key))==next,"saved profile");
                 click("Jogar solo");
             });
             until(()->a.launcher.busy(),"start triggered");
             until(()->!a.hasWindowFocus(),"player window");
             until(()->a.hasWindowFocus()&&a.atHome(),"back at library");
+            if(recovery){
+                check(iso.isFile()&&a.prefs.contains("doc."+key),"file preserved");
+                if(lap==0){
+                    check(a.prefs.contains("ps2.issue."+key)&&PairMenu.mode(a,a.byId(key))==Ps2Mode.COMPAT,"recovery choice");
+                    line("STATION_310_RECOVERED file=present EE=100");
+                }else check(!a.prefs.contains("ps2.issue."+key),"normal back");
+            }
             line("Library returned lap "+(++lap)+" EE="+next.percent);
             SystemClock.sleep(3100);
         }
@@ -1218,10 +1226,19 @@ public final class StationLab extends Instrumentation {
         check(a.prefs.getLong("downloaded."+key,0)>0,"creation time");
         until(()->a.art.covers.get(key)!=null,"offline tile");
         line("STATION_HOME_DOWNLOAD_OK first=1 cover=1");
-        ui(()->{
-            a.central(9);
-            check(row("Teste de corrupção").performClick(),"request invalid file");
-        });
+        java.io.ByteArrayOutputStream copy=new java.io.ByteArrayOutputStream();
+        try(java.io.InputStream in=new java.io.FileInputStream(new java.io.File(folder,saved.substring(PspRules.LOCAL.length())))){
+            GameImports.copyOffline(in,copy,fixture.image.length,a.prefs.getString("download.digest."+key,""),x->{});
+        }
+        check(Arrays.equals(copy.toByteArray(),fixture.image),"local backup");
+        try{
+            GameImports.copyOffline(new java.io.ByteArrayInputStream(fixture.image),new java.io.ByteArrayOutputStream(),fixture.image.length,"bad",x->{});
+            throw new AssertionError("unverified copy");
+        }catch(java.io.IOException expected){}
+        line("STATION_BACKUP_OK copied and verified");
+        ui(()->a.central(9));
+        until(()->!a.room.catalog.unavailable()&&row("Teste de corrupção")!=null,"catalog back after recreation");
+        ui(()->check(row("Teste de corrupção").performClick(),"request invalid file"));
         until(()->row("Retomar")!=null,"bad content rejected");
         check(!a.prefs.contains("doc."+MediaFixture.KEY+MediaFixture.CORRUPT),"invalid rejected");
         ui(()->check(row("Descartar download").performClick(),"clear failed"));
