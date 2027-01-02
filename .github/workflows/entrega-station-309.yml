@@ -1,0 +1,164 @@
+name: Station 309 link temporario
+on:
+  push:
+    branches: [codex/station-309-desempenho]
+    paths: ['.github/workflows/entrega-station-309.yml']
+permissions: {}
+env:
+  TAG: station-309-teste-${{ github.run_id }}
+  SOURCE: '9bf08a037ae0686e0b948463e72cbe9847ae39e3'
+  APK: Station-3.0.9-BT3.apk
+  SHA: 'c295602a4c266b9bbb12080df267ede3ed14fca4b04d366f14fc4c323e82ca1b'
+jobs:
+  entrega:
+    if: github.repository == 'felipeferreiraxx/Launcher-Station' && github.event.before == '3b656c4ce6fd11cab0b0c12c51b082011dd9c891' && github.run_attempt == 1
+    runs-on: ubuntu-24.04
+    timeout-minutes: 7
+    permissions:
+      actions: read
+      contents: write
+    outputs:
+      deadline: ${{ steps.download.outputs.deadline }}
+      attempted: ${{ steps.guard.outputs.attempted }}
+    steps:
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+        with:
+          github-token: ${{ github.token }}
+          run-id: 53294106411
+          name: Station-3.0.9-BT3
+          path: pilot
+      - name: Conferir cópia assinada e reservar nome exclusivo
+        id: guard
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          test -f "pilot/$APK" && test ! -L "pilot/$APK"
+          echo "$SHA  pilot/$APK" | sha256sum -c -
+          test "$(stat -c %s "pilot/$APK")" = 39660693
+          gh api "repos/$GITHUB_REPOSITORY/git/matching-refs/tags/$TAG" | jq -e 'length == 0'
+          gh api "repos/$GITHUB_REPOSITORY/releases?per_page=100" | jq -e --arg t "$TAG" 'all(.[]; .tag_name!=$t)'
+          echo "attempted=yes" >> "$GITHUB_OUTPUT"
+      - name: Disponibilizar por uma hora sem marcar como versão estável
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          gh release create "$TAG" "pilot/$APK" --repo "$GITHUB_REPOSITORY" --target "$SOURCE" --prerelease --latest=false \
+            --title "Station 3.0.9 BT3 · Teste de uma hora" \
+            --notes "APK de teste, instalação separada. Mantenha a versão anterior para preservar os jogos e os dados. Sem jogos ou firmware. Remoção programada para uma hora após a publicação. SHA-256 do APK: $SHA"
+          gh api "repos/$GITHUB_REPOSITORY/releases/tags/$TAG" > release.json
+          jq -e --arg t "$TAG" --arg source "$SOURCE" --arg apk "$APK" '.tag_name==$t and .prerelease and (.draft|not) and .target_commitish==$source and (.assets|length)==1 and .assets[0].name==$apk and .assets[0].size==39660693' release.json
+      - name: Baixar o APK sem login e comparar SHA-256
+        id: download
+        run: |
+          set -euo pipefail
+          url=$(jq -r '.assets[0].browser_download_url' release.json)
+          test "$url" = "https://github.com/$GITHUB_REPOSITORY/releases/download/$TAG/$APK"
+          for seconds in 1 4 8 12 20; do
+            sleep "$seconds"
+            if curl -q -fsSL --max-time 80 --proto '=https' --proto-redir '=https' -o public.apk "$url"; then
+              echo "$SHA  public.apk" | sha256sum -c -
+              published=$(jq -r '.published_at' release.json)
+              deadline=$(($(date -u -d "$published" +%s) + 3600))
+              echo "deadline=$deadline" >> "$GITHUB_OUTPUT"
+              echo "STATION_DIRECT_OK $url"
+              echo "STATION_EXPIRES $(date -u -d "@$deadline" --iso-8601=seconds)"
+              exit 0
+            fi
+          done
+          exit 1
+  retirada:
+    if: always() && needs.entrega.outputs.attempted == 'yes'
+    needs: entrega
+    runs-on: ubuntu-24.04
+    timeout-minutes: 75
+    permissions:
+      contents: write
+    steps:
+      - name: Aguardar até uma hora após publicação
+        env:
+          DEADLINE: ${{ needs.entrega.outputs.deadline }}
+        run: |
+          set -eu
+          if [[ "$DEADLINE" =~ ^[0-9]+$ ]]; then
+            remaining=$((DEADLINE - $(date -u +%s)))
+            if ((remaining > 0 && remaining <= 3610)); then
+              echo "Remoção em $(date -u -d "@$DEADLINE" --iso-8601=seconds)"
+              sleep "$remaining"
+            fi
+          fi
+      - name: Retirar somente a entrega desta execução
+        if: always()
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          root="repos/$GITHUB_REPOSITORY"
+          for delay in 0 5 15 30 60 120 180; do
+            sleep "$delay"
+            if ! gh api "$root/releases?per_page=100" > releases.json; then continue; fi
+            id=$(jq -r --arg t "$TAG" '.[] | select(.tag_name==$t) | .id' releases.json)
+            if [[ -n "$id" ]]; then
+              [[ "$id" =~ ^[0-9]+$ ]]
+              jq -e --arg t "$TAG" --arg sha "$SOURCE" '.[] | select(.tag_name==$t) | .target_commitish==$sha and .prerelease==true' releases.json >/dev/null
+              gh api -X DELETE "$root/releases/$id" || continue
+            fi
+            gh api "$root/git/matching-refs/tags/$TAG" > refs.json || continue
+            if jq -e --arg t "refs/tags/$TAG" '.[] | select(.ref==$t)' refs.json >/dev/null; then
+              jq -e --arg t "refs/tags/$TAG" --arg sha "$SOURCE" '.[] | select(.ref==$t) | .object.sha==$sha' refs.json >/dev/null
+              gh api -X DELETE "$root/git/refs/tags/$TAG" || continue
+            fi
+            gh api "$root/releases?per_page=100" > check.json || continue
+            jq -e --arg t "$TAG" 'all(.[]; .tag_name!=$t)' check.json >/dev/null || continue
+            echo "STATION_TEMP_REMOVED $TAG"
+            exit 0
+          done
+          exit 1
+  contingencia:
+    needs: [entrega, retirada]
+    if: always() && needs.entrega.outputs.attempted == 'yes' && needs.retirada.result != 'success'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 75
+    permissions:
+      contents: write
+    steps:
+      - name: Aguardar até uma hora após publicação
+        env:
+          DEADLINE: ${{ needs.entrega.outputs.deadline }}
+        run: |
+          set -eu
+          if [[ "$DEADLINE" =~ ^[0-9]+$ ]]; then
+            remaining=$((DEADLINE - $(date -u +%s)))
+            if ((remaining > 0 && remaining <= 3610)); then
+              echo "Remoção em $(date -u -d "@$DEADLINE" --iso-8601=seconds)"
+              sleep "$remaining"
+            fi
+          fi
+      - name: Retirar somente a entrega desta execução
+        if: always()
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          root="repos/$GITHUB_REPOSITORY"
+          for delay in 0 5 15 30 60 120 180; do
+            sleep "$delay"
+            if ! gh api "$root/releases?per_page=100" > releases.json; then continue; fi
+            id=$(jq -r --arg t "$TAG" '.[] | select(.tag_name==$t) | .id' releases.json)
+            if [[ -n "$id" ]]; then
+              [[ "$id" =~ ^[0-9]+$ ]]
+              jq -e --arg t "$TAG" --arg sha "$SOURCE" '.[] | select(.tag_name==$t) | .target_commitish==$sha and .prerelease==true' releases.json >/dev/null
+              gh api -X DELETE "$root/releases/$id" || continue
+            fi
+            gh api "$root/git/matching-refs/tags/$TAG" > refs.json || continue
+            if jq -e --arg t "refs/tags/$TAG" '.[] | select(.ref==$t)' refs.json >/dev/null; then
+              jq -e --arg t "refs/tags/$TAG" --arg sha "$SOURCE" '.[] | select(.ref==$t) | .object.sha==$sha' refs.json >/dev/null
+              gh api -X DELETE "$root/git/refs/tags/$TAG" || continue
+            fi
+            gh api "$root/releases?per_page=100" > check.json || continue
+            jq -e --arg t "$TAG" 'all(.[]; .tag_name!=$t)' check.json >/dev/null || continue
+            echo "STATION_TEMP_REMOVED $TAG"
+            exit 0
+          done
+          exit 1
