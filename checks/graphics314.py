@@ -51,5 +51,5 @@ if __name__=='__main__':
     original=t.read_text()
     prefix=original[:original.index('try:\n    for attempt in range(2):')]
     body=original[original.index('        adb(\'logcat\',\'-c\')'):original.index("        if not attempt:Path('unavailable').touch()")]
-    body=body[:body.index("        fast=os.environ")]
+    assert "tap('Continuar')" in body and 'unavailable' not in body
     t.write_text(prefix+"try:\n    for attempt in range(2):\n"+body+Path('checks/graphics314.inc').read_text())

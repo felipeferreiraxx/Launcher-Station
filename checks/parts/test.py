@@ -76,8 +76,8 @@ try:
         tap('Continuar')
         if not attempt:Path('unavailable').touch()
         fast=os.environ['STREAM_API']=='35'
-        if fast:
-            tap('Rápido')
+        if fast and not tap('Rápido',True):
+            tap('✓  Rápido')
         tap('Jogar solo')
         if not attempt:
             for _ in range(120):
