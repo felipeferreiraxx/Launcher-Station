@@ -13,7 +13,7 @@ jobs:
   video:
     env:
       TAG: station-313-video-${{ github.run_id }}
-    if: github.repository == 'felipeferreiraxx/Launcher-Station' && github.event.before == 'a30fdbbc7a48baea5e055987e777edee76912758' && github.run_attempt == 1
+    if: github.repository == 'felipeferreiraxx/Launcher-Station' && github.event.before == '9eaaf38fd7912b34c3000e2684b19104ee7d216c' && github.run_attempt == 1
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     permissions:
@@ -32,24 +32,18 @@ jobs:
           gh api "repos/$GITHUB_REPOSITORY/git/matching-refs/tags/$TAG" | jq -e 'length == 0'
           gh api "repos/$GITHUB_REPOSITORY/releases?per_page=100" | jq -e --arg t "$TAG" 'all(.[]; .tag_name!=$t)'
           echo "attempted=yes" >> "$GITHUB_OUTPUT"
-          gh release create "$TAG" --repo "$GITHUB_REPOSITORY" --target "$SOURCE" --prerelease --draft \
-            --title "Station 3.0.13 · Teste de luta no Android" \
-            --notes "Preparando o emulador. Gravação temporária sem áudio. Remoção programada em até uma hora."
+          gh api -X POST "repos/$GITHUB_REPOSITORY/releases" -f tag_name="$TAG" -f target_commitish="$SOURCE" -F draft=true -F prerelease=true -f name="Station 3.0.13 · Teste de luta no Android" -f body="Ensaio de atualização no emulador." > release.json
       - name: Confirmar retirada automática
-        env:
-          GH_TOKEN: ${{ github.token }}
         id: receipt
         run: |
           set -euo pipefail
-          gh api "repos/$GITHUB_REPOSITORY/releases?per_page=100" | jq --arg t "$TAG" '.[]|select(.tag_name==$t and .draft==true)' > release.json
-          jq -e --arg sha "$SOURCE" '.draft and .prerelease and .target_commitish==$sha and (.assets|length)==0' release.json
-          test -s release.json
-          published=$(jq -r '.created_at' release.json)
-          echo "deadline=$(($(date -u -d "$published" +%s) + 3580))" >> "$GITHUB_OUTPUT"
+          jq -e --arg t "$TAG" --arg sha "$SOURCE" '.tag_name==$t and .draft and .prerelease and .target_commitish==$sha and (.assets|length)==0' release.json
+          echo "STATION_TEST_STAGE $(jq -r '.id' release.json)"
+          echo "deadline=$(($(date -u +%s) + 3550))" >> "$GITHUB_OUTPUT"
           echo "stage=$(jq -r '.id' release.json)" >> "$GITHUB_OUTPUT"
   entrega:
     needs: video
-    if: github.repository == 'felipeferreiraxx/Launcher-Station' && github.event.before == 'a30fdbbc7a48baea5e055987e777edee76912758' && github.run_attempt == 1
+    if: github.repository == 'felipeferreiraxx/Launcher-Station' && github.event.before == '9eaaf38fd7912b34c3000e2684b19104ee7d216c' && github.run_attempt == 1
     runs-on: ubuntu-24.04
     timeout-minutes: 56
     permissions:
@@ -207,7 +201,8 @@ jobs:
             echo STATION_313_PRIVATE_TEST
             exit 0
           fi
-          id=$(gh api "repos/$GITHUB_REPOSITORY/releases?per_page=100" | jq -r --arg tag "$TAG" --arg src "$SOURCE" '.[]|select(.tag_name==$tag and .draft and .prerelease and .target_commitish==$src)|.id')
+          id=${{ needs.video.outputs.stage }}
+          gh api "repos/$GITHUB_REPOSITORY/releases/$id" | jq -e --arg tag "$TAG" --arg src "$SOURCE" '.tag_name==$tag and .draft and .prerelease and .target_commitish==$src'
           [[ "$id" =~ ^[0-9]+$ ]]
           gh api -X PATCH "repos/$GITHUB_REPOSITORY/releases/$id" -F draft=false -f make_latest=false --silent
           gh release upload "$TAG" "$file" --repo "$GITHUB_REPOSITORY"
