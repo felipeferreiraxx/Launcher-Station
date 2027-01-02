@@ -20,7 +20,7 @@ def inspect(apk,pilot=False,bt3=False):
     expect(f"package: name='{app_id}'" in badging,"identificador mudou")
     if pilot:
         expect("application-debuggable" not in badging,"piloto depurável")
-        label={41:"3.0.11",42:"3.0.12",43:"3.0.13"}.get(int(re.search("versionCode='([0-9]+)'",badging).group(1)))
+        label={41:"3.0.11",42:"3.0.12",43:"3.0.13",44:"3.0.14"}.get(int(re.search("versionCode='([0-9]+)'",badging).group(1)))
         expect(label is not None and f"versionName='{label}'" in badging,"versão sem identificação aprovada")
         expect((f"application-label:'Station {label} • BT3'" if bt3 else f"application-label:'Station {label}'") in badging,"nome do piloto incorreto")
     expect("launchable-activity: name='app.launcherstation.mobile.MainActivity'" in badging,"sem atividade principal")
@@ -28,7 +28,7 @@ def inspect(apk,pilot=False,bt3=False):
     expect("targetSdkVersion:'36'" in badging,"SDK alvo incorreto")
     permissions=[line for line in run('aapt2','dump','permissions',apk).splitlines() if 'uses-permission' in line]
     expected=[] if "versionCode='9'" in badging or "versionCode='8'" in badging or "versionCode='7'" in badging else ["uses-permission: name='android.permission.INTERNET'"]
-    if "versionCode='40'" in badging or "versionCode='41'" in badging or "versionCode='42'" in badging or "versionCode='43'" in badging:
+    if "versionCode='40'" in badging or "versionCode='41'" in badging or "versionCode='42'" in badging or "versionCode='43'" in badging or "versionCode='44'" in badging:
         expected += ["uses-permission: name='android.permission."+p+"'" for p in ["FOREGROUND_SERVICE","FOREGROUND_SERVICE_DATA_SYNC","WAKE_LOCK","POST_NOTIFICATIONS"]]
     expect(sorted(permissions)==sorted(expected),"permissão inesperada "+str(permissions))
     return signer,int(re.search("versionCode='([0-9]+)'",badging).group(1))
@@ -46,11 +46,11 @@ def main():
         expect(signer==old and code>previous,"certificado diferente ou versão não crescente")
         print('Mesmo certificado, código de versão',previous,'→',code)
     if args.pilot:
-        expect(code==43,'versão do piloto incorreta')
+        expect(code==44,'versão do piloto incorreta')
         if args.bt3:
             expect(args.previous is not None,'APK anterior obrigatório para testar a atualização')
-            expect(previous==42 and hashlib.sha256(args.previous.read_bytes()).hexdigest()=='7da900e22924ab7ee5fef02f547cda2185cfcc66eab1a91b675f5e60e77a7230',
-                   'a versão anterior precisa ser a 3.0.12 distribuída')
+            expect(previous==43 and hashlib.sha256(args.previous.read_bytes()).hexdigest()=='9e3adbd5aa1d37df5ab73c5c943dc988473d30e47ec789e208f53db52e02b9b3',
+                   'a versão anterior precisa ser a 3.0.13 distribuída')
         expect(signer=='e64fee08b7f7acbad827e18c596efeb2aadb2bf1ea41893e53fca1ab1bf057a7','o certificado permanente da Station mudou')
     print('Certificado SHA-256',signer)
     with zipfile.ZipFile(args.apk) as pkg:
@@ -95,6 +95,8 @@ def main():
         for name in banned:
             expect('drawable/'+name not in table and not any(f.endswith('/'+name+'.webp') for f in files),'arte descontinuada '+name)
         dex=b''.join(pkg.read(f) for f in files if re.fullmatch(r'classes[0-9]*\.dex',f))
+        if code>=44:
+            expect(b'station.fast' in dex and b'renderCounters' in dex and b'internalScale' in dex,'Perfil rápido indisponível')
         if code>=43:
             expect(b'DownloadIndex;' in dex and b'DownloadRecord;' in dex and b'.station-v1' in dex,'recuperação de jogos ausente')
         if code>=42:
@@ -116,8 +118,8 @@ def main():
             expect({'assets/licenses/PPSSPP.txt','assets/licenses/Station.txt','assets/compat.ini'}<=files,'recursos do motor ausentes')
             print('Motor integrado, licenças e duas arquiteturas verificadas.')
         if args.bt3:
-            for abi,digest in [('arm64-v8a','7e82b7f980771e3982e5816a356a5249301880c9ba675fafec14c7f73668b3da'),
-                               ('x86_64','5b5229785bc8c4ea650f7d1131ad4c8d21ff91371e1b7763aa5601b563a099c4')]:
+            for abi,digest in [('arm64-v8a','3bfd47efd4e7475813a8123b4d258f51f27fc7720cf07e25f0d2c2126f67e110'),
+                               ('x86_64','1d72b88ad02d4c44a0db8be2bb4f3af694b08dfac4a3ba78d84cb755a40252f2')]:
                 expect(pkg.read('lib/'+abi+'/libstationgpu.so')[:4]==bytes.fromhex('7f454c46'),'verificação Vulkan ausente')
                 expect(hashlib.sha256(pkg.read('lib/'+abi+'/libPlay.so')).hexdigest()==digest,'motor incorreto '+abi)
             expect(b'SLUS_216.78' in dex and b'SLES_549.45' in dex and b'video.gshandler' in dex and b'station.ee' in dex,'BT3 ausente')

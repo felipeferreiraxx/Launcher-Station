@@ -43,4 +43,7 @@ public class NativeInterop
     // Required only in the two-port 3.0.9 build.
     public static native void endSession();
     public static native int eePercent();
+    // High 31 bits count successful OpenGL swaps. Low 32 count deliberately omitted frames.
+    public static native long renderCounters();
+    public static native int internalScale();
 }

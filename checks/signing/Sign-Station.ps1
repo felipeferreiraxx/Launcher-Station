@@ -19,7 +19,7 @@ if ($actual -ne 'e64fee08b7f7acbad827e18c596efeb2aadb2bf1ea41893e53fca1ab1bf057a
 $req=[IO.File]::ReadAllText($RequestFile) | ConvertFrom-Json -AsHashtable
 if($req.repo -cne 'felipeferreiraxx/Launcher-Station' -or $req.run -cne $ExpectedRun -or $req.source -cne $ExpectedSource -or
     $req.package -cne 'app.launcherstation.mobile.station.bt3' -or $req.fp -cne $actual -or $req.items.Count -ne 1 -or
-    $req.items[0].version -ne 43){
+    $req.items[0].version -ne 44){
     throw 'Pedido diferente do esperado'
 }
 function Assert-StationField([byte[]]$Bytes,[int]$At,[int]$Value) {

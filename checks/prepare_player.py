@@ -181,4 +181,4 @@ for engine,so in [('local308','libppsspp_jni.so'),('pair308','libPlay.so')]:
         for abi in ('arm64-v8a','x86_64'):
             write('lib/'+abi+'/'+so,(pair/engine/abi/so).read_bytes())
 write('java/app/launcherstation/mobile/PairBuild.java',('package app.launcherstation.mobile; final class PairBuild {static final boolean PSP=%s,PS2=%s;}'%tuple(str(b).lower() for b in both)).encode())
-write('assets/licenses/Station308.txt',b'Station 3.0.13. PPSSPP 1.19.3 and Play! (fcca0c4 in the signed BT3 build, 0.72 baseline assets). Local network, graphics and two-port changes: checks/build308.sh, checks/play308.sh, checks/play309.py in Launcher-Station on codex/station-313-biblioteca. See bundled licenses.')
+write('assets/licenses/Station308.txt',b'Station 3.0.14. PPSSPP 1.19.3 and Play! (fcca0c4 in the signed BT3 build, 0.72 baseline assets). Local network, graphics and two-port changes: checks/build308.sh, checks/play308.sh, checks/play309.py, checks/play314.py and checks/StationRender.h in Launcher-Station on codex/station-314-g34. See bundled licenses.')

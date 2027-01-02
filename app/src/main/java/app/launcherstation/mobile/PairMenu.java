@@ -19,7 +19,7 @@ final class PairMenu {
         return performance(h,e)?Ps2Mode.resolve(h.prefs.getInt(Ps2Mode.speedKey(g34(),e.id),initial.ordinal())):Ps2Mode.ORIGINAL;
     }
     static boolean vulkan(MainActivity h,MainActivity.Entry e){
-        return (performance(h,e)||Tenkaichi.named(e.title)) && h.prefs.getBoolean(Ps2Mode.videoKey(g34(),e.id),!g34())
+        return mode(h,e).allowsVulkan() && (performance(h,e)||Tenkaichi.named(e.title)) && h.prefs.getBoolean(Ps2Mode.videoKey(g34(),e.id),!g34())
                 && h.getPackageManager().hasSystemFeature(android.content.pm.PackageManager.FEATURE_VULKAN_HARDWARE_VERSION,0x00400000);
     }
     static boolean supports(MainActivity.Entry e){return psp(e)||ps2(e);}
@@ -93,6 +93,8 @@ final class PairMenu {
     }
     private final Button[] modes=new Button[Ps2Mode.values().length];
     private TextView explanation;
+    private CheckBox driver;
+    private boolean syncingDriver;
     void chooseMode(Ps2Mode mode){
         h.prefs.edit().putInt(Ps2Mode.speedKey(g34(),e.id),mode.ordinal()).apply();
         showMode(mode);
@@ -110,7 +112,14 @@ final class PairMenu {
             bg.setStroke(dp(1),b.isFocused()?0xffffffff:0xff386282);
             b.setBackground(bg);
         }
-        explanation.setText(mode==Ps2Mode.ORIGINAL?"Tela cheia em 4:3 e ritmo original do PS2. Use se houver falhas no jogo.":
+        if(driver!=null){
+            syncingDriver=true;
+            driver.setEnabled(mode.allowsVulkan());
+            driver.setChecked(mode.allowsVulkan()&&vulkan(h,e));
+            syncingDriver=false;
+        }
+        explanation.setText(mode==Ps2Mode.FAST?"OpenGL direto · metade da resolução interna em cada eixo. Pode omitir quadros em cenas pesadas. Use Estável se a imagem falhar.":
+                mode==Ps2Mode.ORIGINAL?"Tela cheia em 4:3 e ritmo original do PS2. Use se houver falhas no jogo.":
                 mode==Ps2Mode.COMPAT?(g34()?"Moto G34 · 480 × 360. Desmarque Vulkan para usar OpenGL compatível e saída direta.":"Até 640 × 480. Com Vulkan desmarcado, usa OpenGL compatível e saída direta."):
                 mode==Ps2Mode.LIGHT?"Até 640 × 480, com o processador emulado a 75%.":
                 "Até 480 × 360, com o processador emulado a 60%. Se a partida fechar, use Estável.");
@@ -119,6 +128,7 @@ final class PairMenu {
         LinearLayout bar=row();
         for(Ps2Mode p:Ps2Mode.values()){
             Button b=btn(p.label,()->chooseMode(p));
+            b.setTextSize(12);
             modes[p.ordinal()]=b;
             b.setOnFocusChangeListener((v,focus)->{
                 if(v.getBackground() instanceof GradientDrawable)
@@ -131,8 +141,8 @@ final class PairMenu {
         body.addView(explanation);showMode(mode(h,e));
         LinearLayout tools=row();
         if(h.getPackageManager().hasSystemFeature(android.content.pm.PackageManager.FEATURE_VULKAN_HARDWARE_VERSION,0x00400000)){
-            CheckBox vk=new CheckBox(h);vk.setText("Usar Vulkan");vk.setChecked(vulkan(h,e));
-            vk.setOnCheckedChangeListener((v,b)->h.prefs.edit().putBoolean(Ps2Mode.videoKey(g34(),e.id),b).apply());add(tools,vk,40);
+            CheckBox vk=new CheckBox(h);driver=vk;vk.setText("Usar Vulkan");vk.setChecked(vulkan(h,e));vk.setEnabled(mode(h,e).allowsVulkan());
+            vk.setOnCheckedChangeListener((v,b)->{if(!syncingDriver&&v.isEnabled())h.prefs.edit().putBoolean(Ps2Mode.videoKey(g34(),e.id),b).apply();});add(tools,vk,40);
         }
         CheckBox meter=new CheckBox(h);meter.setText("Mostrar desempenho");meter.setTextSize(13);
         meter.setChecked(h.prefs.getBoolean("meter."+e.id,true));

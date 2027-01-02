@@ -1,0 +1,41 @@
+name: Station 314 Android
+on:
+  push:
+    branches: [codex/station-314-g34]
+    paths: ['.github/workflows/station-314-lab.yml', 'checks/parts/**', 'app/src/main/**', 'checks/avd.sh', 'app/build.gradle']
+permissions:
+  contents: read
+  actions: read
+jobs:
+  ps2:
+    strategy:
+      fail-fast: false
+      matrix:
+        api: [34,35]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 19
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+        with:
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+          run-id: 53323173392
+          pattern: motor314-*
+          path: native
+      - name: Check motor and prepare Android
+        run: |
+          set -euo pipefail
+          for abi in arm64-v8a x86_64; do
+            mkdir -p pair308/$abi
+            cp native/motor314-$abi/libPlay.so pair308/$abi/
+          done
+          echo '3bfd47efd4e7475813a8123b4d258f51f27fc7720cf07e25f0d2c2126f67e110  pair308/arm64-v8a/libPlay.so' | sha256sum -c -
+          echo '1d72b88ad02d4c44a0db8be2bb4f3af694b08dfac4a3ba78d84cb755a40252f2  pair308/x86_64/libPlay.so' | sha256sum -c -
+          curl -fLsS --retry 3 https://services.gradle.org/distributions/gradle-8.13-bin.zip -o "$RUNNER_TEMP/gradle.zip"
+          echo "20f1b1176237254a6fc204d8434196fa11a4cfb387567519c61556e8710aed78  $RUNNER_TEMP/gradle.zip" | sha256sum -c -
+          unzip -q "$RUNNER_TEMP/gradle.zip" -d "$RUNNER_TEMP"
+          echo "$RUNNER_TEMP/gradle-8.13/bin" >> "$GITHUB_PATH"
+      - name: Iniciar com interrupção, retomar e abrir outra vez com a rede do laboratório
+        run: bash checks/parts/lab.sh ${{ matrix.api }}

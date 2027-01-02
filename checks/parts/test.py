@@ -75,6 +75,9 @@ try:
         tap('Jogar por partes · usa internet')
         tap('Continuar')
         if not attempt:Path('unavailable').touch()
+        fast=os.environ['STREAM_API']=='35'
+        if fast:
+            tap('Rápido')
         tap('Jogar solo')
         if not attempt:
             for _ in range(120):
@@ -83,11 +86,15 @@ try:
             assert requests.read_text().count('SIMULATED_OUTAGE')>=2
             Path('unavailable').unlink()
             tap('Tentar de novo')
-        waitfor('Clock active EE=100',40)
+        rate='75' if fast else '100'
+        waitfor('Clock active EE='+rate,40)
         time.sleep(4)
         state=logs()
         output="480x360" if os.environ["STREAM_API"]=="35" else "640x480"
-        assert 'Started EE=100 output='+output+' vk=false direct=true safeGL=true' in state and 'Fatal signal' not in state
+        scale='50' if fast else '100'
+        assert 'Started EE='+rate+' output='+output+' vk=false direct=true safeGL=true scale='+scale in state and 'Fatal signal' not in state
+        assert re.search(r'Sample ms=\d+ ticks=[1-9]\d* swaps=\d+ omitted=\d+ ee='+rate,state)
+        print('STATION_314_NATIVE_PARAMS',rate,output,scale,flush=True)
         print('STATION_312_STARTED',attempt,state[-1500:],flush=True)
         sh('input','keyevent','KEYCODE_BACK')
         waitfor('Session closed',16)

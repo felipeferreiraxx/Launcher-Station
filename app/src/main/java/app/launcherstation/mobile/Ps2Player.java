@@ -100,6 +100,8 @@ public final class Ps2Player extends Activity implements TextureView.SurfaceText
     private Surface output;
     private int outWidth,outHeight;
     private int priorFrames;
+    private long priorVideo,windowMs,windowFrames,windowSwaps,windowOmitted;
+    private int windows;
     private long sampleAt,aliveAt;
     private boolean stalled,recorded;
     // Only the VM executor owns these three fields. Activities can overlap briefly on relaunch.
@@ -121,7 +123,7 @@ public final class Ps2Player extends Activity implements TextureView.SurfaceText
         TextView status=new TextView(this);status.setText("Iniciando PS2…");
         status.setTextSize(20);status.setGravity(Gravity.CENTER);frame.addView(status,-1,-1);setContentView(frame);
         mode=PairBuild.PS2?Ps2Mode.resolve(getIntent().getIntExtra("speed",0)):Ps2Mode.ORIGINAL;
-        vk=getIntent().getBooleanExtra("vk",false)&&getPackageManager().hasSystemFeature(
+        vk=mode.allowsVulkan()&&getIntent().getBooleanExtra("vk",false)&&getPackageManager().hasSystemFeature(
             android.content.pm.PackageManager.FEATURE_VULKAN_HARDWARE_VERSION,0x00400000);
         String game=getIntent().getStringExtra("game");
         if(game==null){finish();return;}
@@ -195,8 +197,8 @@ public final class Ps2Player extends Activity implements TextureView.SurfaceText
     static void configure(Ps2Mode mode,boolean vk){
         com.virtualapplications.play.SettingsManager.setPreferenceInteger("video.gshandler",vk?1:0);
         if(!PairBuild.PS2)return;
-        // The compatibility mode changes only the size of the output. Never underclock it.
-        com.virtualapplications.play.SettingsManager.setPreferenceInteger("station.ee",mode==Ps2Mode.COMPAT?0:mode.ordinal());
+        com.virtualapplications.play.SettingsManager.setPreferenceInteger("station.ee",mode.eeSetting());
+        com.virtualapplications.play.SettingsManager.setPreferenceBoolean("station.fast",mode.fast(vk));
         com.virtualapplications.play.SettingsManager.setPreferenceBoolean("station.glsafe",mode.compatibleGl(vk));
         com.virtualapplications.play.SettingsManager.setPreferenceInteger("renderer.opengl.resfactor",1);
         com.virtualapplications.play.SettingsManager.setPreferenceBoolean("renderer.ramreads.enabled",mode.readback(vk));
@@ -205,7 +207,7 @@ public final class Ps2Player extends Activity implements TextureView.SurfaceText
     private boolean direct(){
         return PairBuild.PS2&&mode.compatibleGl(vk);
     }
-    private String renderer(){return vk?"Vulkan":direct()?"OpenGL compatível":"OpenGL";}
+    private String renderer(){return vk?"Vulkan":mode.fast(vk)?"GL ½×":direct()?"OpenGL compatível":"OpenGL";}
     private View directScreen(){
         // The system compositor can present this surface without re-drawing a TextureView
         // into the launcher's UI. Android owns the holder and its surface.
@@ -329,7 +331,7 @@ public final class Ps2Player extends Activity implements TextureView.SurfaceText
         frame.removeCallbacks(sample);
         if(requested!=null){
             aliveAt=android.os.SystemClock.elapsedRealtime();
-            sampleAt=0;stalled=recorded=false;frame.postDelayed(sample,1000);
+            sampleAt=0;windowMs=windowFrames=windowSwaps=windowOmitted=0;windows=0;stalled=recorded=false;frame.postDelayed(sample,1000);
         }
         loader.execute(()->{
             if(owner!=this||(dead&&requested!=null))return;
@@ -339,13 +341,15 @@ public final class Ps2Player extends Activity implements TextureView.SurfaceText
                 if(!requested.isValid())return;
                 if(bound!=requested){
                     NativeInterop.setupGsHandler(requested);
+                    if(PairBuild.PS2&&!vk&&NativeInterop.internalScale()!=(mode.fast(vk)?50:100))
+                        throw new IllegalStateException("Escala gráfica divergente");
                     bound=requested;
                 }
                 if(!running){NativeInterop.resumeVirtualMachine();running=true;}
                 runOnUiThread(()->{
                     if(request!=ticket||dead||isFinishing())return;
                     started=true;
-                    android.util.Log.i("StationPS2","Started EE="+mode.percent+" output="+outWidth+"x"+outHeight+" vk="+vk+" direct="+direct()+" safeGL="+(PairBuild.PS2&&com.virtualapplications.play.SettingsManager.getPreferenceBoolean("station.glsafe")));
+                    android.util.Log.i("StationPS2","Started EE="+mode.percent+" output="+outWidth+"x"+outHeight+" vk="+vk+" direct="+direct()+" safeGL="+(PairBuild.PS2&&com.virtualapplications.play.SettingsManager.getPreferenceBoolean("station.glsafe"))+" scale="+(PairBuild.PS2&&!vk?NativeInterop.internalScale():100));
                 });
             }catch(RuntimeException|LinkageError ex){
                 runOnUiThread(()->{if(!dead&&request==ticket)failure();});
@@ -358,15 +362,28 @@ public final class Ps2Player extends Activity implements TextureView.SurfaceText
             long now=android.os.SystemClock.elapsedRealtime();
             if(started){
                 int frames=com.virtualapplications.play.StatsManager.getFrames();
+                boolean measure=PairBuild.PS2&&!vk;
+                long video=measure?NativeInterop.renderCounters():0;
                 if(sampleAt!=0){
-                    int hz=Ps2Mode.hz(frames-priorFrames,now-sampleAt);
-                    if(hz>0){
+                    long ticks=Ps2Mode.delta(frames,priorFrames,0xffffffffL);
+                    if(ticks>0&&ticks<=10000){
                         if(!recorded)android.util.Log.i("StationPS2","Clock active EE="+mode.percent);
                         recorded=true;aliveAt=now;
                     }
-                    if(meter!=null)meter.setText(mode.label+"  ·  "+renderer()+"  ·  "+hz+" Hz emulados");
+                    windowMs+=now-sampleAt;
+                    windowFrames+=ticks;
+                    windowSwaps+=Ps2Mode.delta(video>>>32,priorVideo>>>32,0x7fffffffL);
+                    windowOmitted+=Ps2Mode.delta(video,priorVideo,0xffffffffL);
+                    if(windowMs>=2800){
+                        String clock=Ps2Mode.rate(windowFrames,windowMs);
+                        String fps=measure?Ps2Mode.rate(windowSwaps,windowMs):"–";
+                        if(meter!=null)meter.setText(mode.label+" · "+renderer()+" · "+clock+" Hz"+(measure?" · "+fps+" FPS GL":""));
+                        if(windows++<400)android.util.Log.i("StationPS2","Sample ms="+windowMs+" ticks="+windowFrames+
+                                " swaps="+(measure?windowSwaps:-1)+" omitted="+windowOmitted+" ee="+mode.percent);
+                        windowMs=windowFrames=windowSwaps=windowOmitted=0;
+                    }
                 }
-                sampleAt=now;priorFrames=frames;
+                sampleAt=now;priorFrames=frames;priorVideo=video;
             }
             if(network!=null&&network.waiting())aliveAt=now;
             if(now-aliveAt>=15000&&!stalled&&!networkFailed&&hasWindowFocus()){

@@ -7,7 +7,8 @@ enum Ps2Mode {
     ORIGINAL("Original",100,0),
     LIGHT("Leve",75,640),
     LOW("Mais leve",60,480),
-    COMPAT("Estável",100,640);
+    COMPAT("Estável",100,640),
+    FAST("Rápido",75,480);
 
     final String label;
     final int percent,maxWidth;
@@ -16,8 +17,17 @@ enum Ps2Mode {
         String id=name==null?"":name.toLowerCase(Locale.ROOT).replaceAll("[^a-z0-9]","");
         return id.contains("motog34");
     }
-    static Ps2Mode forModel(String name){return g34(name)?COMPAT:ORIGINAL;}
-    boolean compatibleGl(boolean vulkan){return this==COMPAT&&!vulkan;}
+    static Ps2Mode forModel(String name){return g34(name)?FAST:ORIGINAL;}
+    boolean compatibleGl(boolean vulkan){return (this==COMPAT||this==FAST)&&!vulkan;}
+    int eeSetting(){return this==COMPAT?0:this==FAST?1:ordinal();}
+    boolean allowsVulkan(){return this!=FAST;}
+    boolean fast(boolean vulkan){return this==FAST&&!vulkan;}
+    static long delta(long now,long prior,long mask){return (now-prior)&mask;}
+    static String rate(long frames,long ms){
+        if(ms<=0||frames<0||frames>1000000)return "–";
+        long tenths=(10000L*frames+ms/2)/ms;
+        return tenths/10+","+tenths%10;
+    }
     int surfaceWidth(int w,int h,boolean phone){
         return this==COMPAT&&phone?LOW.width(w,h):width(w,h);
     }
@@ -26,10 +36,10 @@ enum Ps2Mode {
         return (phone?"video313.vk.":"vk.")+id;
     }
     static String speedKey(boolean phone,String id){
-        return (phone?"video313.speed.":"speed.")+id;
+        return (phone?"video314.speed.":"speed.")+id;
     }
     static Ps2Mode resolve(int index){
-        return index==1?LIGHT:index==2?LOW:index==3?COMPAT:ORIGINAL;
+        return index==1?LIGHT:index==2?LOW:index==3?COMPAT:index==4?FAST:ORIGINAL;
     }
     int width(int w,int h){
         int cap=maxWidth==0?w:Math.min(w,maxWidth);

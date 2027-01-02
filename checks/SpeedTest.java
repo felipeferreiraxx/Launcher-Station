@@ -74,7 +74,16 @@ public class SpeedTest {
         }
     }
     public static void main(String[] args)throws Exception{
-        check(Ps2Mode.forModel("moto g34 5G")==Ps2Mode.COMPAT);
+        check(Ps2Mode.forModel("moto g34 5G")==Ps2Mode.FAST);
+        check(Ps2Mode.resolve(4)==Ps2Mode.FAST&&Ps2Mode.resolve(4).percent==75);
+        check(Ps2Mode.FAST.eeSetting()==1&&Ps2Mode.COMPAT.eeSetting()==0&&Ps2Mode.LOW.eeSetting()==2);
+        check(Ps2Mode.FAST.fast(false)&&!Ps2Mode.FAST.fast(true)&&!Ps2Mode.FAST.allowsVulkan());
+        check(Ps2Mode.FAST.compatibleGl(false)&&Ps2Mode.FAST.surfaceWidth(1600,720,true)==480);
+        check(Ps2Mode.rate(6,3000).equals("2,0")&&Ps2Mode.rate(1,3000).equals("0,3"));
+        check(Ps2Mode.rate(179,3000).equals("59,7")&&Ps2Mode.rate(0,3000).equals("0,0"));
+        check(Ps2Mode.delta(1,0xffffffffL,0xffffffffL)==2);
+        check(Ps2Mode.delta(1,0x7fffffffL,0x7fffffffL)==2);
+        check(Ps2Mode.delta((502L<<32)+12,(500L<<32)+10,0xffffffffL)==2);
         check(Ps2Mode.resolve(3).percent==100&&Ps2Mode.resolve(3).width(1600,720)==640);
         check(Ps2Mode.COMPAT.readback(true)&&Ps2Mode.COMPAT.readback(false));
         check(Ps2Mode.forModel("Moto G32")==Ps2Mode.ORIGINAL);
