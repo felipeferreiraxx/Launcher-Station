@@ -1,0 +1,32 @@
+name: Station Android assinado
+on:
+  push:
+    branches: [codex/station-309-desempenho]
+    paths: ['.github/workflows/instalacao309.yml','checks/install309.sh']
+permissions:
+  contents: read
+  actions: read
+jobs:
+  verify:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 28
+    strategy:
+      fail-fast: false
+      matrix:
+        api: [34]
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+        with:
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+          run-id: 53294106411
+          name: Station-3.0.9-BT3
+          path: pilot
+      - name: Verify signed APK and boot twice offline
+        run: |
+          set -euo pipefail
+          echo "c295602a4c266b9bbb12080df267ede3ed14fca4b04d366f14fc4c323e82ca1b  pilot/Station-3.0.9-BT3.apk" | sha256sum -c -
+          sudo chmod a+rw /dev/kvm
+          SIGNED_309=yes SESSION=bt3 bash checks/avd.sh ${{ matrix.api }}

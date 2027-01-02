@@ -48,7 +48,9 @@ for attempt in 1 2 3; do
   if [[ "$attempt" == 3 ]]; then exit 1; fi
   sleep 10
 done
-if [[ "${PREBUILT:-no}" != yes ]]; then
+if [[ "${SIGNED_309:-}" == yes ]]; then
+  python3 checks/verify_apk.py pilot/Station-3.0.9-BT3.apk --pilot --bt3
+elif [[ "${PREBUILT:-no}" != yes ]]; then
   gradle --no-daemon --max-workers=2 -PstationOrigin=https://catalog.invalid :app:assembleDebug :app:assembleDebugAndroidTest
 else
   tar -xf packages/lab.tar
@@ -128,6 +130,7 @@ adb shell settings put system screen_off_timeout 10800000
 sleep 4
 adb logcat -c
 if [[ "${SESSION:-}" == bt3 ]];then
+  if [[ "${SIGNED_309:-}" == yes ]];then bash checks/install309.sh;exit 0;fi
   if [[ "${REPEAT_PS2:-}" == yes ]];then bash checks/roundtrip309.sh;else bash checks/bt3.sh;fi
   exit 0
 fi
