@@ -187,10 +187,14 @@ public final class Ps2Player extends Activity implements TextureView.SurfaceText
     private void closeEngine(){
         if(owner!=this)return;
         owner=null;
+        android.util.Log.i("StationPS2","Closing session");
         if(!NativeInterop.isVirtualMachineCreated())return;
         if(running)NativeInterop.pauseVirtualMachine();
         running=false;bound=null;
-        if(PairBuild.PS2)NativeInterop.endSession();
+        if(PairBuild.PS2){
+            android.util.Log.i("StationPS2","VM paused, releasing resources");
+            NativeInterop.endSession();
+        }
         android.util.Log.i("StationPS2","Session closed");
     }
     @Override protected void onResume(){super.onResume();active=true;if(compatibility!=null)compatibility.onResume();sync();}

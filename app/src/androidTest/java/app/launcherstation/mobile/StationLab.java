@@ -1132,12 +1132,14 @@ public final class StationLab extends Instrumentation {
         until(()->!a.hasWindowFocus(),"enter PS2 process");
         until(()->a.hasWindowFocus(),"return to launcher");
         line("PS2 process returned, mode="+token);
+        // finishInstrumentation force-stops all target processes. Give the VM executor time to exit.
+        SystemClock.sleep(8000);
     }
     @Override public void onStart(){
         Bundle b=new Bundle();
         try{
             line("API "+Build.VERSION.SDK_INT+" "+Build.MODEL);
-            if(args.containsKey("speed")){bootTest();b.putString("stream","STATION_RETURN_OK\\n");finish(Activity.RESULT_OK,b);return;}
+            if(args.containsKey("speed")){bootTest();b.putString("stream","STATION_RETURN_OK\n");finish(Activity.RESULT_OK,b);return;}
             if("yes".equals(args.getString("bt3"))){bt3Test();b.putString("stream","STATION_BT3_PASS\n");finish(Activity.RESULT_OK,b);return;}
             if("yes".equals(args.getString("duo"))){duoTest();b.putString("stream","STATION_PAIR_PASS\n");finish(Activity.RESULT_OK,b);return;}
             if("yes".equals(args.getString("online"))){

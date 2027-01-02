@@ -28,7 +28,12 @@ for pair in '1 75' '2 60' '0 100'; do
   grep -F STATION_RETURN_OK "$out"
   sleep 2
   adb logcat -d -s StationPS2:I > "$out-clock"
-  grep -F "Session closed" "$out-clock"
+  cat "$out-clock"
+  if ! grep -F "Session closed" "$out-clock";then
+    adb logcat -d -b crash -t 60
+    adb logcat -d -t 280 | grep -E 'StationPS2|launcherstation|AndroidRuntime|[Ee]rror|Fatal' | tail -90 || true
+    exit 1
+  fi
   if adb logcat -d -b events -s am_anr am_crash | grep -F "$base";then exit 1;fi
 done
 echo STATION_309_BOOT_PASS

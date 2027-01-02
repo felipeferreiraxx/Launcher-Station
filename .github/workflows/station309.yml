@@ -13,7 +13,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        api: [33]
+        api: [33, 34]
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
@@ -43,3 +43,47 @@ jobs:
           sudo chmod a+rw /dev/kvm
       - name: Android launch and controls
         run: SESSION=bt3 bash checks/avd.sh ${{ matrix.api }}
+
+  pilot:
+    needs: verify
+    runs-on: ubuntu-24.04
+    timeout-minutes: 18
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+        with:
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+          run-id: 53293006437
+          pattern: motor309-*
+          path: native
+      - name: Check motor and prepare Android
+        run: |
+          set -euo pipefail
+          for abi in arm64-v8a x86_64; do
+            mkdir -p pair308/$abi
+            cp native/motor309-$abi/libPlay.so pair308/$abi/
+          done
+          echo 'e55a9478d4d903d737aed980b24084fd8d12cb94b1916d8bc6906b042c784449  pair308/arm64-v8a/libPlay.so' | sha256sum -c -
+          echo '29cc3dae6675c01b8ab8e8aef73693d8430232214e1693b55136496c604b37f8  pair308/x86_64/libPlay.so' | sha256sum -c -
+          curl -fLsS --retry 3 https://services.gradle.org/distributions/gradle-8.13-bin.zip -o "$RUNNER_TEMP/gradle.zip"
+          echo "20f1b1176237254a6fc204d8434196fa11a4cfb387567519c61556e8710aed78  $RUNNER_TEMP/gradle.zip" | sha256sum -c -
+          unzip -q "$RUNNER_TEMP/gradle.zip" -d "$RUNNER_TEMP"
+          echo "$RUNNER_TEMP/gradle-8.13/bin" >> "$GITHUB_PATH"
+      - name: Check pilot APK
+        run: |
+          set -euo pipefail
+          gradle --no-daemon --max-workers=2 -Ppilot3 -Pbt3Pilot :app:assembleRelease
+          apk=app/build/outputs/apk/release/app-release.apk
+          python3 checks/verify_apk.py "$apk" --pilot --bt3
+          cp "$apk" Station-3.0.9-BT3.apk
+          sha256sum Station-3.0.9-BT3.apk
+          stat -c %s Station-3.0.9-BT3.apk
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: Station-3.0.9-BT3
+          path: Station-3.0.9-BT3.apk
+          retention-days: 1
+          if-no-files-found: error
+          compression-level: 0

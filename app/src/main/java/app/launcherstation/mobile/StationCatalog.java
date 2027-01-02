@@ -362,8 +362,10 @@ final class StationCatalog {
                 }
             };
             boolean bt3=t.platform.equals("PS2")&&(t.size==Tenkaichi.USA.size||t.size==Tenkaichi.PAL.size);
-            int window=attempt==0&&t.size-offset>=(64L<<20)&&Runtime.getRuntime().maxMemory()>=(96L<<20)
-                ?(Runtime.getRuntime().maxMemory()>=(256L<<20)?8:4)*RangeTransfer.MIB:0;
+            Runtime vm=Runtime.getRuntime();
+            long free=vm.maxMemory()-vm.totalMemory()+vm.freeMemory();
+            int window=attempt==0&&t.size-offset>=(64L<<20)&&vm.maxMemory()>=(96L<<20)&&free>=(40L<<20)
+                ?(vm.maxMemory()>=(256L<<20)&&free>=(80L<<20)?8:4)*RangeTransfer.MIB:0;
             if(offset>0)report(t,"Conferindo os dados já baixados…");
             try{
                 RangeTransfer stream=new RangeTransfer(tmp,t.size,()->open(media+"/download/"+t.id),observer,bt3,window);

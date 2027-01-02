@@ -17,7 +17,7 @@ final class PairMenu {
         return performance(h,e)?Ps2Mode.resolve(h.prefs.getInt("speed."+e.id,Ps2Mode.forModel(android.os.Build.MODEL).ordinal())):Ps2Mode.ORIGINAL;
     }
     static boolean vulkan(MainActivity h,MainActivity.Entry e){
-        return (performance(h,e)||Tenkaichi.named(e.title)) && h.prefs.getBoolean("vk."+e.id,true)
+        return (performance(h,e)||Tenkaichi.named(e.title)) && h.prefs.getBoolean("vk."+e.id,Ps2Mode.forModel(android.os.Build.MODEL)!=Ps2Mode.LIGHT)
                 && h.getPackageManager().hasSystemFeature(android.content.pm.PackageManager.FEATURE_VULKAN_HARDWARE_VERSION,0x00400000);
     }
     static boolean supports(MainActivity.Entry e){return psp(e)||ps2(e);}

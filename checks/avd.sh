@@ -16,7 +16,8 @@ case "$api" in
   *) exit 2 ;;
 esac
 case "${SESSION:-}" in
-  online306|duo308|bt3) res=720x1280; density=240; ram=3072 ;;
+  bt3) res=720x1600; density=280; ram=3072 ;;
+  online306|duo308) res=720x1280; density=240; ram=3072 ;;
   bench360) res=360x640; density=120; ram=3072; STATION_GPU=swiftshader ;;
   bench432) res=432x768; density=144; ram=3072; STATION_GPU=swangle ;;
   bench720) res=720x1280; density=240; ram=3072 ;;
