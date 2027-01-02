@@ -28,5 +28,17 @@ jobs:
           for item in items[:2]:
               c,r=request("HEAD","/download/"+item["id"],{"Accept-Encoding":"identity","Range":"bytes=0-0"})
               print("STATION_312_HEADERS",r.status,"range",r.getheader("Content-Range")==f"bytes 0-0/{item['bytes']}","length",r.getheader("Content-Length")=="1","etag",bool(r.getheader("ETag")),"modified",bool(r.getheader("Last-Modified")))
+              tag=r.getheader("ETag")
               c.close()
+              assert tag and re.fullmatch(r'"[!-~]{1,160}"',tag)
+              total=item['bytes']
+              for start in (0,2147483648,total-524288):
+                  end=start+524287
+                  c,r=request("HEAD","/download/"+item["id"],{"Accept-Encoding":"identity","Range":f"bytes={start}-{end}","If-Range":tag})
+                  assert r.status==206 and r.getheader("ETag")==tag
+                  assert r.getheader("Content-Range")==f"bytes {start}-{end}/{total}"
+                  assert r.getheader("Content-Length")=="524288"
+                  assert r.getheader("Content-Encoding") in (None,"identity")
+                  c.close()
+              print("STATION_312_IF_RANGE_OK chunks=3 size=524288 media_bytes=0")
           PY
