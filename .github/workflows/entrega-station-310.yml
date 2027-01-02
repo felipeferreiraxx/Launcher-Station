@@ -6,11 +6,11 @@ on:
 permissions: {}
 env:
   TAG: station-310-teste-${{ github.run_id }}
-  SOURCE: 'bf1c1b035a679cca0ba2d19932d4783670b5877c'
+  SOURCE: 'bc8c6184e6c90b6c989cf7524b3aa1d4dcbe0188'
   APK: Station-3.0.10-BT3.apk
 jobs:
   entrega:
-    if: github.repository == 'felipeferreiraxx/Launcher-Station' && github.event.before == 'bf1c1b035a679cca0ba2d19932d4783670b5877c' && github.run_attempt == 1
+    if: github.repository == 'felipeferreiraxx/Launcher-Station' && github.event.before == 'bc8c6184e6c90b6c989cf7524b3aa1d4dcbe0188' && github.run_attempt == 1
     runs-on: ubuntu-24.04
     timeout-minutes: 24
     permissions:
@@ -69,10 +69,10 @@ jobs:
         run: |
           set -euo pipefail
           for check in {1..42}; do
-            gh api "repos/$GITHUB_REPOSITORY/actions/runs/53298537501/jobs" > transfer.json
+            gh api "repos/$GITHUB_REPOSITORY/actions/runs/53299266313/jobs" > transfer.json
             gh api "repos/$GITHUB_REPOSITORY/actions/runs/53298911431/jobs" > graphics.json
-            gh api "repos/$GITHUB_REPOSITORY/actions/runs/53298911340" > lint.json
-            if jq -e '.jobs|map(select(.name=="verify (33)" or .name=="verify (35)" or .name=="art")|select(.conclusion=="success"))|length==3' transfer.json >/dev/null &&
+            gh api "repos/$GITHUB_REPOSITORY/actions/runs/53299266212" > lint.json
+            if jq -e '.jobs|length==2 and all(.conclusion=="success")' transfer.json >/dev/null &&
                jq -e '.jobs|any(.conclusion=="success")' graphics.json >/dev/null &&
                jq -e '.conclusion=="success" and .head_sha==env.SOURCE' lint.json >/dev/null;then
               echo 'STATION_310_TEST_GATE_PASS'
