@@ -1,5 +1,7 @@
 # Station • continuação
 
+A versão atual de teste é a [Station 3.0.11](ASSINATURA-311.md), na branch `codex/station-311-assinatura`. O APK da revisão `2ec1168` iniciou a linha de assinatura permanente. Mantenha `app.launcherstation.mobile.station.bt3`, o mesmo certificado e códigos de versão superiores a 41 nas próximas entregas. A 3.0.9 pode ser aberta sem outra transferência pelo atalho em Downloads. Os arquivos continuam nela.
+
 A [Station 3.0.10](DOWNLOADS-310.md) fica em `codex/station-310-downloads`. Comece pelo documento para revisar a fila em segundo plano, as capas, a cópia local e a recuperação do motor de PS2. O piloto usa pacote separado da 3.0.9. Preserve as versões já instaladas.
 
 O piloto anterior da branch `codex/station-309-desempenho` é a [3.0.9 para PS2](DESEMPENHO-309.md), instalação r9 independente e sem migração. Veja o documento antes de alterar a VM, a fila ou o laboratório.

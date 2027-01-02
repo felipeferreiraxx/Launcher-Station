@@ -1,5 +1,7 @@
 # Validação do cliente
 
+Na [Station 3.0.11](ASSINATURA-311.md), verifique a impressão digital do certificado e o aumento de versão. A prova em Android 14 usa instalação sobre uma compilação de laboratório, modo avião, biblioteca sintética, arquivo esparso e duas aberturas. É independente da verificação de coexistência com a 3.0.9.
+
 Os [testes da 3.0.10](DOWNLOADS-310.md) cobrem HTTP parcial, tela desligada, notificação, registro e integridade, recuperação do PS2 e coexistência com a instalação anterior. Use as execuções associadas ao código testado. Não deduza que um teste de relógio emulado comprova o desempenho da luta no celular.
 
 Os [testes da 3.0.9](DESEMPENHO-309.md) separam verificações de modelo, compilação ARM64, instrumentação x86_64 e os itens que ainda exigem aparelho físico.
