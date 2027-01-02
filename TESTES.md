@@ -1,5 +1,7 @@
 # Validação do cliente
 
+Os [testes da 3.0.9](DESEMPENHO-309.md) separam verificações de modelo, compilação ARM64, instrumentação x86_64 e os itens que ainda exigem aparelho físico.
+
 ## Laboratório 3.0
 
 Veja [3.0.7](FOTOS-307.md) para os resultados de conexão e desconexão do controle, reabertura de jogos e fotos da biblioteca.

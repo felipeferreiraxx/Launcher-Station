@@ -1,5 +1,7 @@
 # Station • continuação
 
+O piloto de teste atual da branch `codex/station-309-desempenho` é a [3.0.9 para PS2](DESEMPENHO-309.md), instalação r9 independente e sem migração. Veja o documento antes de alterar a VM, a fila ou o laboratório.
+
 A versão 3.0.7 está em [Fotos e controles](FOTOS-307.md). Piloto r7 independente, sem migração.
 
 ## Histórico 3.0.6
