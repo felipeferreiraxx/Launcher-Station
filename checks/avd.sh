@@ -91,7 +91,7 @@ hw.gpu.mode=$gpu
 EOF
 if [[ "${SESSION:-}" == bt3 ]];then
   sed -i '/^disk.dataPartition.size/d' "$config"
-  if [[ "${SIGNED_313:-}" == yes || "${SIGNED_311:-}" == yes || "${SIGNED_312:-}" == yes ]];then echo 'disk.dataPartition.size=4608M' >> "$config";else echo 'disk.dataPartition.size=2048M' >> "$config";fi
+  if [[ "${SIGNED_313:-}" == yes ]];then echo 'disk.dataPartition.size=8192M' >> "$config";elif [[ "${SIGNED_311:-}" == yes || "${SIGNED_312:-}" == yes ]];then echo 'disk.dataPartition.size=4608M' >> "$config";else echo 'disk.dataPartition.size=2048M' >> "$config";fi
 fi
 audio=(-no-audio)
 if [[ "${SESSION:-}" == bench* || "${SESSION:-}" == sound || ( "${SESSION:-}" == login && "$api" == 29 ) ]]; then
@@ -149,7 +149,11 @@ adb shell settings put system screen_off_timeout 10800000
 sleep 4
 adb logcat -c
 if [[ "${SESSION:-}" == bt3 ]];then
-  if [[ "${SIGNED_313:-}" == yes ]];then python3 -u checks/signing/upgrade313.py;exit 0;fi
+  if [[ "${SIGNED_313:-}" == yes ]];then
+    python3 -u checks/signing/upgrade313.py
+    if [[ "${TEST_LOCAL_DISC:-}" == 313 ]];then python3 -u checks/duel/local.py;fi
+    exit 0
+  fi
   if [[ "${SIGNED_312:-}" == yes ]];then bash checks/signing/upgrade312.sh;exit 0;fi
   if [[ "${STREAM_312:-}" == yes ]];then python3 -u checks/parts/test.py;exit 0;fi
   if [[ "${COPY_311:-}" == yes ]];then python3 -u checks/migration/verify.py;exit 0;fi

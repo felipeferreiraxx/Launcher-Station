@@ -10,10 +10,48 @@ env:
   MAILBOX: codex/station-311-pedidos
   APK: Station-3.0.13.apk
 jobs:
-  entrega:
-    if: github.repository == 'felipeferreiraxx/Launcher-Station' && github.event.before == 'e4bda25f8a6867c66a644c397010de52e9ac707b' && github.run_attempt == 1
+  video:
+    env:
+      TAG: station-313-video-${{ github.run_id }}
+    if: github.repository == 'felipeferreiraxx/Launcher-Station' && github.event.before == 'a30fdbbc7a48baea5e055987e777edee76912758' && github.run_attempt == 1
     runs-on: ubuntu-24.04
-    timeout-minutes: 42
+    timeout-minutes: 5
+    permissions:
+      contents: write
+    outputs:
+      deadline: ${{ steps.receipt.outputs.deadline }}
+      attempted: ${{ steps.check.outputs.attempted }}
+      stage: ${{ steps.receipt.outputs.stage }}
+    steps:
+      - name: Reservar sessão de vídeo sem alterar a versão estável
+        id: check
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          gh api "repos/$GITHUB_REPOSITORY/git/matching-refs/tags/$TAG" | jq -e 'length == 0'
+          gh api "repos/$GITHUB_REPOSITORY/releases?per_page=100" | jq -e --arg t "$TAG" 'all(.[]; .tag_name!=$t)'
+          echo "attempted=yes" >> "$GITHUB_OUTPUT"
+          gh release create "$TAG" --repo "$GITHUB_REPOSITORY" --target "$SOURCE" --prerelease --draft \
+            --title "Station 3.0.13 · Teste de luta no Android" \
+            --notes "Preparando o emulador. Gravação temporária sem áudio. Remoção programada em até uma hora."
+      - name: Confirmar retirada automática
+        env:
+          GH_TOKEN: ${{ github.token }}
+        id: receipt
+        run: |
+          set -euo pipefail
+          gh api "repos/$GITHUB_REPOSITORY/releases?per_page=100" | jq --arg t "$TAG" '.[]|select(.tag_name==$t and .draft==true)' > release.json
+          jq -e --arg sha "$SOURCE" '.draft and .prerelease and .target_commitish==$sha and (.assets|length)==0' release.json
+          test -s release.json
+          published=$(jq -r '.created_at' release.json)
+          echo "deadline=$(($(date -u -d "$published" +%s) + 3580))" >> "$GITHUB_OUTPUT"
+          echo "stage=$(jq -r '.id' release.json)" >> "$GITHUB_OUTPUT"
+  entrega:
+    needs: video
+    if: github.repository == 'felipeferreiraxx/Launcher-Station' && github.event.before == 'a30fdbbc7a48baea5e055987e777edee76912758' && github.run_attempt == 1
+    runs-on: ubuntu-24.04
+    timeout-minutes: 56
     permissions:
       actions: read
       contents: write
@@ -27,18 +65,18 @@ jobs:
       - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
         with:
           github-token: ${{ secrets.GITHUB_TOKEN }}
-          run-id: 53293006437
-          pattern: motor309-*
+          run-id: 53312434863
+          pattern: motor313-*
           path: native
       - name: Check motor and prepare Android
         run: |
           set -euo pipefail
           for abi in arm64-v8a x86_64; do
             mkdir -p pair308/$abi
-            cp native/motor309-$abi/libPlay.so pair308/$abi/
+            cp native/motor313-$abi/libPlay.so pair308/$abi/
           done
-          echo 'e55a9478d4d903d737aed980b24084fd8d12cb94b1916d8bc6906b042c784449  pair308/arm64-v8a/libPlay.so' | sha256sum -c -
-          echo '29cc3dae6675c01b8ab8e8aef73693d8430232214e1693b55136496c604b37f8  pair308/x86_64/libPlay.so' | sha256sum -c -
+          echo '7e82b7f980771e3982e5816a356a5249301880c9ba675fafec14c7f73668b3da  pair308/arm64-v8a/libPlay.so' | sha256sum -c -
+          echo '5b5229785bc8c4ea650f7d1131ad4c8d21ff91371e1b7763aa5601b563a099c4  pair308/x86_64/libPlay.so' | sha256sum -c -
           curl -fLsS --retry 3 https://services.gradle.org/distributions/gradle-8.13-bin.zip -o "$RUNNER_TEMP/gradle.zip"
           echo "20f1b1176237254a6fc204d8434196fa11a4cfb387567519c61556e8710aed78  $RUNNER_TEMP/gradle.zip" | sha256sum -c -
           unzip -q "$RUNNER_TEMP/gradle.zip" -d "$RUNNER_TEMP"
@@ -118,29 +156,70 @@ jobs:
           python3 checks/verify_apk.py "pilot/$APK" --pilot --bt3 --previous pilot/previous.apk
           echo "SHA=$(sha256sum "pilot/$APK" | cut -d' ' -f1)" >> "$GITHUB_ENV"
           echo "BYTES=$(stat -c %s "pilot/$APK")" >> "$GITHUB_ENV"
-      - name: Atualizar sem desinstalar e conferir arquivo grande e biblioteca no Android 14
-        run: |
-          sudo chmod a+rw /dev/kvm
-          SIGNED_313=yes SESSION=bt3 bash checks/avd.sh 34
       - name: Exigir laboratório nos dois Androids e validação do cliente antes da publicação
         env:
           GH_TOKEN: ${{ github.token }}
-          BUILD_SOURCE: 'e4bda25f8a6867c66a644c397010de52e9ac707b'
+          BUILD_SOURCE: 'a30fdbbc7a48baea5e055987e777edee76912758'
         run: |
           set -euo pipefail
           for attempt in {1..60};do
-            gh api "repos/$GITHUB_REPOSITORY/actions/runs/53311471981" > lab.json
-            gh api "repos/$GITHUB_REPOSITORY/actions/runs/53311471978" > checks.json
+            gh api "repos/$GITHUB_REPOSITORY/actions/runs/53312797806" > lab.json
+            gh api "repos/$GITHUB_REPOSITORY/actions/runs/53312797809" > checks.json
             for result in lab.json checks.json; do
               jq -e '.head_sha==env.BUILD_SOURCE and .head_branch==env.GITHUB_REF_NAME and .event=="push"' "$result" >/dev/null
             done
             if jq -se 'all(.conclusion=="success")' lab.json checks.json >/dev/null;then
-              gh api "repos/$GITHUB_REPOSITORY/actions/runs/53311471981/jobs" | jq -e '([.jobs[] | select(.conclusion=="success") | .name]|sort)==["ps2 (34)","ps2 (35)"]'
+              gh api "repos/$GITHUB_REPOSITORY/actions/runs/53312797806/jobs" | jq -e '([.jobs[] | select(.conclusion=="success") | .name]|sort)==["ps2 (34)","ps2 (35)"]'
               echo STATION_313_GATE_OK
               exit 0
             fi
             if jq -se 'any(.status=="completed" and .conclusion!="success")' lab.json checks.json >/dev/null;then exit 1;fi
             sleep 12
+          done
+          exit 1
+      - name: Executar a atualização em modo avião e confirmar o duelo na biblioteca
+        env:
+          TAG: station-313-video-${{ github.run_id }}
+          GH_TOKEN: ${{ github.token }}
+          STAGE: ${{ needs.video.outputs.stage }}
+          DEADLINE: ${{ needs.video.outputs.deadline }}
+          BUTTONS: codex/station-312-botoes
+        run: |
+          set -euo pipefail
+          if ! command -v ffmpeg || ! python3 -c 'from PIL import Image';then
+            sudo apt-get update -qq
+            sudo apt-get install -y --no-install-recommends ffmpeg python3-pil
+          fi
+          python3 -c 'from PIL import Image' || python3 -m pip install --user pillow
+          sudo chmod a+rw /dev/kvm
+          SIGNED_313=yes TEST_LOCAL_DISC=313 SESSION=bt3 bash checks/avd.sh 34
+      - name: Conferir o vídeo sem áudio e a integridade do download público
+        env:
+          TAG: station-313-video-${{ github.run_id }}
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          file="Station-3.0.13-Teste-PS2.mp4"
+          test -s "$file" && test ! -L "$file"
+          test "$(ffprobe -v error -select_streams a -show_entries stream=codec_name -of csv=p=0 "$file")" = ""
+          ffprobe -v error -select_streams v:0 -show_entries stream=width,height,duration,codec_name -of json "$file"
+          if ! test -f "$RUNNER_TEMP/approved-video"; then
+            echo STATION_313_PRIVATE_TEST
+            exit 0
+          fi
+          id=$(gh api "repos/$GITHUB_REPOSITORY/releases?per_page=100" | jq -r --arg tag "$TAG" --arg src "$SOURCE" '.[]|select(.tag_name==$tag and .draft and .prerelease and .target_commitish==$src)|.id')
+          [[ "$id" =~ ^[0-9]+$ ]]
+          gh api -X PATCH "repos/$GITHUB_REPOSITORY/releases/$id" -F draft=false -f make_latest=false --silent
+          gh release upload "$TAG" "$file" --repo "$GITHUB_REPOSITORY"
+          hash=$(sha256sum "$file"|cut -d' ' -f1)
+          url="https://github.com/$GITHUB_REPOSITORY/releases/download/$TAG/$file"
+          for wait in 2 6 12 24;do
+            sleep "$wait"
+            if curl -q -fsSL --max-time 120 --proto '=https' --proto-redir '=https' -o check.mp4 "$url"; then
+              echo "$hash  check.mp4" | sha256sum -c -
+              echo "STATION_313_FILM_OK $url"
+              exit 0
+            fi
           done
           exit 1
       - name: Conferir cópia assinada e reservar nome exclusivo
@@ -163,7 +242,7 @@ jobs:
           set -euo pipefail
           gh release create "$TAG" "pilot/$APK" --repo "$GITHUB_REPOSITORY" --target "$SOURCE" --prerelease --latest=false \
             --title "Station 3.0.13 · Teste de uma hora" \
-            --notes "Atualize por cima da Station 3.0.11 ou 3.0.12 sem desinstalar. Entre no mesmo perfil. Em Downloads, use Jogos salvos e atualizações para conferir os arquivos locais. Mantenha a instalação da 3.0.9 se tiver jogos nela. Sem jogos ou firmware. Remoção programada para uma hora após a publicação. SHA-256 do APK $SHA"
+            --notes "Atualize por cima da Station 3.0.11 ou 3.0.12 sem desinstalar. Entre no mesmo perfil. Em Downloads, use Jogos salvos e atualizações para conferir os arquivos locais. No Moto G34, Estável usa OpenGL compatível e saída direta. O desempenho no telefone ainda precisa de validação. Preserve a 3.0.9 se houver jogos nela. Sem jogos ou firmware. Remoção programada para uma hora após a publicação. SHA-256 do APK $SHA"
           gh api "repos/$GITHUB_REPOSITORY/releases/tags/$TAG" > release.json
           jq -e --arg t "$TAG" --arg source "$SOURCE" --arg apk "$APK" --argjson bytes "$BYTES" '.tag_name==$t and .prerelease and (.draft|not) and .target_commitish==$source and (.assets|length)==1 and .assets[0].name==$apk and .assets[0].size==$bytes' release.json
       - name: Baixar o APK sem login e comparar SHA-256
@@ -243,6 +322,105 @@ jobs:
       - name: Aguardar até uma hora após publicação
         env:
           DEADLINE: ${{ needs.entrega.outputs.deadline }}
+        run: |
+          set -eu
+          if [[ "$DEADLINE" =~ ^[0-9]+$ ]]; then
+            remaining=$((DEADLINE - $(date -u +%s)))
+            if ((remaining > 0 && remaining <= 3610)); then
+              echo "Remoção em $(date -u -d "@$DEADLINE" --iso-8601=seconds)"
+              sleep "$remaining"
+            fi
+          fi
+      - name: Retirar somente a entrega desta execução
+        if: always()
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          root="repos/$GITHUB_REPOSITORY"
+          for delay in 0 5 15 30 60 120 180; do
+            sleep "$delay"
+            if ! gh api "$root/releases?per_page=100" > releases.json; then continue; fi
+            id=$(jq -r --arg t "$TAG" '.[] | select(.tag_name==$t) | .id' releases.json)
+            if [[ -n "$id" ]]; then
+              [[ "$id" =~ ^[0-9]+$ ]]
+              jq -e --arg t "$TAG" --arg sha "$SOURCE" '.[] | select(.tag_name==$t) | .target_commitish==$sha and .prerelease==true' releases.json >/dev/null
+              gh api -X DELETE "$root/releases/$id" || continue
+            fi
+            gh api "$root/git/matching-refs/tags/$TAG" > refs.json || continue
+            if jq -e --arg t "refs/tags/$TAG" '.[] | select(.ref==$t)' refs.json >/dev/null; then
+              jq -e --arg t "refs/tags/$TAG" --arg sha "$SOURCE" '.[] | select(.ref==$t) | .object.sha==$sha' refs.json >/dev/null
+              gh api -X DELETE "$root/git/refs/tags/$TAG" || continue
+            fi
+            gh api "$root/releases?per_page=100" > check.json || continue
+            jq -e --arg t "$TAG" 'all(.[]; .tag_name!=$t)' check.json >/dev/null || continue
+            echo "STATION_TEMP_REMOVED $TAG"
+            exit 0
+          done
+          exit 1
+
+  retirar_video:
+    env:
+      TAG: station-313-video-${{ github.run_id }}
+    if: always() && needs.video.outputs.attempted == 'yes'
+    needs: video
+    runs-on: ubuntu-24.04
+    timeout-minutes: 75
+    permissions:
+      contents: write
+    steps:
+      - name: Aguardar até uma hora após publicação
+        env:
+          DEADLINE: ${{ needs.video.outputs.deadline }}
+        run: |
+          set -eu
+          if [[ "$DEADLINE" =~ ^[0-9]+$ ]]; then
+            remaining=$((DEADLINE - $(date -u +%s)))
+            if ((remaining > 0 && remaining <= 3610)); then
+              echo "Remoção em $(date -u -d "@$DEADLINE" --iso-8601=seconds)"
+              sleep "$remaining"
+            fi
+          fi
+      - name: Retirar somente a entrega desta execução
+        if: always()
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          root="repos/$GITHUB_REPOSITORY"
+          for delay in 0 5 15 30 60 120 180; do
+            sleep "$delay"
+            if ! gh api "$root/releases?per_page=100" > releases.json; then continue; fi
+            id=$(jq -r --arg t "$TAG" '.[] | select(.tag_name==$t) | .id' releases.json)
+            if [[ -n "$id" ]]; then
+              [[ "$id" =~ ^[0-9]+$ ]]
+              jq -e --arg t "$TAG" --arg sha "$SOURCE" '.[] | select(.tag_name==$t) | .target_commitish==$sha and .prerelease==true' releases.json >/dev/null
+              gh api -X DELETE "$root/releases/$id" || continue
+            fi
+            gh api "$root/git/matching-refs/tags/$TAG" > refs.json || continue
+            if jq -e --arg t "refs/tags/$TAG" '.[] | select(.ref==$t)' refs.json >/dev/null; then
+              jq -e --arg t "refs/tags/$TAG" --arg sha "$SOURCE" '.[] | select(.ref==$t) | .object.sha==$sha' refs.json >/dev/null
+              gh api -X DELETE "$root/git/refs/tags/$TAG" || continue
+            fi
+            gh api "$root/releases?per_page=100" > check.json || continue
+            jq -e --arg t "$TAG" 'all(.[]; .tag_name!=$t)' check.json >/dev/null || continue
+            echo "STATION_TEMP_REMOVED $TAG"
+            exit 0
+          done
+          exit 1
+  verificar_retirada_video:
+    env:
+      TAG: station-313-video-${{ github.run_id }}
+    needs: [video, retirar_video]
+    if: always() && needs.video.outputs.attempted == 'yes' && needs.retirar_video.result != 'success'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 75
+    permissions:
+      contents: write
+    steps:
+      - name: Aguardar até uma hora após publicação
+        env:
+          DEADLINE: ${{ needs.video.outputs.deadline }}
         run: |
           set -eu
           if [[ "$DEADLINE" =~ ^[0-9]+$ ]]; then

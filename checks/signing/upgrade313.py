@@ -5,7 +5,7 @@ from pathlib import Path
 
 assert os.environ['GITHUB_ACTIONS']=='true' and os.environ['ANDROID_SERIAL']=='emulator-5580'
 def adb(*args):
-    return subprocess.check_output(['adb',*map(str,args)],timeout=90).decode('utf-8','replace').strip()
+    return subprocess.check_output(['adb',*map(str,args)],timeout=220).decode('utf-8','replace').strip()
 def sh(*args):return adb('shell',*args)
 assert sh('getprop','ro.kernel.qemu')=='1' and sh('getprop','ro.debuggable')=='1'
 pkg='app.launcherstation.mobile.station.bt3'
@@ -87,9 +87,22 @@ def metadata(key,title,name,digest):
 one=metadata(id1,'Offline A',media,sha)
 one['catalog.queue.1']=queue
 two=metadata(id2,'Offline B',small,sha2)
+full=os.environ.get('TEST_LOCAL_DISC')=='313'
+extra={}
+if full:
+    from local313 import provision
+    real,filename,actual,identity=provision(adb,sh,prepare,base)
+    extra=metadata(identity,"Tenkaichi 3",filename,actual)
+    extra['downloaded.'+identity]=901234567
+    extra['bt3.'+identity]=True
+    extra['vk.'+identity]=False
+    extra['speed.'+identity]=3
+    extra['meter.'+identity]=True
+    one.update(extra)
 active(0);put('library',one);put('library.user.7',two)
 ids={file:stat(file) for file in (left,right,partial,save)}
 assert ids[left].endswith(':'+str(big))
+if full:ids[real]=stat(real)
 def check():
     assert sh('stat','-c','%u',base)==user
     assert sh('settings','get','global','airplane_mode_on')=='1'
@@ -117,7 +130,7 @@ active(1);start();check();receipt(right);stop()
 print('STATION_313_UPGRADE_OK versions=42,43 same_uid=1 media_inodes=2 profiles=2 partial=preserved save_marker=preserved notification=preserved offline=1',flush=True)
 # Remove only synthetic metadata. Startup must validate the existing 2.81 GiB file by SHA-256.
 active(0)
-put('library',{'last':id1,'catalog.queue.1':queue})
+put('library',{'last':id1,'catalog.queue.1':queue,**extra})
 start()
 for _ in range(140):
     if read('library').get('doc.'+id1)==one['doc.'+id1]:break
@@ -125,4 +138,8 @@ for _ in range(140):
 check()
 stop();start();check()
 assert pkg not in adb('logcat','-b','events','-d','-s','am_crash','am_anr')
+if full:
+    receipt(real)
+    assert sh('sha256sum',real).split()[0]==actual
+    print('STATION_313_REAL_UPGRADE_OK same_inode=1 sha256=verified airplane=1')
 print('STATION_313_REPAIR_OK bytes=3020816384 sha256=verified offline=1 indexed=1 reopened=1 old_version_uninstalled=0',flush=True)
