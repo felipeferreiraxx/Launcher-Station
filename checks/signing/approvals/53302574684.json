@@ -1,0 +1,19 @@
+{
+  "run": "53302574684",
+  "source": "2ec116895bc683934e4dd1a38782f35bc1e88e07",
+  "fp": "e64fee08b7f7acbad827e18c596efeb2aadb2bf1ea41893e53fca1ab1bf057a7",
+  "repo": "felipeferreiraxx/Launcher-Station",
+  "package": "app.launcherstation.mobile.station.bt3",
+  "items": [
+    {
+      "version": 40,
+      "sha256": "f452f281ac1932135d5d60b7a2a9f8a80262ec5eddae1f50dfc3791090d11ec7",
+      "signature": "UzHujtBIyX3HQRo/N9eAeCTanbOVrW3V1qDu3qViisYrJsRBc4HuiYUkmnH1m0fy5p3xWfTrtySzPNosO6bHp/7GLvjGmmUWpSq0tWekd3lzypH5XlQKzLXHBi+utI7JUrsoXwhqUzJeJwCIZHG9A+HJn5BY4xeiRijLBPAcokjeOTqLbbQVICoZlsa7Kdl9m/J607muR3Eo6pUN7IotkwmekzgGVhvgXNk6p8rpI/d7PEuuHtTr1auB8StHOdoTMj73SFod4NsLWFuk71fUYmbwOqfILe3PEifes5jeRWLgAgzyoOaicoY7bBeLPXEXO4uQaidUYnHGR9kAP35i955K+4RAQyBmixUELUo20pscVvD4T9172Yl38kb5uCZp1a9H/haiDWtGAOYhLeBP90oXIx86056+txzzRgt4kFgvKIpu/14n31sufzQZVQPWGm/3/PRhPhLTYHaqoS8bbIifvsXfzvHC62dFbh0P38dQo//Y0OMsvA+77SFkyufC"
+    },
+    {
+      "version": 41,
+      "sha256": "fd1e3f9561212d36f6ad6f55cb0d9432e13bbd3d6843c1c68b84b3d00d981de1",
+      "signature": "lIRnrJTd8XrEip3ju6POsvd6wLrpsXy6nG/8r6LSd5doGRagFSEUYZDlSFRf/f1blAT/FRRbcimVz8KlfHnTyPPkRMWSqLfTgqNHJkDSqxk8SWznLVdDQ3836f9nAtpIhHGN7yBWVJVwfrAniG07LSQX1+1259APEcD3QY4QdeBvpLXeqSOIVb3lkvFhXwp7YXnreI+beKbUyDniM0MGzjm8E1VnLRMioFNYBe2UX0dj5uNmAm7CNl8+CTiq/efrFXp047g/aFWCe6TfDtVXlpLgiXkgE+75O2Cn9Tnxr6UaBWbvqsxL1clZW3JnpRhGQ7p5XXIzPhr6t6vjjieA3zGaAcWxvqFUNsM/DMizvAsbPuCLdD2mRsXmP3pmnuJSSQghrXj3EmAwQORwe3ZsPMM+jHV7EyHNzSYr6xXdruWYczWfhOQKurJn+OMjx8BojZJmrKB6nXNYr69dPH3IvphP/vlb6fOIg2KOkxqepw22/SZRNsy9dwWYIDXeQUpf"
+    }
+  ]
+}
