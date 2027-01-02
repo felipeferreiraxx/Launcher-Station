@@ -5,10 +5,11 @@ on:
     paths: ['.github/workflows/direta314.yml']
 permissions:
   actions: read
-  contents: read
+  # O GitHub exige a permissão de colaborador para ler um rascunho.
+  contents: write
 jobs:
   atualizacao:
-    if: github.repository == 'felipeferreiraxx/Launcher-Station'
+    if: github.repository == 'felipeferreiraxx/Launcher-Station' && github.event.before == 'e47862b84954357a203b40b158924585b7c57230' && github.run_attempt == 1
     runs-on: ubuntu-24.04
     timeout-minutes: 22
     steps:
@@ -66,6 +67,7 @@ jobs:
           mkdir pilot
           cp "$RUNNER_TEMP/previous.apk" pilot/previous.apk
           gh api "repos/$GITHUB_REPOSITORY/releases/507822345" | jq -e '.draft and .prerelease and .target_commitish=="c4c0cc664ae0a3b39265ba59de1dea1722b12fd5" and (.assets|length)==1 and .assets[0].id==990709474 and .assets[0].name=="Station-3.0.14.apk" and .assets[0].digest=="sha256:1160c12102eb0ea61b5038ba8af4278302768a6eb2ff8d6af037004efdfec810"' >/dev/null
+          echo STATION_314_DRAFT_MATCHED
           gh api -H 'Accept: application/octet-stream' "repos/$GITHUB_REPOSITORY/releases/assets/990709474" > pilot/Station-3.0.14.apk
           echo '1160c12102eb0ea61b5038ba8af4278302768a6eb2ff8d6af037004efdfec810  pilot/Station-3.0.14.apk' | sha256sum -c -
           test "$(stat -c %s pilot/Station-3.0.14.apk)" = "39714562"
