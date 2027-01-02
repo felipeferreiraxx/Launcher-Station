@@ -1,0 +1,40 @@
+name: Motor Station 3.0.9
+on:
+  push:
+    branches: [codex/station-309-desempenho]
+    paths: ['checks/play308.sh', 'checks/play309.py', '.github/workflows/motor309.yml']
+permissions:
+  contents: read
+jobs:
+  native:
+    strategy:
+      fail-fast: false
+      matrix:
+        abi: [arm64-v8a, x86_64]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 38
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          repository: jpd002/Play-
+          ref: 8de4a71f5215ef38e357ac77a07948eb3424448f
+          path: upstream
+          persist-credentials: false
+      - name: Compile Play! for two controllers
+        run: bash checks/play308.sh ${{ matrix.abi }}
+      - name: Verify JNI and controller states
+        run: |
+          set -euo pipefail
+          nm -D pair308/${{ matrix.abi }}/libPlay.so > exports
+          grep -E 'NativeInterop_(eePercent|endSession)' exports
+          g++ -std=c++17 -O1 -fsanitize=address,undefined -I upstream/Source -I upstream/deps/Framework/include checks/PlayPortsTest.cpp upstream/Source/{PH_Generic,ControllerInfo,PadHandler}.cpp -o ports
+          ASAN_OPTIONS=detect_leaks=0 ./ports
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: motor309-${{ matrix.abi }}
+          path: pair308/${{ matrix.abi }}/libPlay.so
+          if-no-files-found: error
+          retention-days: 1
