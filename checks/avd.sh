@@ -48,7 +48,9 @@ for attempt in 1 2 3; do
   if [[ "$attempt" == 3 ]]; then exit 1; fi
   sleep 10
 done
-if [[ "${SIGNED_309:-}" == yes ]]; then
+if [[ "${SIGNED_310:-}" == yes ]]; then
+  python3 checks/verify_apk.py pilot/Station-3.0.10-BT3.apk --pilot --bt3
+elif [[ "${SIGNED_309:-}" == yes ]]; then
   python3 checks/verify_apk.py pilot/Station-3.0.9-BT3.apk --pilot --bt3
 elif [[ "${PREBUILT:-no}" != yes ]]; then
   gradle --no-daemon --max-workers=2 -PstationOrigin=https://catalog.invalid :app:assembleDebug :app:assembleDebugAndroidTest
@@ -128,10 +130,16 @@ adb shell wm size | tee "$out/display.txt"
 adb shell wm density | tee -a "$out/display.txt"
 grep -F "$res" "$out/display.txt"
 grep -F "density: $density" "$out/display.txt"
+if [[ "${VK_310:-}" == yes ]];then
+  adb shell setprop debug.hwui.renderer skiagl
+  adb shell pm list features | grep -i vulkan || true
+  grep -iE 'vulkan|lavapipe|graphics backend|gpu mode' "$out/avd.log" | head -32 || true
+fi
 adb shell settings put system screen_off_timeout 10800000
 sleep 4
 adb logcat -c
 if [[ "${SESSION:-}" == bt3 ]];then
+  if [[ "${SIGNED_310:-}" == yes ]];then bash checks/install310.sh;exit 0;fi
   if [[ "${VK_310:-}" == yes ]];then bash checks/vk310.sh;exit 0;fi
   if [[ "${SCREEN_310:-}" == yes ]];then bash checks/screen310.sh;exit 0;fi
   if [[ "${SIGNED_309:-}" == yes ]];then bash checks/install309.sh;exit 0;fi

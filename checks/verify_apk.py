@@ -87,6 +87,11 @@ def main():
         for name in banned:
             expect('drawable/'+name not in table and not any(f.endswith('/'+name+'.webp') for f in files),'arte descontinuada '+name)
         dex=b''.join(pkg.read(f) for f in files if re.fullmatch(r'classes[0-9]*\.dex',f))
+        if code>=40:
+            for clazz in (b'CatalogDownloads',b'StationDownloadService',b'BoxArt',b'GameCover'):
+                expect(b'Lapp/launcherstation/mobile/'+clazz+b';' in dex,'componente ausente '+str(clazz))
+            expect(b'station.ready' in dex and b'station.transfer' in dex,'canais de notificação ausentes')
+            expect(b'StationLab;' not in dex and b'MediaFixture;' not in dex,'instrumentação no piloto')
         if code>=34:
             expect(b'Lapp/launcherstation/mobile/StationPad;' in dex,'controle Station ausente')
             expect(b'ShowTouchControls = False' in dex,'configuração do controle PSP ausente')
