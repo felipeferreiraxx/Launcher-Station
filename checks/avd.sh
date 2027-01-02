@@ -48,7 +48,9 @@ for attempt in 1 2 3; do
   if [[ "$attempt" == 3 ]]; then exit 1; fi
   sleep 10
 done
-if [[ "${LEGACY_311:-}" == yes ]];then
+if [[ "${STREAM_312:-}" == yes ]];then
+  test -s app/build/outputs/apk/debug/app-debug.apk
+elif [[ "${LEGACY_311:-}" == yes ]];then
   python3 checks/verify_apk.py pilot/Station-3.0.11.apk --pilot --bt3
 elif [[ "${SIGNED_311:-}" == yes ]]; then
   python3 checks/verify_apk.py pilot/Station-3.0.11.apk --pilot --bt3 --previous pilot/previous.apk
@@ -143,6 +145,7 @@ adb shell settings put system screen_off_timeout 10800000
 sleep 4
 adb logcat -c
 if [[ "${SESSION:-}" == bt3 ]];then
+  if [[ "${STREAM_312:-}" == yes ]];then python3 -u checks/parts/test.py;exit 0;fi
   if [[ "${COPY_311:-}" == yes ]];then python3 -u checks/migration/verify.py;exit 0;fi
   if [[ "${LEGACY_311:-}" == yes ]];then python3 -u checks/signing/legacy.py;exit 0;fi
   if [[ "${SIGNED_311:-}" == yes ]];then bash checks/signing/upgrade.sh;exit 0;fi
