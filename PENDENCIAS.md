@@ -1,6 +1,6 @@
 # Critérios para liberação
 
-Na [3.0.12](PARTES-312.md), validar uma luta real no Moto G34, quedas prolongadas na rede móvel, latência de vídeos e carregamentos e dois controles no mesmo aparelho. Conferir com a edição do usuário o uso de dados por partida e a retomada. Confirmar com ele antes de qualquer mudança no servidor.
+Na [3.0.13](ATUALIZACOES-313.md), medir no G34 físico a abertura, a seleção do Duelo e o início da luta em Estável e OpenGL compatível, com a mídia instalada. Em caso de retorno à Station, anotar o diagnóstico do Android. Comparar os Hz emulados e os tempos para chegar à luta. A aprovação do APK para teste não certifica a fluidez. Falta concluir uma partida, confirmar dois controles no aparelho, preservar salvamentos reais em uma atualização e exercitar o modo por partes com rede instável. Confirmar com o proprietário antes de mudar o servidor.
 
 Para a [3.0.11](ASSINATURA-311.md), preserve a chave e o perfil do Windows. Antes de mudar de PC, validar recuperação privada. Homologar a próxima atualização com a 3.0.11 real, jogos, cartões de memória e perfis com permissão. A 3.0.9 precisa continuar instalada para usar os arquivos privados dela. Ainda falta testar a luta em aparelho físico.
 

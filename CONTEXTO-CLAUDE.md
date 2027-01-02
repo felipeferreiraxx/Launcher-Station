@@ -1,6 +1,8 @@
 # Station • continuação
 
-A versão de teste atual é a [Station 3.0.12](PARTES-312.md), na branch `codex/station-312-por-partes`. Preserve a identidade e a chave da 3.0.11. O modo por partes é opcional. A biblioteca da 3.0.9 permanece isolada.
+A versão de teste atual é a [Station 3.0.13](ATUALIZACOES-313.md) na branch `codex/station-313-biblioteca`. Para lançar a próxima atualização, preserve o pacote da linha BT3, a chave fixa da 3.0.11, o código de versão crescente, as pastas privadas e os identificadores de perfil. A primeira execução em cada perfil cria registros locais dos downloads da 3.0.11 e da 3.0.12. O G34 abre em Estável com OpenGL compatível. Validar a velocidade e o Duelo nesse telefone continua pendente.
+
+A [Station 3.0.12](PARTES-312.md) introduziu o modo opcional por partes. A biblioteca da 3.0.9 permanece isolada.
 
 O teste de recuperação está em [Cópia local da 3.0.9](checks/migration/README.md). A pasta privada antiga exige acesso pré-existente do proprietário. Não orientar desbloqueio nem remoção da versão original.
 

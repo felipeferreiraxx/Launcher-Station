@@ -1,5 +1,7 @@
 # Validação do cliente
 
+A [validação da 3.0.13](ATUALIZACOES-313.md) cobre a migração com o APK de distribuição 3.0.12, registros por perfil, recuperação sem rede, saída gráfica direta, ensaios sintéticos de leitura e um Duelo com a edição americana instalada. A luta respondeu aos comandos no emulador e continuou lenta. A validação de desempenho no G34 físico está pendente.
+
 O [laboratório da 3.0.12](PARTES-312.md) separa a simulação do leitor, as respostas HTTP de produção sem baixar mídia, a execução do PS2 em Android 14 e 15 com disco de teste e a instalação sobre a versão anterior.
 
 O [teste de transferência entre a 3.0.9 e a 3.0.11](checks/migration/README.md) separa a recusa no Android convencional da cópia sintética no emulador com acesso administrativo.
