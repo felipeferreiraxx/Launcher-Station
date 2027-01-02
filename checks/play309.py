@@ -1,4 +1,4 @@
-"""Apply deterministic changes to a disposable Play! 0.72 checkout, after the two-port patch."""
+"""Apply deterministic changes to a disposable Play! fcca0c4 checkout, after the two-port patch."""
 from pathlib import Path
 
 def edit(name, old, new):
@@ -20,6 +20,19 @@ edit("PS2VM.cpp", 'SetEeFrequencyScale(1, 1);', '''switch(CAppConfig::GetInstanc
     }''')
 edit("PS2VM.h", "void SetEeFrequencyScale(uint32, uint32);", """void SetEeFrequencyScale(uint32, uint32);
     uint32 StationEePercent() const { return 100 * m_eeFreqScaleNumerator / m_eeFreqScaleDenominator; }""")
+
+# Keep the default renderer for other games. Allow the user to bypass both optional
+# framebuffer-fetch paths, using Play!'s existing standard OpenGL blending instead.
+edit("PS2VM.cpp", 'RegisterPreferenceInteger("station.ee", 0);',
+      'RegisterPreferenceInteger("station.ee", 0);\n\tCAppConfig::GetInstance().RegisterPreferenceBoolean("station.glsafe", false);')
+edit("gs/GSH_OpenGL/GSH_OpenGL.cpp", "void CGSH_OpenGL::CheckExtensions()\n{", """void CGSH_OpenGL::CheckExtensions()
+{
+    m_hasFramebufferFetchExtension = false;
+    m_hasFramebufferFetchDepthExtension = false;
+    if(CAppConfig::GetInstance().GetPreferenceBoolean("station.glsafe")) return;
+""")
+edit("gs/GSH_OpenGL/GSH_OpenGL.cpp", 'if(!strcmp(extensionName, "GL_EXT_shader_framebuffer_fetch"))',
+      'if(!extensionName) continue;\n\t\tif(!strcmp(extensionName, "GL_EXT_shader_framebuffer_fetch"))')
 
 # Single owner on the Java emulator executor. One reference per bound Android surface.
 jni = "ui_android/NativeInterop.cpp"

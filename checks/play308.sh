@@ -4,7 +4,7 @@ abi=$1
 dest="$PWD/pair308/$abi"
 mkdir -p "$dest"
 cd upstream
-test "$(git rev-parse HEAD)" = 8de4a71f5215ef38e357ac77a07948eb3424448f
+test "$(git rev-parse HEAD)" = fcca0c4ad8dc6cbc4f182194a067247a9c564f7c
 git submodule update --init --recursive --depth 1 --jobs 6 || git submodule update --init --recursive --jobs 3
 if ! command -v ninja >/dev/null;then sudo apt-get update -qq; sudo apt-get install -y ninja-build;fi
 python3 - <<'PY'
