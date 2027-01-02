@@ -19,6 +19,7 @@ final class CatalogDownloads {
         }
         if(instance==null)instance=new CatalogDownloads(a,id,media);
         instance.ui=view;
+        if(!instance.checked)instance.recover(false);
         return instance;
     }
     static CatalogDownloads pending(){return instance!=null&&instance.busy?instance:null;}
@@ -46,9 +47,35 @@ final class CatalogDownloads {
         return !invalid&&instance==this&&owner==new Players(app.getSharedPreferences("players",0)).storage()
             &&!app.getSharedPreferences("station.locks",0).getBoolean("child."+owner,false);
     }
+    private boolean checked,catalogReady;
+    boolean checking;
+    int recovered,unavailable;
+    void recover(boolean manual){
+        if(checking||busy||!valid())return;
+        checked=true;checking=true;
+        IO.execute(()->{
+            DownloadIndex index=new DownloadIndex(folder,owner);
+            try{index.scan(prefs.getAll());}catch(RuntimeException ignored){index.skipped++;}
+            timer.post(()->{
+                checking=false;
+                if(!valid()){checked=false;return;}
+                int restored=index.merge(prefs);
+                recovered+=restored;unavailable=index.skipped;
+                if(catalogReady&&pendingRestore)restore();
+                if(active!=null&&!busy&&installed(active)){
+                    active=queue.pollFirst();
+                    while(active!=null&&installed(active))active=queue.pollFirst();
+                    saveQueue();
+                }
+                if(ui!=null)ui.repaired(restored,manual);
+            });
+        });
+    }
     void sync(Map<String,Item> entries){
+        catalogReady=true;
         byKey.clear();byKey.putAll(entries);
         queue.removeIf(t->!t.same(byKey.get(t.key)));
+        if(checking)return;
         if(pendingRestore)restore();
         else if(active!=null)saveQueue();
     }
@@ -142,7 +169,7 @@ final class CatalogDownloads {
         saveQueue();end();refresh();
     }
     void start(Item t){
-        if(busy||!valid()||installed(t))return;
+        if(checking||busy||!valid()||installed(t))return;
         if(!t.same(byKey.get(t.key))){message="Este jogo saiu do catálogo. Descarte o download incompleto.";refresh();return;}
         active=t;busy=true;paused=false;position=0;saveQueue();message="Preparando "+t.title;refresh();
         if(service!=null){begin(service);return;}
@@ -184,15 +211,22 @@ final class CatalogDownloads {
                 }catch(IOException|RuntimeException invalid){tmp.delete();throw invalid;}
                 final boolean bt3=recognized;
                 String filename=UUID.randomUUID()+(t.platform.equals("PSP")?"."+t.kind:".ps2.iso");
+                // Write a durable receipt before publishing the complete, verified file.
+                // If the process stops between rename and SharedPreferences.apply, startup repairs the link.
+                DownloadRecord saved=new DownloadRecord(owner,t.key,PspRules.LOCAL+filename,t.title,t.sha,
+                    t.size,System.currentTimeMillis(),bt3,prefs.getBoolean("pin."+t.key,false),
+                    prefs.getBoolean("star."+t.key,false),false);
+                saved.save(folder);
                 timer.post(()->{
                     busy=false;started=false;
-                    if(!valid()){end();return;}
-                    if(paused||!t.same(byKey.get(t.key))||prefs.contains("doc."+t.key)||!tmp.renameTo(new File(folder,filename))){
+                    if(!valid()){saved.index(folder).delete();end();return;}
+                    if(paused||!t.same(byKey.get(t.key))||prefs.contains("doc."+t.key)||saved.data(folder).exists()||!tmp.renameTo(saved.data(folder))){
+                        saved.index(folder).delete();
                         message="Transferência pausada.";end();refresh();return;
                     }
                     String history=prefs.getString("inbox","");
                     String note=t.title+" disponível offline.";
-                    prefs.edit().putLong("downloaded."+t.key,System.currentTimeMillis()).putString("download.digest."+t.key,t.sha)
+                    prefs.edit().putLong("downloaded."+t.key,saved.when).putString("download.digest."+t.key,t.sha)
                         .putString("inbox",note+"\n"+history.substring(0,Math.min(1600,history.length())))
                         .putString("doc."+t.key,PspRules.LOCAL+filename).putString("label."+t.key,t.title)
                         .putBoolean("add."+t.key,true).putBoolean("bt3."+t.key,bt3).remove("hide."+t.key).apply();

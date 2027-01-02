@@ -244,6 +244,7 @@ final class GameImports {
     }
     void remove(Entry e){
         String path=a.prefs.getString("doc."+e.id,"");
+        if(MainActivity.downloaded(e.id))DownloadRecord.forget(new File(a.getNoBackupFilesDir(),"psp-"+a.players.storage()),path);
         if(!path.isEmpty()&&!a.usedByAnotherPlayer(e.id,path))a.psp.release(path);
         SharedPreferences.Editor edit=a.prefs.edit();
         for(String prefix:new String[]{"doc.","label.","downloaded.","download.digest.","bt3.","add.","star.","pin.","hide.","input.","own."})edit.remove(prefix+e.id);

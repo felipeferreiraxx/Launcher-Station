@@ -405,7 +405,7 @@ public final class MainActivity extends Activity {
     }
     final Set<String> classified=new HashSet<>();
     static boolean downloaded(String id){
-        return id.startsWith("@file.psp.store.")||id.startsWith("@file.ps2.iso.store.");
+        return DownloadRecord.catalogKey(id);
     }
     void filter(){
         games.clear();

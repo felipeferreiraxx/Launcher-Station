@@ -20,14 +20,15 @@ def inspect(apk,pilot=False,bt3=False):
     expect(f"package: name='{app_id}'" in badging,"identificador mudou")
     if pilot:
         expect("application-debuggable" not in badging,"piloto depurável")
-        label="3.0.11" if "versionCode='41'" in badging else "3.0.12"
+        label={41:"3.0.11",42:"3.0.12",43:"3.0.13"}.get(int(re.search("versionCode='([0-9]+)'",badging).group(1)))
+        expect(label is not None and f"versionName='{label}'" in badging,"versão sem identificação aprovada")
         expect((f"application-label:'Station {label} • BT3'" if bt3 else f"application-label:'Station {label}'") in badging,"nome do piloto incorreto")
     expect("launchable-activity: name='app.launcherstation.mobile.MainActivity'" in badging,"sem atividade principal")
     expect("minSdkVersion:'26'" in badging or "sdkVersion:'26'" in badging,"Android mínimo incorreto")
     expect("targetSdkVersion:'36'" in badging,"SDK alvo incorreto")
     permissions=[line for line in run('aapt2','dump','permissions',apk).splitlines() if 'uses-permission' in line]
     expected=[] if "versionCode='9'" in badging or "versionCode='8'" in badging or "versionCode='7'" in badging else ["uses-permission: name='android.permission.INTERNET'"]
-    if "versionCode='40'" in badging or "versionCode='41'" in badging or "versionCode='42'" in badging:
+    if "versionCode='40'" in badging or "versionCode='41'" in badging or "versionCode='42'" in badging or "versionCode='43'" in badging:
         expected += ["uses-permission: name='android.permission."+p+"'" for p in ["FOREGROUND_SERVICE","FOREGROUND_SERVICE_DATA_SYNC","WAKE_LOCK","POST_NOTIFICATIONS"]]
     expect(sorted(permissions)==sorted(expected),"permissão inesperada "+str(permissions))
     return signer,int(re.search("versionCode='([0-9]+)'",badging).group(1))
@@ -45,7 +46,11 @@ def main():
         expect(signer==old and code>previous,"certificado diferente ou versão não crescente")
         print('Mesmo certificado, código de versão',previous,'→',code)
     if args.pilot:
-        expect(code==42,'versão do piloto incorreta')
+        expect(code==43,'versão do piloto incorreta')
+        if args.bt3:
+            expect(args.previous is not None,'APK anterior obrigatório para testar a atualização')
+            expect(previous==42 and hashlib.sha256(args.previous.read_bytes()).hexdigest()=='7da900e22924ab7ee5fef02f547cda2185cfcc66eab1a91b675f5e60e77a7230',
+                   'a versão anterior precisa ser a 3.0.12 distribuída')
         expect(signer=='e64fee08b7f7acbad827e18c596efeb2aadb2bf1ea41893e53fca1ab1bf057a7','o certificado permanente da Station mudou')
     print('Certificado SHA-256',signer)
     with zipfile.ZipFile(args.apk) as pkg:
@@ -90,6 +95,8 @@ def main():
         for name in banned:
             expect('drawable/'+name not in table and not any(f.endswith('/'+name+'.webp') for f in files),'arte descontinuada '+name)
         dex=b''.join(pkg.read(f) for f in files if re.fullmatch(r'classes[0-9]*\.dex',f))
+        if code>=43:
+            expect(b'DownloadIndex;' in dex and b'DownloadRecord;' in dex and b'.station-v1' in dex,'recuperação de jogos ausente')
         if code>=42:
             expect(b'DiscProvider;' in dex and b'PieceReader;' in dex and b'NetworkDisc;' in dex,'Leitor por partes ausente')
             expect(b'127.0.0.1:9831' not in dex,'Servidor do laboratório na distribuição')

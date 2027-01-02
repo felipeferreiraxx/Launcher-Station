@@ -22,6 +22,27 @@ final class StationCatalog {
         if(!current())return;
         if(foreground){a.tone(a.downloadSound);a.tip(note);a.scan();}
     }
+    void repaired(int restored,boolean manual){
+        if(!current())return;
+        if(restored>0)a.scan();
+        if(manual)a.tip(restored>0?"Jogos recuperados neste perfil: "+restored:
+                jobs.unavailable>0?"Alguns arquivos não puderam ser confirmados. Nenhum foi apagado.":"Biblioteca conferida. Nenhum jogo precisava ser recuperado.");
+        if(manual||restored>0||a.hub!=null&&a.hub.section==9)refresh();
+    }
+    private void updates(){
+        if(!current()||!allowed())return;
+        String info="Instale o APK atualizado sobre a Station atual e escolha Atualizar. Não desinstale nem limpe os dados. Depois, entre no mesmo perfil.\n\n"+
+            "A Station confere os jogos baixados automaticamente. Se um jogo sumir da lista, confira os arquivos locais sem baixar de novo.\n\n"+
+            "Para guardar uma cópia fora do aplicativo, mantenha o jogo pressionado e escolha Salvar cópia no celular. O modo por partes usa cache e internet.";
+        if(jobs.recovered>0)info+="\n\nJogos recuperados neste perfil: "+jobs.recovered+".";
+        if(jobs.unavailable>0)info+="\nItens sem confirmação: "+jobs.unavailable+".";
+        new android.app.AlertDialog.Builder(a).setTitle("Jogos salvos e atualizações").setMessage(info)
+            .setNegativeButton("Fechar",null).setPositiveButton("Conferir jogos",(d,i)->{
+                if(!current()||!allowed())return;
+                if(jobs.busy||jobs.checking){a.tip("Aguarde o fim da transferência ou da conferência.");return;}
+                jobs.recover(true);refresh();
+            }).show();
+    }
     static final class Item {
         final String id,title,platform,kind,sha,key,cover;
         final long size;
@@ -246,6 +267,7 @@ final class StationCatalog {
             if(e!=null){if(a.hub!=null)a.closeCentral();a.launch(e);}else a.scan();
             return;
         }
+        if(jobs.checking){a.tip("Conferindo os jogos salvos neste perfil…");return;}
         if(!confirmed&&eligible(t)&&!t.same(jobs.active)&&!queued(t)){
             boolean old=hasOldStation();
             String[] labels={"Jogar por partes · usa internet","Baixar jogo inteiro · "+((t.size+1048575)/1048576)+" MiB",
@@ -282,7 +304,7 @@ final class StationCatalog {
         if(a.hub==null)a.central(9);
     }
     void show(Hub h){
-        progress=h.note(jobs.message);
+        progress=h.note(jobs.checking?"Conferindo jogos salvos…":jobs.message);
         if(!TransferRules.origin(origin)||!TransferRules.origin(media)){
             progress.setText("O servidor Station ainda não foi configurado nesta versão.");
             h.row("Abrir biblioteca","Jogos locais e opções dos autores",R.drawable.ic_library,()->{a.closeCentral();a.tab(1);});
@@ -310,6 +332,8 @@ final class StationCatalog {
             h.gameRow(t,t.platform+"   ·   "+t.kind.toUpperCase(Locale.ROOT)+"   ·   "+(t.size+1048575)/1048576+" MiB   ·   "+action(t),()->select(t));
         }
         if((page+1)*15<titles.size())h.row("Próxima página","",R.drawable.ic_chevron,()->{page++;refresh();});
+        if(allowed())h.row("Jogos salvos e atualizações",jobs.checking?"Conferindo os arquivos deste perfil…":
+            "Atualize sem desinstalar   ·   Conferir jogos neste celular",R.drawable.ic_library,this::updates);
         h.note("Pode apagar a tela. Se o Android interromper o download, escolha Retomar neste perfil.");
         if(!a.getSystemService(android.app.NotificationManager.class).areNotificationsEnabled())
             h.row("Ativar notificações","Receber um aviso quando o jogo estiver pronto",R.drawable.ic_tune,()->{
