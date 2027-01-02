@@ -1,0 +1,196 @@
+name: Station 314 instalada
+on:
+  push:
+    branches: [codex/station-314-g34]
+    paths: ['.github/workflows/instalada314.yml']
+permissions: {}
+env:
+  TAG: station-314-interna-${{ github.run_id }}
+  SOURCE: ${{ github.sha }}
+  MAILBOX: codex/station-311-pedidos
+  APK: Station-3.0.14.apk
+jobs:
+  entrega:
+    if: github.repository == 'felipeferreiraxx/Launcher-Station' && github.event.before == '0a2ed14a43b1688e97313e15aaeef39f8eea69a0' && github.run_attempt == 1
+    runs-on: ubuntu-24.04
+    timeout-minutes: 52
+    permissions:
+      contents: write
+      actions: read
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+          ref: 04b72ad2e6ce1986bb01d2c67159f40f328136f3
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+        with:
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+          run-id: 53312434863
+          pattern: motor313-*
+          path: native
+      - name: Check motor and prepare Android
+        run: |
+          set -euo pipefail
+          for abi in arm64-v8a x86_64; do
+            mkdir -p pair308/$abi
+            cp native/motor313-$abi/libPlay.so pair308/$abi/
+          done
+          echo '7e82b7f980771e3982e5816a356a5249301880c9ba675fafec14c7f73668b3da  pair308/arm64-v8a/libPlay.so' | sha256sum -c -
+          echo '5b5229785bc8c4ea650f7d1131ad4c8d21ff91371e1b7763aa5601b563a099c4  pair308/x86_64/libPlay.so' | sha256sum -c -
+          curl -fLsS --retry 3 https://services.gradle.org/distributions/gradle-8.13-bin.zip -o "$RUNNER_TEMP/gradle.zip"
+          echo "20f1b1176237254a6fc204d8434196fa11a4cfb387567519c61556e8710aed78  $RUNNER_TEMP/gradle.zip" | sha256sum -c -
+          unzip -q "$RUNNER_TEMP/gradle.zip" -d "$RUNNER_TEMP"
+          echo "$RUNNER_TEMP/gradle-8.13/bin" >> "$GITHUB_PATH"
+      - name: Comparar com a versão assinada e distribuída
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "04b72ad2e6ce1986bb01d2c67159f40f328136f3"
+          bt="$ANDROID_HOME/build-tools/35.0.0"
+          tmp="$RUNNER_TEMP"
+          gradle --max-workers=2 -Ppilot3 -Pbt3Pilot :app:assembleRelease
+          "$bt/zipalign" -P 16 -f 4 app/build/outputs/apk/release/app-release-unsigned.apk "$tmp/43.apk"
+          sha256sum "$tmp/43.apk"
+          echo '4640bed4d9357b0601fd30c5fc3212ab13a961cdaed66c69bff806cc62b36e1c  '"$tmp/43.apk" | sha256sum -c -
+          gh api -X GET "repos/$GITHUB_REPOSITORY/contents/checks/signing/approvals/53313608454.json" -f ref=13c4272d5a4ba15d56f75fef63891ecb11704a99 --jq .content | base64 -d > "$tmp/public.json"
+          jq -er '.items[0].signature' "$tmp/public.json" | base64 -d > "$tmp/43.sig"
+          javac -cp "$bt/lib/apksigner.jar" -d "$tmp" checks/signing/StationSigner.java
+          java -cp "$tmp:$bt/lib/apksigner.jar" StationSigner "$tmp/43.apk" "$tmp/43.temp" "$tmp/43.tbs"
+          java -cp "$tmp:$bt/lib/apksigner.jar" StationSigner "$tmp/43.apk" "$tmp/previous.apk" "$tmp/43.tbs" "$tmp/43.sig"
+          echo '9e3adbd5aa1d37df5ab73c5c943dc988473d30e47ec789e208f53db52e02b9b3  '"$tmp/previous.apk" | sha256sum -c -
+          "$bt/apksigner" verify "$tmp/previous.apk"
+          echo STATION_BASE_313_OK
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+        with:
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+          run-id: 53323173392
+          pattern: motor314-*
+          path: native
+      - name: Check motor and prepare Android
+        run: |
+          set -euo pipefail
+          for abi in arm64-v8a x86_64; do
+            mkdir -p pair308/$abi
+            cp native/motor314-$abi/libPlay.so pair308/$abi/
+          done
+          echo '3bfd47efd4e7475813a8123b4d258f51f27fc7720cf07e25f0d2c2126f67e110  pair308/arm64-v8a/libPlay.so' | sha256sum -c -
+          echo '1d72b88ad02d4c44a0db8be2bb4f3af694b08dfac4a3ba78d84cb755a40252f2  pair308/x86_64/libPlay.so' | sha256sum -c -
+      - name: Conferir a 3.0.13 distribuída e preparar a atualização
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "$SOURCE"
+          bt="$ANDROID_HOME/build-tools/35.0.0"
+          mkdir unsigned pilot "$RUNNER_TEMP/classes"
+          javac -cp "$bt/lib/apksigner.jar" -d "$RUNNER_TEMP/classes" checks/signing/StationSigner.java
+          cp "$RUNNER_TEMP/previous.apk" pilot/previous.apk
+          echo '9e3adbd5aa1d37df5ab73c5c943dc988473d30e47ec789e208f53db52e02b9b3  pilot/previous.apk' | sha256sum -c -
+          for v in 44; do
+            for attempt in 1 2 3; do
+              if gradle --max-workers=2 -Ppilot3 -Pbt3Pilot :app:assembleRelease; then break; fi
+              if [ "$attempt" = 3 ]; then exit 1; fi
+              sleep 5
+            done
+            "$bt/zipalign" -P 16 -f 4 app/build/outputs/apk/release/app-release-unsigned.apk "unsigned/$v.apk"
+            "$bt/aapt2" dump badging "unsigned/$v.apk" > "unsigned/$v.txt"
+            grep -F "package: name='app.launcherstation.mobile.station.bt3' versionCode='$v'" "unsigned/$v.txt"
+            if grep 'application-debuggable' "unsigned/$v.txt"; then exit 1; fi
+            java -cp "$RUNNER_TEMP/classes:$bt/lib/apksigner.jar" StationSigner "unsigned/$v.apk" "unsigned/$v.temp" "unsigned/$v.tbs"
+          done
+          python3 - <<'PY'
+          from pathlib import Path
+          import os, base64, hashlib, json
+          req = dict(repo=os.environ['GITHUB_REPOSITORY'],run=os.environ['GITHUB_RUN_ID'],source=os.environ['GITHUB_SHA'],
+                     package='app.launcherstation.mobile.station.bt3',fp='e64fee08b7f7acbad827e18c596efeb2aadb2bf1ea41893e53fca1ab1bf057a7',items=[])
+          for v in [44]:
+              apk=Path(f'unsigned/{v}.apk')
+              assert 26000000 < apk.stat().st_size < 65000000
+              req['items'].append(dict(version=v,sha256=hashlib.sha256(apk.read_bytes()).hexdigest(),
+                  data=base64.b64encode(apk.with_suffix('.tbs').read_bytes()).decode('ascii')))
+          Path('request.json').write_text(json.dumps(req,indent=2)+'\n')
+          PY
+      - name: Disponibilizar apenas os dados públicos de assinatura v2
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          gh api -X PUT "repos/$GITHUB_REPOSITORY/contents/checks/signing/requests/$GITHUB_RUN_ID.json" \
+            -f branch="$MAILBOX" -f message="Certificado público e resumos do Android para $GITHUB_RUN_ID [skip ci]" \
+            -f content="$(base64 -w0 request.json)" --jq .commit.sha
+      - name: Aguardar a assinatura do Windows
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          for attempt in {1..95};do
+            if gh api -X GET "repos/$GITHUB_REPOSITORY/contents/checks/signing/approvals/$GITHUB_RUN_ID.json" -f ref="$MAILBOX" --jq .content 2>/dev/null | base64 -d > answer.json && test -s answer.json;then
+              break
+            fi
+            sleep 12
+          done
+          python3 - <<'PY'
+          from pathlib import Path
+          import json, base64
+          a,b=[json.loads(Path(f).read_text()) for f in ['request.json','answer.json']]
+          assert all(a[k]==b[k] for k in ['source','run','repo','package','fp']) and len(b['items'])==1
+          for req,ans in zip(a['items'],b['items']):
+              assert req['version']==ans['version'] and req['sha256']==ans['sha256']
+              sig=base64.b64decode(ans['signature'],validate=True)
+              assert len(sig)==384
+              Path('unsigned/%d.sig'%req['version']).write_bytes(sig)
+          PY
+      - name: Verificar a assinatura fixa nos dois APKs
+        run: |
+          set -euo pipefail
+          bt="$ANDROID_HOME/build-tools/35.0.0"
+          for v in 44; do
+            out="pilot/$APK"
+            java -cp "$RUNNER_TEMP/classes:$bt/lib/apksigner.jar" StationSigner "unsigned/$v.apk" "$out" "unsigned/$v.tbs" "unsigned/$v.sig"
+            "$bt/apksigner" verify --verbose --print-certs "$out"
+          done
+          python3 checks/verify_apk.py "pilot/$APK" --pilot --bt3 --previous pilot/previous.apk
+          echo "SHA=$(sha256sum "pilot/$APK" | cut -d' ' -f1)" >> "$GITHUB_ENV"
+          echo "BYTES=$(stat -c %s "pilot/$APK")" >> "$GITHUB_ENV"
+      - name: Exigir laboratório nos dois Androids e validação do cliente antes do ensaio
+        env:
+          GH_TOKEN: ${{ github.token }}
+          BUILD_SOURCE: '0a2ed14a43b1688e97313e15aaeef39f8eea69a0'
+        run: |
+          set -euo pipefail
+          for attempt in {1..60};do
+            gh api "repos/$GITHUB_REPOSITORY/actions/runs/53323909393" > lab.json
+            gh api "repos/$GITHUB_REPOSITORY/actions/runs/53323909391" > checks.json
+            for result in lab.json checks.json; do
+              jq -e '.head_sha==env.BUILD_SOURCE and .head_branch==env.GITHUB_REF_NAME and .event=="push"' "$result" >/dev/null
+            done
+            if jq -se 'all(.conclusion=="success")' lab.json checks.json >/dev/null;then
+              gh api "repos/$GITHUB_REPOSITORY/actions/runs/53323909393/jobs" | jq -e '([.jobs[] | select(.conclusion=="success") | .name]|sort)==["ps2 (34)","ps2 (35)"]'
+              echo STATION_314_GATE_OK
+              exit 0
+            fi
+            if jq -se 'any(.status=="completed" and .conclusion!="success")' lab.json checks.json >/dev/null;then exit 1;fi
+            sleep 12
+          done
+          exit 1
+      - name: Instalar por cima e recuperar os registros sem rede
+        run: |
+          set -euo pipefail
+          sudo chmod a+rw /dev/kvm
+          SIGNED_314=yes SESSION=bt3 bash checks/avd.sh 34
+      - name: Guardar o APK assinado só no rascunho do proprietário
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          gh api -X POST "repos/$GITHUB_REPOSITORY/releases" -f tag_name="$TAG" -f target_commitish="$SOURCE" -F draft=true -F prerelease=true -f name="Station 3.0.14 · Teste interno" -f body="Teste Android. Instale por cima da linha com assinatura fixa, sem desinstalar a versão atual. SHA-256 $SHA." > draft.json
+          id="$(jq -er 'select(.draft and .target_commitish==env.SOURCE and .prerelease) | .id' draft.json)"
+          url="$(jq -r '.upload_url|split("{")[0]' draft.json)"
+          [[ "$url" == "https://uploads.github.com/repos/$GITHUB_REPOSITORY/releases/$id/assets" ]]
+          echo "$SHA  pilot/$APK" | sha256sum -c -
+          curl -q --proto '=https' -fsS -H "Authorization: Bearer $GH_TOKEN" -H 'Content-Type: application/vnd.android.package-archive' --data-binary "@pilot/$APK" "$url?name=$APK" -o asset.json
+          jq -e '.state=="uploaded" and .digest==("sha256:"+env.SHA) and .name==env.APK and .size==(env.BYTES | tonumber)' asset.json >/dev/null
+          gh api "repos/$GITHUB_REPOSITORY/releases/$id" | jq -e '.draft and .target_commitish==env.SOURCE and (.assets|length)==1 and .assets[0].digest==("sha256:"+env.SHA)' > /dev/null
+          echo "STATION_314_PRIVATE_OK $id $SHA"
