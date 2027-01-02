@@ -22,6 +22,16 @@ final class GameArt {
         String key=UUID.nameUUIDFromBytes(Players.artKey(host.players.storage(),id).getBytes(StandardCharsets.UTF_8)).toString();
         return new File(host.getFilesDir(),key+(wide?"-wall.webp":"-cover.webp"));
     }
+    // Automatic art is separate from the user's photo and is never used as its replacement on disk.
+    private String autoId(String id){return "catalog-auto."+id;}
+    Bitmap savedCover(String id,String version){
+        if(version!=null&&!version.equals(host.prefs.getString("art.version."+id,"")))return null;
+        return local(autoId(id),false);
+    }
+    void remember(StationCatalog.Item item,Bitmap image)throws IOException{
+        write(autoId(item.key),fit(image,420),false);
+        host.prefs.edit().putString("art.version."+item.key,item.sha+item.cover).apply();
+    }
     void erase(String id){
         for(boolean b:new boolean[]{true,false})new android.util.AtomicFile(path(id,b)).delete();
         covers.remove(id);
@@ -106,6 +116,10 @@ final class GameArt {
     Bitmap load(Entry e,boolean wide){
         Bitmap result=local(e.id,wide);
         if(result!=null)return wide?result:fit(result,300);
+        if(MainActivity.downloaded(e.id)){
+            Bitmap cached=savedCover(e.id,null);
+            if(cached!=null)return wide?poster(e.id,cached,true):fit(cached,320);
+        }
         if(PspDisc.isDisc(e.id)){
             try{
                 Bitmap embedded=embedded(e.id,wide);

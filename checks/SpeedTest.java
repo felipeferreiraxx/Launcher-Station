@@ -25,8 +25,9 @@ public class SpeedTest {
         final byte[] data;
         int pattern;
         final AtomicInteger readers=new AtomicInteger(),high=new AtomicInteger();
-        final CountDownLatch firstPair=new CountDownLatch(2);
-        Remote(byte[] d,int p){data=d;pattern=p;}
+        final CountDownLatch firstPair;
+        Remote(byte[] d,int p){this(d,p,2);}
+        Remote(byte[] d,int p,int count){data=d;pattern=p;firstPair=new CountDownLatch(count); }
         public HttpURLConnection open()throws IOException{
             return new HttpURLConnection(new URL("https://example.invalid/test")){
                 int lo,hi,code;
@@ -44,6 +45,7 @@ public class SpeedTest {
                     if(chunk){
                         hi=Integer.parseInt(bits[1]);
                         if(pattern==1)return code=200;
+                        if(pattern==5)return code=429;
                     }
                     return code=206;
                 }
@@ -98,17 +100,17 @@ public class SpeedTest {
         String sha=CopyStream.hex(hash(data,"SHA-256")),legacy=CopyStream.hex(hash(data,"SHA-1"));
         File part=File.createTempFile("station309",".partial");
         try{
-            for(int pattern=0;pattern<4;pattern++){
+            for(int lanes:new int[]{2,4})for(int pattern:new int[]{0,1,2,3,5}){
                 for(int pre:new int[]{0,51,W+1,2*W,data.length-1,data.length}){
                     Files.write(part.toPath(),Arrays.copyOf(data,pre));
-                    Remote remote=new Remote(data,pattern);
-                    RangeTransfer t=new RangeTransfer(part,data.length,remote,new Watch(),true,W);
+                    Remote remote=new Remote(data,pattern,lanes);
+                    RangeTransfer t=new RangeTransfer(part,data.length,remote,new Watch(),true,W,lanes);
                     AtomicInteger fallback=new AtomicInteger();
                     check(t.receive(fallback::incrementAndGet).equals(sha));
                     check(t.revision().equals(legacy));
                     check(Arrays.equals(data,Files.readAllBytes(part.toPath())));
                     if(pre==0){
-                        if(pattern==0)check(remote.high.get()==2&&fallback.get()==0);
+                        if(pattern==0)check(remote.high.get()==lanes&&fallback.get()==0);
                         else check(fallback.get()==1);
                     }
                 }
@@ -121,7 +123,7 @@ public class SpeedTest {
             catch(javax.net.ssl.SSLException expected){check(part.length()==W);}
             check(new RangeTransfer(part,data.length,new Remote(data,0),new Watch(),true,W).receive(()->{}).equals(sha));
         }finally{Files.deleteIfExists(part.toPath());}
-        System.out.println("STATION_309_TRANSFER_PASS checks="+tests+" concurrent=2 pause resume fallback tls double-digest");
+        System.out.println("STATION_310_TRANSFER_PASS checks="+tests+" concurrent=2,4 HTTP429 pause resume fallback tls double-digest");
     }
     static MessageDigest hash(byte[] data,String name)throws Exception{
         MessageDigest md=MessageDigest.getInstance(name);md.update(data);return md;

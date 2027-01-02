@@ -105,6 +105,15 @@ final class Hub extends FrameLayout {
         if(action!=null){TextView chevron=text("  ›",22,SOFT,false);card.addView(chevron);}
         slot(content,card,-1,6);return card;
     }
+    void gameRow(StationCatalog.Item item,String detail,Runnable action){
+        LinearLayout card=row(item.title,detail,0,action);
+        GameCover cover=new GameCover(a,new MainActivity.Entry(item.key,item.title,null),item);
+        cover.setBackgroundColor(0xff0b1727);
+        cover.setScaleType(ImageView.ScaleType.FIT_CENTER);
+        cover.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
+        LinearLayout.LayoutParams frame=new LinearLayout.LayoutParams(px(58),px(64));
+        frame.rightMargin=px(14);card.addView(cover,0,frame);
+    }
     void start(String name,Runnable back){
         controllerStatus=null;revision++;parent=back;heading.setText(name);heading.setMaxLines(1);heading.setEllipsize(TextUtils.TruncateAt.END);
         removeCallbacks(refresh);content.removeAllViews();scroll.scrollTo(0,0);

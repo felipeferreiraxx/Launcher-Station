@@ -35,7 +35,7 @@ from pathlib import Path
 for f in Path('app/src/main').rglob('*.xml'): xml.parse(f)
 root=xml.parse('app/src/main/AndroidManifest.xml')
 a='{http://schemas.android.com/apk/res/android}'
-assert [el.get(a+"name") for el in root.getroot() if el.tag.startswith("uses-permission")]==["android.permission.INTERNET"]
+assert [el.get(a+"name") for el in root.getroot() if el.tag.startswith("uses-permission")]==["android.permission.INTERNET","android.permission.FOREGROUND_SERVICE","android.permission.FOREGROUND_SERVICE_DATA_SYNC","android.permission.WAKE_LOCK","android.permission.POST_NOTIFICATIONS"]
 assert root.find('queries/intent/action').get(a+'name')=='android.intent.action.MAIN'
 assert root.find('queries/intent/category').get(a+'name')=='android.intent.category.LAUNCHER'
 assert root.find('application').get(a+'allowBackup')=='false'
@@ -49,10 +49,12 @@ assert root.find('application/activity').get(a+'screenOrientation')=='sensorLand
 assert activities[2].get(a+'exported')=='false' and activities[2].get(a+'process')==':ps2'
 assert activities[2].get(a+'name')=='app.launcherstation.mobile.Ps2Player'
 services=root.findall('application/service')
-assert len(services)==3 and services[0].get(a+'name')=='app.launcherstation.mobile.ArchiveReader'
+assert len(services)==4 and services[0].get(a+'name')=='app.launcherstation.mobile.ArchiveReader'
 assert services[0].get(a+'isolatedProcess')=='true' and services[0].get(a+'exported')=='false'
 assert activities[3].get(a+'exported')=='false'
 assert all(s.get(a+'exported')=='false' for s in services)
-assert [s.get(a+'process') for s in services[1:]]==[':psp_one',':psp_two']
+assert [s.get(a+'process') for s in services[1:3]]==[':psp_one',':psp_two']
+assert services[3].get(a+'name')=='.StationDownloadService' and services[3].get(a+'foregroundServiceType')=='dataSync'
+assert services[3].get(a+'stopWithTask')=='false'
 print('Manifesto e processos de dupla aprovados')
 PY

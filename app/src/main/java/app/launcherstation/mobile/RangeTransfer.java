@@ -7,7 +7,7 @@ import java.util.concurrent.*;
 import javax.net.ssl.SSLException;
 
 /**
- * Two reusable buffers, one ordered writer. No holes or temporary second ISO.
+ * Bounded parallel reads with reusable buffers, one ordered writer. No holes or temporary second ISO.
  * File length is always the resume offset, including after a process restart.
  */
 final class RangeTransfer {
@@ -20,11 +20,16 @@ final class RangeTransfer {
     private final MessageDigest sha=CopyStream.sha256();
     private final MessageDigest revision;
     private long pos;
-    private final int window;
+    private final int window,lanes;
     private final byte[] block=new byte[256*1024];
     private volatile boolean stopping;
 
     RangeTransfer(File file,long size,Origin source,CopyStream.Observer observer,boolean disc,int window)throws IOException{
+        this(file,size,source,observer,disc,window,2);
+    }
+    RangeTransfer(File file,long size,Origin source,CopyStream.Observer observer,boolean disc,int window,int lanes)throws IOException{
+        if(lanes<1||lanes>4)throw new IOException("Invalid concurrency");
+        this.lanes=lanes;
         if(size<=0||size>5368709120L||window<0||window>8*MIB||file.length()>size)throw new IOException("Invalid range");
         this.file=file;this.size=size;this.source=source;this.observer=observer;this.window=window;
         // SHA-1 is a disc revision identifier. Catalog integrity always requires SHA-256.
@@ -84,22 +89,22 @@ final class RangeTransfer {
         return n;
     }
     private void parallel(OutputStream out)throws IOException{
-        byte[][] buffers={new byte[window],new byte[window]};
-        ExecutorService pool=Executors.newFixedThreadPool(2);
+        byte[][] buffers=new byte[lanes][window];
+        ExecutorService pool=Executors.newFixedThreadPool(lanes);
         java.util.ArrayDeque<Future<Integer>> pending=new java.util.ArrayDeque<>();
         try{
             long next=pos;
             int slot=0;
             while(pos<size){
                 check();
-                while(next<size&&pending.size()<2){
+                while(next<size&&pending.size()<lanes){
                     long first=next;next+=window;
-                    byte[] dst=buffers[(slot+pending.size())%2];
+                    byte[] dst=buffers[(slot+pending.size())%lanes];
                     pending.add(pool.submit(()->range(first,dst)));
                 }
                 int count=pending.remove().get();
                 append(out,buffers[slot],count);
-                slot^=1;
+                slot=(slot+1)%lanes;
             }
         }catch(InterruptedException e){
             Thread.currentThread().interrupt();throw new InterruptedIOException();

@@ -226,9 +226,17 @@ final class ConsoleMenu {
         ArrayList<Entry> visible=new ArrayList<>();
         ArrayAdapter<String> adapter=new ArrayAdapter<String>(a,android.R.layout.simple_list_item_1,new ArrayList<>()){
             @Override public View getView(int i,View recycled,ViewGroup parent){
-                TextView t=(TextView)super.getView(i,recycled,parent);t.setTextColor(Color.WHITE);t.setTextSize(14);
-                t.setTypeface(a.regular);t.setMaxLines(2);t.setEllipsize(TextUtils.TruncateAt.END);
-                return t;
+                TextView t=(TextView)super.getView(i,recycled instanceof TextView?recycled:null,parent);
+                t.setTextColor(Color.WHITE);t.setTextSize(14);t.setTypeface(a.regular);
+                t.setMaxLines(2);t.setEllipsize(TextUtils.TruncateAt.END);
+                if(add||i>=visible.size()+online.size())return t;
+                StationCatalog.Item item=i<visible.size()?null:online.get(i-visible.size());
+                Entry entry=item==null?visible.get(i):new Entry(item.key,item.title,null);
+                LinearLayout box=new LinearLayout(a);box.setGravity(Gravity.CENTER_VERTICAL);
+                box.setPadding(dp(8),dp(3),dp(8),dp(3));
+                GameCover cover=new GameCover(a,entry,item);cover.setScaleType(ImageView.ScaleType.FIT_CENTER);
+                box.addView(cover,new LinearLayout.LayoutParams(dp(48),dp(52)));
+                box.addView(t,new LinearLayout.LayoutParams(0,-2,1));return box;
             }
         };
         list.setAdapter(adapter);

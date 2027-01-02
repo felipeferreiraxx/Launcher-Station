@@ -24,7 +24,7 @@ final class CoverSource implements PspDisc.Reader {
         opt.inJustDecodeBounds=true;
         BitmapFactory.decodeByteArray(bytes,0,bytes.length,opt);
         int step=ImportRules.sample(opt.outWidth,opt.outHeight,wide);
-        if(step==0||!"image/png".equals(opt.outMimeType)||opt.outWidth>2048||opt.outHeight>2048)throw new IOException();
+        if(step==0||!("image/png".equals(opt.outMimeType)||"image/jpeg".equals(opt.outMimeType)||"image/webp".equals(opt.outMimeType))||opt.outWidth>2048||opt.outHeight>2048)throw new IOException();
         opt.inSampleSize=step;opt.inJustDecodeBounds=false;
         Bitmap result=BitmapFactory.decodeByteArray(bytes,0,bytes.length,opt);
         if(result==null)throw new IOException();
@@ -40,6 +40,9 @@ final class CoverSource implements PspDisc.Reader {
             if(!item.cover.equals(CopyStream.hex(hash(data))))throw new IOException();
             return decode(data,false);
         }
+        return disc();
+    }
+    Bitmap disc()throws IOException{
         if(!item.platform.equals("PSP"))return null;
         return decodeDisc(new PspDisc(this,item.size,"game."+item.kind),false);
     }

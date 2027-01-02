@@ -179,10 +179,10 @@ final class GameImports {
         String path=a.prefs.getString("doc."+e.id,"");
         if(!path.isEmpty()&&!a.usedByAnotherPlayer(e.id,path))a.psp.release(path);
         SharedPreferences.Editor edit=a.prefs.edit();
-        for(String prefix:new String[]{"doc.","label.","add.","star.","pin.","hide.","input.","own."})edit.remove(prefix+e.id);
+        for(String prefix:new String[]{"doc.","label.","downloaded.","bt3.","add.","star.","pin.","hide.","input.","own."})edit.remove(prefix+e.id);
         for(InputRules.Option o:InputRules.Option.values())if(o.group<3)edit.remove(a.controls.key(e.id,o));
         if(a.prefs.getString("last","").equals(e.id))edit.remove("last");
-        edit.apply();a.worker.execute(()->a.art.erase(e.id));
+        edit.remove("art.version."+e.id).apply();a.worker.execute(()->{a.art.erase(e.id);a.art.erase("catalog-auto."+e.id);});
         a.all.remove(e);a.tab(0);a.scan();a.tip(PspRules.privateCopy(path)?"Removido da biblioteca.":"Atalho removido. O arquivo original foi mantido.");
     }
     /** Prepare on the worker. The main thread checks that the ticket is still current. */

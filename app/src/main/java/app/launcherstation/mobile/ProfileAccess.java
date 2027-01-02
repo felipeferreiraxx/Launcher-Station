@@ -38,6 +38,7 @@ final class ProfileAccess {
         Players u=a.players;
         if(u.count()<=1)return;
         int id=u.storage(slot);
+        CatalogDownloads.erase(id);
         for(String s:new String[]{Players.library(id),"album."+id,"journal."+id,"social."+id})a.getSharedPreferences(s,0).edit().clear().apply();
         a.getSharedPreferences("station.locks",0).edit().remove("lock."+id).remove("child."+id).remove("delay."+id).remove("fails."+id).apply();
         SharedPreferences.Editor local=a.getSharedPreferences("household",0).edit().remove("last."+id).remove("share."+id);

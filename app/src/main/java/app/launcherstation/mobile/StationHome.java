@@ -263,6 +263,13 @@ final class StationHome extends FrameLayout {
         cell.setContentDescription(e.title);cell.setClipToOutline(true);
         cell.setBackground(shape(0xff18283c,0,Math.round(side*.16f)));
         cell.addView(new GameCover(h,e),new FrameLayout.LayoutParams(-1,-1));
+        if(!shelf&&MainActivity.downloaded(e.id)){
+            boolean ps2=e.id.startsWith("@file.ps2.");
+            TextView format=text(ps2?"PS2":"PSP",9.4f,WHITE,true);
+            format.setGravity(Gravity.CENTER);
+            format.setBackground(shape(0xeb0d1b2e,0x66d8edff,u(5)));
+            put(cell,format,u(4),side-u(20),Math.min(side-u(8),u(32)),u(16));
+        }
         String pairBadge=PairMenu.badge(h,e);
         if(shelf&&!pairBadge.isEmpty()){
             TextView mark=text(pairBadge,10.5f,0xffadf6ff,true);
@@ -605,7 +612,8 @@ final class StationHome extends FrameLayout {
         boolean file=e!=null&&e.component==null, welcome=tool==Tool.WELCOME;
         boolean empty=welcome&&h.games.isEmpty();
         String title=e!=null?e.title:welcome?"Olá, "+h.players.name(h.players.active):label(tool);
-        TextView marker=text(e!=null?(file?"MINHA COLEÇÃO":"JOGOS   /   ANDROID"):"S T A T I O N     /     0 3",10.6f,0xffa5d9ff,true);
+        boolean downloaded=file&&MainActivity.downloaded(e.id);
+        TextView marker=text(e!=null?(downloaded?(e.id.startsWith("@file.ps2.")?"BAIXADOS   /   PS2":"BAIXADOS   /   PSP"):file?"MINHA COLEÇÃO":"JOGOS   /   ANDROID"):"S T A T I O N     /     0 3",10.6f,0xffa5d9ff,true);
         marker.setLetterSpacing(.14f);
         put(feature,marker,x,base-u(142),u(299),u(23));
         TextView heading=text(title,40,WHITE,false);
@@ -621,7 +629,7 @@ final class StationHome extends FrameLayout {
             lead.setMaxLines(2);lead.setShadowLayer(u(6),0,1,0xd4000000);
             put(feature,lead,x,metaY-u(5),u(351),u(44));
         }else{
-            TextView lead=text(file?"Arquivo local":"Instalado",13.8f,WHITE,false);
+            TextView lead=text(downloaded?"Pronto para jogar":file?"Arquivo local":"Instalado",13.8f,WHITE,false);
             glyph(lead,file?R.drawable.ic_library:R.drawable.ic_check,16,WHITE);
             lead.setShadowLayer(u(4),0,1,Color.BLACK);
             put(feature,lead,x,metaY,u(143),u(32));
@@ -846,6 +854,12 @@ final class StationHome extends FrameLayout {
         items.addView(onlineShelf,new LinearLayout.LayoutParams(-1,-2));
         platform=system;onlinePage=0;
         updateCatalog();
+    }
+    void refreshDownloads(){
+        for(FrameLayout tile:covers){
+            if(tile.getChildCount()>0&&tile.getChildAt(0) instanceof GameCover)
+                ((GameCover)tile.getChildAt(0)).refreshDownload();
+        }
     }
     void updateCatalog(){
         if(onlineShelf==null)return;

@@ -402,6 +402,9 @@ public final class MainActivity extends Activity {
         if(hub!=null)hub.loaded();
     }
     final Set<String> classified=new HashSet<>();
+    static boolean downloaded(String id){
+        return id.startsWith("@file.psp.store.")||id.startsWith("@file.ps2.iso.store.");
+    }
     void filter(){
         games.clear();
         boolean kept=false;
@@ -412,7 +415,10 @@ public final class MainActivity extends Activity {
         }
         if(!loaded)return;
         if(journal.saving())games.sort(Comparator.comparingLong((Entry e)->journal.last(e.id)).reversed());
-        games.sort(Comparator.comparingInt(e->flag("pin.",e.id)?0:1));
+        // Keep pinned games first. Downloads form one stable block with the newest first.
+        games.sort(Comparator.comparingInt((Entry e)->flag("pin.",e.id)?0:downloaded(e.id)?1:2)
+            .thenComparingLong(e->downloaded(e.id)?-prefs.getLong("downloaded."+e.id,0):0)
+            .thenComparing(e->downloaded(e.id)?e.title:"",String.CASE_INSENSITIVE_ORDER));
         String old=selected;
         selected=resolve(old,kept,games.isEmpty()?"":games.get(0).id);
         if(!old.equals(selected)&&!scanFailed&&prefs.contains("last")){

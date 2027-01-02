@@ -26,7 +26,7 @@ final class GameCover extends ImageView implements ViewTreeObserver.OnScrollChan
     }
     private void resetImage(){
         if(remote==null)setImageResource(R.drawable.ic_pad);
-        else setImageDrawable(null);
+        else setImageDrawable(new TitleCover(remote));
     }
     @Override protected void onAttachedToWindow(){
         super.onAttachedToWindow();
@@ -53,6 +53,11 @@ final class GameCover extends ImageView implements ViewTreeObserver.OnScrollChan
         if(!requested)return;
         generation++;requested=false;resetImage();
     }
+    void refreshDownload(){
+        if(MainActivity.downloaded(item.id)&&host.art.covers.get(item.id)==null){
+            clearTile();post(refresh);
+        }
+    }
     private void update(){
         if(!isAttachedToWindow()||host.isDestroyed()||!isShown()||!getLocalVisibleRect(visible)){
             clearTile();return;
@@ -70,13 +75,18 @@ final class GameCover extends ImageView implements ViewTreeObserver.OnScrollChan
                 if(token!=generation)return;
                 try{
                     Bitmap image=host.art.local(item.id,false);
-                    if(image==null&&permitted&&!source.cover.isEmpty()){
-                        try{image=new CoverSource(catalog,source,()->token!=generation).fetch();}catch(java.io.IOException ignored){}
-                    }
-                    if(image==null&&catalog.installed(source)){
-                        try{image=host.art.embedded(item.id,false);}catch(java.io.IOException ignored){}
-                    }else if(image==null&&permitted&&source.cover.isEmpty()){
-                        image=new CoverSource(catalog,source,()->token!=generation).fetch();
+                    if(image==null)image=host.art.savedCover(item.id,source.sha+source.cover);
+                    if(image==null&&permitted){
+                        CoverSource preview=new CoverSource(catalog,source,()->token!=generation);
+                        if(!source.cover.isEmpty())try{image=preview.fetch();}catch(java.io.IOException ignored){}
+                        if(image==null&&token==generation)try{image=BoxArt.fetch(source);}catch(java.io.IOException ignored){}
+                        if(image==null&&token==generation&&catalog.installed(source)){
+                            try{image=host.art.embedded(item.id,false);}catch(java.io.IOException ignored){}
+                        }
+                        if(image==null&&token==generation&&"PSP".equals(source.platform)){
+                            try{image=preview.disc();}catch(java.io.IOException ignored){}
+                        }
+                        if(image!=null&&token==generation)try{host.art.remember(source,image);}catch(java.io.IOException ignored){}
                     }
                     if(image==null&&remote==null)image=host.art.load(item,false);
                     final Bitmap result=image;
@@ -85,7 +95,7 @@ final class GameCover extends ImageView implements ViewTreeObserver.OnScrollChan
                             host.art.covers.put(item.id,result);setImageBitmap(result);
                         }
                     });
-                }catch(java.io.IOException|RuntimeException|OutOfMemoryError ignored){/* keep title initials */}
+                }catch(RuntimeException|OutOfMemoryError ignored){/* keep title initials */}
             });
             return;
         }
