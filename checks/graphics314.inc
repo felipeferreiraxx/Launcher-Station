@@ -1,8 +1,8 @@
-        fast=attempt==1
+        fast=attempt==0
         tag='Rápido' if fast else 'Estável'
         rate='75' if fast else '100'
         scale='50' if fast else '100'
-        if fast:tap(tag)
+        if not tap(tag,True):tap('✓  '+tag)
         tap('Jogar solo')
         waitfor('Clock active EE='+rate,55)
         time.sleep(30)
@@ -18,15 +18,21 @@
         raw=adb('shell','dumpsys','activity','activities')
         assert 'Ps2Player' in raw
         # Center of the GL layer, outside the launcher controls and counter.
-        rgb=subprocess.check_output(['adb','exec-out','screencap'])
         import struct
-        w,h,fmt=struct.unpack('<III',rgb[:12])
-        assert (w,h)==(1600,720) and fmt in (1,2)
-        data=rgb[-w*h*4:]
-        mid=(w*(h//2)+w//2)*4
-        pixel=list(data[mid:mid+3])
-        print("STATION_314_LOAD_RGB",tag,pixel,flush=True)
-        assert max(pixel)>55 and max(pixel)-min(pixel)>8
+        colors=[]
+        for pause in (0.05,0.25,0.43,0.19,0.52,0.30):
+            time.sleep(pause)
+            rgb=subprocess.check_output(['adb','exec-out','screencap'])
+            w,h,fmt=struct.unpack('<III',rgb[:12])
+            assert (w,h)==(1600,720) and fmt in (1,2)
+            data=rgb[-w*h*4:]
+            mid=(w*(h//2)+w//2)*4
+            pixel=tuple(data[mid:mid+3])
+            colors.append(pixel)
+        print("STATION_314_LOAD_RGB",tag,colors,flush=True)
+        assert len(set(colors))>=2
+        assert all(abs(g-155)<=2 and abs(b-135)<=2 for r,g,b in colors)
+        assert 'Fatal signal' not in logs()
         sh('input','keyevent','KEYCODE_BACK')
         waitfor('Session closed',25)
         sh('am','force-stop',base)

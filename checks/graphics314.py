@@ -26,12 +26,18 @@ def build():
     for addr,value in [(0x70,10<<9),(0x80,639<<32|447<<44),(0,1)]:
         imm(10,value);store(10,8,addr)
         imm(10,value>>32);store(10,8,addr+4)
+    # Change the red channel of the final sprite on each emulated VBlank.
+    imm(14,0);imm(15,0x80879b00)
     frame=len(code)
     load(10,8,0x1000)
     emit(0x314a0008) # andi t2,t2,8
     emit(0x1140fffd);emit(0) # wait for VSYNC
     store(10,8,0x1000)
     imm(11,0x100400);imm(12,len(gif)//16)
+    assert regs[-3][1]==1 and len(gif)<32767
+    emit(0x25ce0007);emit(0x31ce00ff)  # t6=(t6+7)&255
+    emit((14<<21)|(15<<16)|(13<<11)|0x25)  # or t5,t6,t7
+    store(13,11,len(gif)-48)
     fifo=len(code)
     for offset in range(0,16,4):
         load(13,11,offset);store(13,9,offset)
