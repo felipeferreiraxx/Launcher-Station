@@ -34,7 +34,7 @@ def tap(label, optional=False):
             time.sleep(2)
             return True
         if optional: return False
-        if label=='Station Lab 312':
+        if label in ('Station Lab 312','Jogo local 313'):
             sh('input','swipe','965','590','965','232','450')
         time.sleep(2)
     print('Controls',[(n.get('text') or n.get('content-desc'))[:46] for n in nodes if n.get('text') or n.get('content-desc')][:45])
@@ -104,6 +104,54 @@ try:
     assert 'DENIED_FULL_REQUEST' not in requests.read_text()
     print('STATION_312_CACHE_OK traffic=0 cache_hit=1')
     print('STATION_312_LAB_OK simulated_size=3020816384 payload_first=',sum(int(l.split()[2]) for l in network()))
+    # Install a small synthetic disc via the production download service. Then simulate
+    # process death after the file and receipt exist but before the preferences were durable.
+    import hashlib
+    sh('pm','grant',base,'android.permission.POST_NOTIFICATIONS')
+    sh('am','start','-W','-n',base+'/.MainActivity')
+    time.sleep(8)
+    tap('Jogador 1')
+    time.sleep(5)
+    sh('input','keyevent','KEYCODE_M')
+    time.sleep(1)
+    if not tap('Downloads',True):
+        for i in range(11):
+            sh('input','keyevent','KEYCODE_DPAD_RIGHT')
+            time.sleep(.1)
+        tap('Downloads')
+    tap('Jogo local 313')
+    def private(*args):return sh('run-as',base,*args)
+    def linked():
+        root=ET.fromstring(private('cat','shared_prefs/library.xml'))
+        return {n.get('name'):n.text or n.get('value') for n in root}
+    key='@file.ps2.iso.store.'+'6'*32
+    item='doc.'+key
+    for _ in range(50):
+        if item in linked():break
+        time.sleep(.6)
+    doc=linked()[item]
+    assert doc.startswith('station:psp/') and doc.endswith('.ps2.iso')
+    local='no_backup/psp-0/'+doc.split('/')[-1]
+    identity=private('stat','-c','%i',local)
+    expected=hashlib.sha256(Path("app/src/androidTest/assets/lab309.iso").read_bytes()).hexdigest()
+    assert private('sha256sum',local).split()[0]==expected
+    assert 0<int(private('stat','-c','%s',local+'.station-v1'))<2048
+    print('STATION_313_DOWNLOAD_OK sha256=matched receipt=1')
+    sh('am','force-stop',base)
+    private('mv','shared_prefs/library.xml','no_backup/lab-before.xml')
+    sh('am','start','-W','-n',base+'/.MainActivity')
+    time.sleep(8)
+    assert linked().get(item)==doc
+    assert linked().get('label.'+key)=='Jogo local 313'
+    assert linked().get('download.digest.'+key)==expected
+    assert linked().get('add.'+key)=='true'
+    assert private('stat','-c','%i',local)==identity
+    tap('Jogador 1')
+    time.sleep(6)
+    labels=[n.get(k,'') for n in screen() for k in ('text','content-desc')]
+    assert any('Jogo local 313' in x for x in labels),labels[:35]
+    assert requests.read_text().count('MEDIA_313')==1
+    print('STATION_313_AUTORESTORE_OK downloads=1 file_reused=1 home=visible')
 except Exception:
     print('FAILURE DETAIL',logs()[-2300:])
     try:

@@ -8,7 +8,11 @@ size=3020816384
 assert IMAGE.stat().st_size==size
 game=dict(id='7'*32,title="Station Lab 312",kind="iso",platform="PS2",bytes=size,digest="e"*64)
 tag='"lab-test-only-312"'
-listing=json.dumps(dict(schema=1,games=[game])).encode()
+import hashlib
+test_iso=Path("app/src/androidTest/assets/lab309.iso").read_bytes()
+other=dict(id='6'*32,title='Jogo local 313',kind='iso',platform='PS2',bytes=len(test_iso),
+           digest=hashlib.sha256(test_iso).hexdigest())
+listing=json.dumps(dict(schema=1,games=[game,other])).encode()
 class Server(BaseHTTPRequestHandler):
     protocol_version="HTTP/1.1"
     def log_message(self,*args):pass
@@ -21,6 +25,15 @@ class Server(BaseHTTPRequestHandler):
             self.send_header("Content-Type","application/json")
             self.end_headers()
             if body:self.wfile.write(listing)
+            return
+        if self.path=="/download/"+other["id"]:
+            self.send_response(200)
+            self.send_header("Content-Length",str(len(test_iso)))
+            self.send_header("Content-Type","application/octet-stream")
+            self.end_headers()
+            if body:
+                print("MEDIA_313",len(test_iso),flush=True)
+                self.wfile.write(test_iso)
             return
         if self.path!="/download/"+game["id"]:
             self.send_error(404);return

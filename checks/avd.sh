@@ -48,7 +48,9 @@ for attempt in 1 2 3; do
   if [[ "$attempt" == 3 ]]; then exit 1; fi
   sleep 10
 done
-if [[ "${SIGNED_312:-}" == yes ]]; then
+if [[ "${SIGNED_313:-}" == yes ]]; then
+  python3 checks/verify_apk.py pilot/Station-3.0.13.apk --pilot --bt3 --previous pilot/previous.apk
+elif [[ "${SIGNED_312:-}" == yes ]]; then
   python3 checks/verify_apk.py pilot/Station-3.0.12.apk --pilot --bt3 --previous pilot/previous.apk
 elif [[ "${STREAM_312:-}" == yes ]];then
   test -s app/build/outputs/apk/debug/app-debug.apk
@@ -89,7 +91,7 @@ hw.gpu.mode=$gpu
 EOF
 if [[ "${SESSION:-}" == bt3 ]];then
   sed -i '/^disk.dataPartition.size/d' "$config"
-  if [[ "${SIGNED_311:-}" == yes || "${SIGNED_312:-}" == yes ]];then echo 'disk.dataPartition.size=4608M' >> "$config";else echo 'disk.dataPartition.size=2048M' >> "$config";fi
+  if [[ "${SIGNED_313:-}" == yes || "${SIGNED_311:-}" == yes || "${SIGNED_312:-}" == yes ]];then echo 'disk.dataPartition.size=4608M' >> "$config";else echo 'disk.dataPartition.size=2048M' >> "$config";fi
 fi
 audio=(-no-audio)
 if [[ "${SESSION:-}" == bench* || "${SESSION:-}" == sound || ( "${SESSION:-}" == login && "$api" == 29 ) ]]; then
@@ -147,6 +149,7 @@ adb shell settings put system screen_off_timeout 10800000
 sleep 4
 adb logcat -c
 if [[ "${SESSION:-}" == bt3 ]];then
+  if [[ "${SIGNED_313:-}" == yes ]];then python3 -u checks/signing/upgrade313.py;exit 0;fi
   if [[ "${SIGNED_312:-}" == yes ]];then bash checks/signing/upgrade312.sh;exit 0;fi
   if [[ "${STREAM_312:-}" == yes ]];then python3 -u checks/parts/test.py;exit 0;fi
   if [[ "${COPY_311:-}" == yes ]];then python3 -u checks/migration/verify.py;exit 0;fi
