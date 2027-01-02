@@ -77,7 +77,10 @@ try:
         if not attempt:Path('unavailable').touch()
         tap('Jogar solo')
         if not attempt:
-            assert 'SIMULATED_OUTAGE' in requests.read_text()
+            for _ in range(120):
+                if requests.read_text().count('SIMULATED_OUTAGE')>=2:break
+                time.sleep(.25)
+            assert requests.read_text().count('SIMULATED_OUTAGE')>=2
             Path('unavailable').unlink()
             tap('Tentar de novo')
         waitfor('Clock active EE=100',40)
